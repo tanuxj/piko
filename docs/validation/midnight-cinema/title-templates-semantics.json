@@ -1,0 +1,236 @@
+[
+  {
+    "label": "Back to projects",
+    "bounds": "[0,56][84,140]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Midnight Cinema Review\nSaved",
+    "bounds": "[84,59][478,137]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "1080p",
+    "bounds": "[478,56][566,140]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Export",
+    "bounds": "[580,56][699,140]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Drag the text to place it",
+    "bounds": "[256,264][464,290]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "00:00.0",
+    "bounds": "[28,770][103,799]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "/ 00:11",
+    "bounds": "[28,799][86,824]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Previous frame",
+    "bounds": "[234,755][318,839]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Play timeline",
+    "bounds": "[318,755][402,839]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Next frame",
+    "bounds": "[402,755][486,839]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "16:9",
+    "bounds": "[559,755][629,839]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Full screen preview",
+    "bounds": "[629,755][713,839]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Undo",
+    "bounds": "[0,844][84,926]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Redo",
+    "bounds": "[84,844][168,926]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Turn snapping off",
+    "bounds": "[468,844][552,926]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom out timeline",
+    "bounds": "[552,844][636,926]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom in timeline",
+    "bounds": "[636,844][720,926]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Add marker at playhead",
+    "bounds": "[0,934][56,960]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Text",
+    "bounds": "[0,968][56,1014]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "V1",
+    "bounds": "[0,1014][56,1105]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "A1",
+    "bounds": "[0,1105][56,1122]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Small wonders",
+    "bounds": "[56,972][345,1010]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Trim start of text",
+    "bounds": "[56,972][88,1010]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Trim end of text",
+    "bounds": "[313,972][362,1010]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "7.5s",
+    "bounds": "[56,1014][720,1105]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Music clip 1\nSource audio waveform",
+    "bounds": "[56,1110][720,1122]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Cancel Text",
+    "bounds": "[0,1124][84,1208]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Text",
+    "bounds": "[84,1148][587,1184]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Done",
+    "bounds": "[594,1124][706,1208]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Edit",
+    "bounds": "[28,1208][121,1292]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Templates",
+    "bounds": "[135,1208][299,1292]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "Font",
+    "bounds": "[313,1208][413,1292]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Style",
+    "bounds": "[427,1208][533,1292]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Color",
+    "bounds": "[547,1208][656,1292]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Animation",
+    "bounds": "[670,1208][692,1292]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Clean\nSmall wonders\nClean",
+    "bounds": "[28,1306][182,1495]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "Lower third\nSmall wonders\nLower third",
+    "bounds": "[196,1306][350,1495]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Outline pop\nSmall wonders\nSmall wonders\nSmall wonders\nOutline pop",
+    "bounds": "[364,1306][518,1495]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Gold gradient\nSmall wonders\nSmall wonders\nGold gradient",
+    "bounds": "[532,1306][686,1495]",
+    "enabled": "true",
+    "selected": "false"
+  }
+]

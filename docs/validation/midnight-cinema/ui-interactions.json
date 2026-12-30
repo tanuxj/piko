@@ -1,0 +1,9 @@
+{
+  "speedApplyUndoRedo": true,
+  "otherTracksPreserved": true,
+  "finalSpeed": 1,
+  "overlayImportedThroughPicker": true,
+  "overlayMovedOnPreview": true,
+  "emptyTimelineUndoAvailable": true,
+  "bothVideoClipsRestoredWithOtherTracks": true
+}

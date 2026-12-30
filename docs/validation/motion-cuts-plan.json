@@ -1,0 +1,53 @@
+{
+  "clips": [
+    {
+      "id": "first",
+      "sourceInMs": 500,
+      "sourceOutMs": 3500,
+      "transform": {
+        "motion": {
+          "sourceInMs": 1000,
+          "sourceOutMs": 3000,
+          "start": {
+            "zoom": 1.2,
+            "x": -0.2,
+            "y": 0.0
+          },
+          "end": {
+            "zoom": 1.75,
+            "x": 0.2,
+            "y": 0.0
+          }
+        }
+      },
+      "title": {
+        "text": "MOVE"
+      }
+    },
+    {
+      "id": "second",
+      "sourceInMs": 500,
+      "sourceOutMs": 3500,
+      "transform": {
+        "motion": {
+          "sourceInMs": 1000,
+          "sourceOutMs": 3000,
+          "start": {
+            "zoom": 1.2,
+            "x": -0.2,
+            "y": 0.0
+          },
+          "end": {
+            "zoom": 1.75,
+            "x": 0.2,
+            "y": 0.0
+          }
+        }
+      },
+      "title": {
+        "text": "AGAIN"
+      }
+    }
+  ],
+  "transitions": []
+}

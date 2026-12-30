@@ -1,0 +1,200 @@
+[
+  {
+    "label": "Back to projects",
+    "bounds": "[0,56][84,140]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Timeline Drag QA\nSaved",
+    "bounds": "[84,59][478,137]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "1080p",
+    "bounds": "[478,56][566,140]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Export",
+    "bounds": "[580,56][699,140]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "00:10.9",
+    "bounds": "[28,927][103,957]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "/ 00:14",
+    "bounds": "[28,957][86,981]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Previous frame",
+    "bounds": "[234,912][318,996]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Play timeline",
+    "bounds": "[318,912][402,996]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Next frame",
+    "bounds": "[402,912][486,996]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "16:9",
+    "bounds": "[559,912][629,996]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Full screen preview",
+    "bounds": "[629,912][713,996]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Undo",
+    "bounds": "[0,1002][84,1084]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Redo",
+    "bounds": "[84,1002][168,1084]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Turn snapping off",
+    "bounds": "[468,1002][552,1084]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom out timeline",
+    "bounds": "[552,1002][636,1084]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom in timeline",
+    "bounds": "[636,1002][720,1084]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Add marker at playhead",
+    "bounds": "[0,1092][56,1118]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "V1",
+    "bounds": "[0,1126][56,1217]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "A1",
+    "bounds": "[0,1217][56,1290]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Video clip 1. Hold and drag to move\n7.5s",
+    "bounds": "[96,1126][403,1217]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Gap \u00b7 1.0s",
+    "bounds": "[58,1159][95,1184]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Gap \u00b7 2.4s",
+    "bounds": "[411,1159][493,1184]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Music clip 1\nSource audio waveform",
+    "bounds": "[56,1222][137,1285]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Music clip 2\nSource audio waveform",
+    "bounds": "[267,1222][349,1285]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Video clip 2. Hold and drag to move\n4.0s",
+    "bounds": "[501,1126][665,1217]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Music clip",
+    "bounds": "[28,1344][608,1373]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Clear selection",
+    "bounds": "[608,1317][692,1401]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Volume",
+    "bounds": "[14,1408][119,1509]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Fade",
+    "bounds": "[123,1408][228,1509]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Split",
+    "bounds": "[231,1408][336,1509]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Mixer",
+    "bounds": "[340,1408][445,1509]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Duplicate",
+    "bounds": "[448,1408][554,1509]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Delete",
+    "bounds": "[557,1408][662,1509]",
+    "enabled": "true",
+    "selected": "false"
+  }
+]

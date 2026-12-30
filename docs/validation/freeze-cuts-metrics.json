@@ -1,0 +1,654 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "durationSeconds": 5.0,
+  "audioDurationSeconds": 4.958666666666667,
+  "frames": 180,
+  "lastFrameSeconds": 4.977778,
+  "maximumFramesInOneSecond": 45,
+  "holdStartSeconds": 0.7999999999999999,
+  "holdEndSeconds": 3.8,
+  "holdFramesChecked": 84,
+  "maximumHeldMeanPixelDifference": 0.010344167952674897,
+  "maximumHeldMarkerError": 0,
+  "beforeFreezeMarkerError": 4,
+  "beforeFreezeBackgroundError": 2.0,
+  "heldAppearance": {
+    "marker": [
+      846,
+      476,
+      997,
+      728
+    ],
+    "titlePixels": 1740,
+    "background": [
+      16.0,
+      50.0,
+      70.0
+    ]
+  },
+  "resumeColorChecks": [
+    {
+      "seconds": 3.866667,
+      "sourceSeconds": 1.8000005000000003,
+      "background": [
+        18.0,
+        48.0,
+        71.0
+      ]
+    },
+    {
+      "seconds": 3.888889,
+      "sourceSeconds": 1.8333335,
+      "background": [
+        18.0,
+        48.0,
+        71.0
+      ]
+    },
+    {
+      "seconds": 3.911111,
+      "sourceSeconds": 1.8666665000000002,
+      "background": [
+        18.0,
+        48.0,
+        71.0
+      ]
+    },
+    {
+      "seconds": 3.933333,
+      "sourceSeconds": 1.8999995000000005,
+      "background": [
+        18.0,
+        48.0,
+        71.0
+      ]
+    },
+    {
+      "seconds": 4.066667,
+      "sourceSeconds": 2.1000005,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.088889,
+      "sourceSeconds": 2.1333335,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.111111,
+      "sourceSeconds": 2.1666665000000007,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.133333,
+      "sourceSeconds": 2.1999995000000006,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.155556,
+      "sourceSeconds": 2.233334,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.177778,
+      "sourceSeconds": 2.266667,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.2,
+      "sourceSeconds": 2.3000000000000007,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.222222,
+      "sourceSeconds": 2.3333330000000005,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.244444,
+      "sourceSeconds": 2.3666659999999995,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.266667,
+      "sourceSeconds": 2.4000005,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.288889,
+      "sourceSeconds": 2.4333335000000007,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.311111,
+      "sourceSeconds": 2.4666665000000005,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.333333,
+      "sourceSeconds": 2.4999994999999995,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.355556,
+      "sourceSeconds": 2.533334,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.377778,
+      "sourceSeconds": 2.5666670000000007,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.4,
+      "sourceSeconds": 2.6000000000000005,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.422222,
+      "sourceSeconds": 2.6333329999999995,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.444444,
+      "sourceSeconds": 2.666666,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.466667,
+      "sourceSeconds": 2.7000005000000007,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.488889,
+      "sourceSeconds": 2.7333335000000005,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.511111,
+      "sourceSeconds": 2.7666664999999995,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.533333,
+      "sourceSeconds": 2.7999995,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.555556,
+      "sourceSeconds": 2.8333340000000007,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.577778,
+      "sourceSeconds": 2.8666670000000005,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.6,
+      "sourceSeconds": 2.8999999999999995,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.622222,
+      "sourceSeconds": 2.933333,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.644444,
+      "sourceSeconds": 2.966666,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.666667,
+      "sourceSeconds": 3.0000005000000005,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    },
+    {
+      "seconds": 4.688889,
+      "sourceSeconds": 3.0333334999999995,
+      "background": [
+        15.0,
+        138.0,
+        31.0
+      ]
+    }
+  ],
+  "maximumAudioGainError": 0.01503035305861139,
+  "audioWindows": [
+    {
+      "seconds": 0.25,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.39822534572644613,
+          "error": 0.0017746542735538884
+        },
+        {
+          "hz": 2640,
+          "expected": 0.1,
+          "measured": 0.09392913424897288,
+          "error": 0.006070865751027124
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 7.726223238831674e-05,
+          "error": 7.726223238831674e-05
+        }
+      ]
+    },
+    {
+      "seconds": 0.5,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.3904822649259982,
+          "error": 0.009517735074001832
+        },
+        {
+          "hz": 2640,
+          "expected": 0.2,
+          "measured": 0.19358062199124873,
+          "error": 0.006419378008751281
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 6.248820684647913e-05,
+          "error": 6.248820684647913e-05
+        }
+      ]
+    },
+    {
+      "seconds": 1.0,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0,
+          "measured": 1.2217027183784356e-05,
+          "error": 1.2217027183784356e-05
+        },
+        {
+          "hz": 2640,
+          "expected": 0.2,
+          "measured": 0.1999878773791056,
+          "error": 1.2122620894422509e-05
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 4.145341444520895e-05,
+          "error": 4.145341444520895e-05
+        }
+      ]
+    },
+    {
+      "seconds": 1.25,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0,
+          "measured": 1.1424907055899178e-05,
+          "error": 1.1424907055899178e-05
+        },
+        {
+          "hz": 2640,
+          "expected": 0.2,
+          "measured": 0.19832504805841197,
+          "error": 0.0016749519415880376
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 5.4115299465250564e-05,
+          "error": 5.4115299465250564e-05
+        }
+      ]
+    },
+    {
+      "seconds": 1.5,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0,
+          "measured": 1.841889611648623e-05,
+          "error": 1.841889611648623e-05
+        },
+        {
+          "hz": 2640,
+          "expected": 0.0502377286301916,
+          "measured": 0.05775629207019345,
+          "error": 0.007518563440001846
+        },
+        {
+          "hz": 3300,
+          "expected": 0.0,
+          "measured": 0.00346938849728749,
+          "error": 0.00346938849728749
+        }
+      ]
+    },
+    {
+      "seconds": 1.75,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0,
+          "measured": 2.394193937444391e-06,
+          "error": 2.394193937444391e-06
+        },
+        {
+          "hz": 2640,
+          "expected": 0.0502377286301916,
+          "measured": 0.04982811394573914,
+          "error": 0.0004096146844524626
+        },
+        {
+          "hz": 3300,
+          "expected": 0.3,
+          "measured": 0.2979081819535927,
+          "error": 0.00209181804640729
+        }
+      ]
+    },
+    {
+      "seconds": 2.25,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0,
+          "measured": 6.470359142824176e-06,
+          "error": 6.470359142824176e-06
+        },
+        {
+          "hz": 2640,
+          "expected": 0.0502377286301916,
+          "measured": 0.04964337663139485,
+          "error": 0.0005943519987967535
+        },
+        {
+          "hz": 3300,
+          "expected": 0.3,
+          "measured": 0.29977887772912826,
+          "error": 0.00022112227087173197
+        }
+      ]
+    },
+    {
+      "seconds": 2.75,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0,
+          "measured": 1.10666376864436e-05,
+          "error": 1.10666376864436e-05
+        },
+        {
+          "hz": 2640,
+          "expected": 0.0502377286301916,
+          "measured": 0.04870951251568494,
+          "error": 0.00152821611450666
+        },
+        {
+          "hz": 3300,
+          "expected": 0.3,
+          "measured": 0.2992667501515568,
+          "error": 0.000733249848443196
+        }
+      ]
+    },
+    {
+      "seconds": 3.25,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0,
+          "measured": 1.7300589675788684e-05,
+          "error": 1.7300589675788684e-05
+        },
+        {
+          "hz": 2640,
+          "expected": 0.11263867503427845,
+          "measured": 0.10708315604984481,
+          "error": 0.005555518984433641
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 3.240715912272661e-05,
+          "error": 3.240715912272661e-05
+        }
+      ]
+    },
+    {
+      "seconds": 3.5999999999999996,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0,
+          "measured": 1.237447139747032e-05,
+          "error": 1.237447139747032e-05
+        },
+        {
+          "hz": 2640,
+          "expected": 0.19999999999999996,
+          "measured": 0.19489609084781678,
+          "error": 0.0051039091521831725
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 1.577865173887233e-05,
+          "error": 1.577865173887233e-05
+        }
+      ]
+    },
+    {
+      "seconds": 4.1,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.39134779095872196,
+          "error": 0.008652209041278058
+        },
+        {
+          "hz": 2640,
+          "expected": 0.2,
+          "measured": 0.19777520966585527,
+          "error": 0.002224790334144744
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 6.167145935210425e-05,
+          "error": 6.167145935210425e-05
+        }
+      ]
+    },
+    {
+      "seconds": 4.25,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.3943941231579867,
+          "error": 0.005605876842013302
+        },
+        {
+          "hz": 2640,
+          "expected": 0.2,
+          "measured": 0.19508101931136046,
+          "error": 0.0049189806886395515
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 5.538381885861809e-05,
+          "error": 5.538381885861809e-05
+        }
+      ]
+    },
+    {
+      "seconds": 4.5,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.38496964694138863,
+          "error": 0.01503035305861139
+        },
+        {
+          "hz": 2640,
+          "expected": 0.2,
+          "measured": 0.19914412498370848,
+          "error": 0.0008558750162915296
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 4.941911979459057e-05,
+          "error": 4.941911979459057e-05
+        }
+      ]
+    },
+    {
+      "seconds": 4.75,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.39023302174946517,
+          "error": 0.009766978250534852
+        },
+        {
+          "hz": 2640,
+          "expected": 0.1,
+          "measured": 0.1022374178952577,
+          "error": 0.002237417895257693
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 0.0001404646320013698,
+          "error": 0.0001404646320013698
+        }
+      ]
+    }
+  ]
+}

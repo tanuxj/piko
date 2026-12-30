@@ -1,0 +1,424 @@
+{
+  "durationSeconds": 11.75,
+  "audioDurationSeconds": 11.721333333333334,
+  "frameCount": 228,
+  "lastFrameSeconds": 11.733333,
+  "maximumFramesInOneSecond": 25,
+  "geometryFrames": 213,
+  "maximumGeometryError": 3.3333333333333712,
+  "sourceColorChecks": 200,
+  "titleChecks": 184,
+  "maximumGainError": 0.011417153322355433,
+  "sizeBytes": 1212793,
+  "pitchChecks": 17,
+  "windows": [
+    {
+      "seconds": 0.25,
+      "originalPitchHz": 880.0,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.39638149305673104,
+          "error": 0.0036185069432689843
+        },
+        {
+          "hz": 2640,
+          "expected": 0.1,
+          "measured": 0.094819009591824,
+          "error": 0.005180990408176003
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 0.00011760493667583728,
+          "error": 0.00011760493667583728
+        }
+      ]
+    },
+    {
+      "seconds": 1,
+      "originalPitchHz": 880.0,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.39128182095388164,
+          "error": 0.00871817904611838
+        },
+        {
+          "hz": 2640,
+          "expected": 0.2,
+          "measured": 0.19753833874548554,
+          "error": 0.002461661254514469
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 6.58502102654663e-06,
+          "error": 6.58502102654663e-06
+        }
+      ]
+    },
+    {
+      "seconds": 1.5,
+      "originalPitchHz": 880.0,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.3940652319079701,
+          "error": 0.005934768092029918
+        },
+        {
+          "hz": 2640,
+          "expected": 0.2,
+          "measured": 0.1968939305038052,
+          "error": 0.0031060694961948243
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 6.9762869363364886e-06,
+          "error": 6.9762869363364886e-06
+        }
+      ]
+    },
+    {
+      "seconds": 2.5,
+      "originalPitchHz": 880.0,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.3888015307302016,
+          "error": 0.011198469269798395
+        },
+        {
+          "hz": 2640,
+          "expected": 0.2,
+          "measured": 0.19623559333188428,
+          "error": 0.0037644066681157273
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 1.7112516948595e-05,
+          "error": 1.7112516948595e-05
+        }
+      ]
+    },
+    {
+      "seconds": 3.5,
+      "originalPitchHz": 880.0,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.3910304478814963,
+          "error": 0.008969552118503699
+        },
+        {
+          "hz": 2640,
+          "expected": 0.2,
+          "measured": 0.19692733120031294,
+          "error": 0.003072668799687067
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 6.434459108522738e-06,
+          "error": 6.434459108522738e-06
+        }
+      ]
+    },
+    {
+      "seconds": 4.3,
+      "originalPitchHz": 880.0,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.39378450268816195,
+          "error": 0.00621549731183807
+        },
+        {
+          "hz": 2640,
+          "expected": 0.0502377286301916,
+          "measured": 0.04943115380898527,
+          "error": 0.0008065748212063295
+        },
+        {
+          "hz": 3300,
+          "expected": 0.3,
+          "measured": 0.2985864511365365,
+          "error": 0.0014135488634635096
+        }
+      ]
+    },
+    {
+      "seconds": 4.5,
+      "originalPitchHz": 880.0,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.39021043621707496,
+          "error": 0.00978956378292506
+        },
+        {
+          "hz": 2640,
+          "expected": 0.0502377286301916,
+          "measured": 0.04936538362258509,
+          "error": 0.0008723450076065092
+        },
+        {
+          "hz": 3300,
+          "expected": 0.3,
+          "measured": 0.2988215944479937,
+          "error": 0.0011784055520062675
+        }
+      ]
+    },
+    {
+      "seconds": 5,
+      "originalPitchHz": 880.0,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.39625672465647727,
+          "error": 0.003743275343522756
+        },
+        {
+          "hz": 2640,
+          "expected": 0.0502377286301916,
+          "measured": 0.04965952126741263,
+          "error": 0.0005782073627789708
+        },
+        {
+          "hz": 3300,
+          "expected": 0.3,
+          "measured": 0.29781879944554634,
+          "error": 0.002181200554453644
+        }
+      ]
+    },
+    {
+      "seconds": 6.3,
+      "originalPitchHz": 880.0,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.3885828466776446,
+          "error": 0.011417153322355433
+        },
+        {
+          "hz": 2640,
+          "expected": 0.12511886431509578,
+          "measured": 0.12120956806542922,
+          "error": 0.003909296249666558
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 5.857368754019183e-05,
+          "error": 5.857368754019183e-05
+        }
+      ]
+    },
+    {
+      "seconds": 6.5,
+      "originalPitchHz": 880.0,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.3938550583081574,
+          "error": 0.006144941691842598
+        },
+        {
+          "hz": 2640,
+          "expected": 0.17503962143836527,
+          "measured": 0.17099656944992314,
+          "error": 0.004043051988442126
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 7.299711317374027e-05,
+          "error": 7.299711317374027e-05
+        }
+      ]
+    },
+    {
+      "seconds": 7,
+      "originalPitchHz": 880.0,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.39317848337847316,
+          "error": 0.0068215166215268574
+        },
+        {
+          "hz": 2640,
+          "expected": 0.2,
+          "measured": 0.1976081340586274,
+          "error": 0.0023918659413726118
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 1.4204638318139177e-05,
+          "error": 1.4204638318139177e-05
+        }
+      ]
+    },
+    {
+      "seconds": 8.0,
+      "originalPitchHz": 880.0,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.3924886294529087,
+          "error": 0.007511370547091334
+        },
+        {
+          "hz": 2640,
+          "expected": 0.2,
+          "measured": 0.1976184614653667,
+          "error": 0.0023815385346332985
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 1.2083655095484843e-05,
+          "error": 1.2083655095484843e-05
+        }
+      ]
+    },
+    {
+      "seconds": 9.0,
+      "originalPitchHz": 880.0,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.39259555019767345,
+          "error": 0.007404449802326574
+        },
+        {
+          "hz": 2640,
+          "expected": 0.2,
+          "measured": 0.19752614626525145,
+          "error": 0.0024738537347485656
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 2.1028033252919226e-05,
+          "error": 2.1028033252919226e-05
+        }
+      ]
+    },
+    {
+      "seconds": 9.5,
+      "originalPitchHz": 880.0,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.39523218613123273,
+          "error": 0.00476781386876729
+        },
+        {
+          "hz": 2640,
+          "expected": 0.2,
+          "measured": 0.19688012705207872,
+          "error": 0.0031198729479212928
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 6.198574818480942e-06,
+          "error": 6.198574818480942e-06
+        }
+      ]
+    },
+    {
+      "seconds": 10.0,
+      "originalPitchHz": 880.0,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.3919839680218661,
+          "error": 0.008016031978133942
+        },
+        {
+          "hz": 2640,
+          "expected": 0.2,
+          "measured": 0.19653983339810097,
+          "error": 0.003460166601899045
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 7.902526850458517e-06,
+          "error": 7.902526850458517e-06
+        }
+      ]
+    },
+    {
+      "seconds": 11,
+      "originalPitchHz": 880.0,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.3973114997058086,
+          "error": 0.0026885002941914315
+        },
+        {
+          "hz": 2640,
+          "expected": 0.2,
+          "measured": 0.19571727375381112,
+          "error": 0.004282726246188889
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 1.3943016495482931e-05,
+          "error": 1.3943016495482931e-05
+        }
+      ]
+    },
+    {
+      "seconds": 11.375,
+      "originalPitchHz": 880.0,
+      "tones": [
+        {
+          "hz": 880,
+          "expected": 0.4,
+          "measured": 0.3905758595930322,
+          "error": 0.009424140406967818
+        },
+        {
+          "hz": 2640,
+          "expected": 0.15000000000000002,
+          "measured": 0.1516018902302625,
+          "error": 0.0016018902302624705
+        },
+        {
+          "hz": 3300,
+          "expected": 0,
+          "measured": 0.00011556143833876482,
+          "error": 0.00011556143833876482
+        }
+      ]
+    }
+  ]
+}

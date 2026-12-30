@@ -1,0 +1,176 @@
+[
+  {
+    "label": "Back to projects",
+    "bounds": "[0,70][84,154]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Midnight Cinema Review\nSaved",
+    "bounds": "[84,73][406,151]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Export",
+    "bounds": "[420,70][539,154]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "00:06.4",
+    "bounds": "[28,366][103,396]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "/ 00:11",
+    "bounds": "[28,396][86,420]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Play timeline",
+    "bounds": "[238,351][322,435]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Full screen preview",
+    "bounds": "[469,351][553,435]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Undo",
+    "bounds": "[0,440][84,523]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Redo",
+    "bounds": "[84,440][168,523]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Turn snapping off",
+    "bounds": "[308,440][392,523]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom out timeline",
+    "bounds": "[392,440][476,523]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom in timeline",
+    "bounds": "[476,440][560,523]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Add marker at playhead",
+    "bounds": "[0,530][56,557]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Text",
+    "bounds": "[0,565][56,610]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "V1",
+    "bounds": "[0,610][56,701]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "A1",
+    "bounds": "[0,701][56,775]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "A2",
+    "bounds": "[0,775][56,810]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Small wonders",
+    "bounds": "[56,568][345,607]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "7.5s",
+    "bounds": "[56,610][560,701]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Trim start of clip 1",
+    "bounds": "[56,610][88,701]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Music clip 1\nSource audio waveform",
+    "bounds": "[56,706][560,769]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Voice clip 1\nSource audio waveform",
+    "bounds": "[56,780][477,810]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Clip 1 \u00b7 00:07.5",
+    "bounds": "[28,850][448,879]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Clear selection",
+    "bounds": "[448,823][532,907]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Split",
+    "bounds": "[14,914][119,1015]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Trim",
+    "bounds": "[123,914][228,1015]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Speed",
+    "bounds": "[231,914][336,1015]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Transform",
+    "bounds": "[340,914][454,1015]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "All tools",
+    "bounds": "[455,915][560,1013]",
+    "enabled": "true",
+    "selected": "false"
+  }
+]

@@ -1,0 +1,27 @@
+{
+  "before": {
+    "assetId": "video",
+    "sourceInMs": 500,
+    "sourceOutMs": 3500,
+    "startMs": 1000,
+    "x": 0.1,
+    "y": 0.1,
+    "width": 0.35,
+    "opacity": 0.5,
+    "volume": 0.5
+  },
+  "applied": {
+    "assetId": "video",
+    "sourceInMs": 500,
+    "sourceOutMs": 3000,
+    "startMs": 3000,
+    "x": 0.495,
+    "y": 0.0,
+    "width": 0.505,
+    "opacity": 0.8007246376811593,
+    "volume": 0.25
+  },
+  "cancelPreserved": true,
+  "oneUndoRestored": true,
+  "redoRestored": true
+}

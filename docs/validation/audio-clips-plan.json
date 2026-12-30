@@ -1,0 +1,191 @@
+{
+  "clips": [
+    {
+      "id": "video-1",
+      "assetId": "video",
+      "sourceInMs": 500,
+      "sourceOutMs": 3500,
+      "transform": {
+        "rotation": 0,
+        "zoom": 1.0,
+        "x": 0.0,
+        "y": 0.0,
+        "left": 0.0,
+        "right": 0.0,
+        "top": 0.0,
+        "bottom": 0.0,
+        "flipHorizontal": false,
+        "motion": null
+      },
+      "color": {
+        "exposure": 0.0,
+        "contrast": 0.0,
+        "saturation": 0.0,
+        "warmth": 0.0
+      },
+      "title": null
+    },
+    {
+      "id": "video-2",
+      "assetId": "video",
+      "sourceInMs": 500,
+      "sourceOutMs": 3500,
+      "transform": {
+        "rotation": 0,
+        "zoom": 1.0,
+        "x": 0.0,
+        "y": 0.0,
+        "left": 0.0,
+        "right": 0.0,
+        "top": 0.0,
+        "bottom": 0.0,
+        "flipHorizontal": false,
+        "motion": null
+      },
+      "color": {
+        "exposure": 0.0,
+        "contrast": 0.0,
+        "saturation": 0.0,
+        "warmth": 0.0
+      },
+      "title": null
+    }
+  ],
+  "transitions": [],
+  "originalAudioVolume": 0.3,
+  "audioClips": [
+    {
+      "id": "music-a",
+      "assetId": "music-880",
+      "sourceInMs": 500,
+      "sourceOutMs": 1500,
+      "startMs": 0,
+      "volume": 0.4,
+      "fadeInMs": 2000,
+      "fadeOutMs": 1000,
+      "envelope": {
+        "sourceInMs": 500,
+        "sourceOutMs": 4500,
+        "fadeInMs": 2000,
+        "fadeOutMs": 1000
+      }
+    },
+    {
+      "id": "66347a23985e7-677f60f",
+      "assetId": "music-880",
+      "sourceInMs": 1500,
+      "sourceOutMs": 4500,
+      "startMs": 1000,
+      "volume": 0.4,
+      "fadeInMs": 2000,
+      "fadeOutMs": 1000,
+      "envelope": {
+        "sourceInMs": 500,
+        "sourceOutMs": 4500,
+        "fadeInMs": 2000,
+        "fadeOutMs": 1000
+      }
+    },
+    {
+      "id": "music-b",
+      "assetId": "music-1760",
+      "sourceInMs": 1000,
+      "sourceOutMs": 4000,
+      "startMs": 2500,
+      "volume": 0.25,
+      "fadeInMs": 500,
+      "fadeOutMs": 1000,
+      "envelope": null
+    },
+    {
+      "id": "66347acda1c25-1749230d",
+      "assetId": "66347acd54aa7-54abe733",
+      "sourceInMs": 0,
+      "sourceOutMs": 1000,
+      "startMs": 4997,
+      "volume": 0.7,
+      "fadeInMs": 0,
+      "fadeOutMs": 0,
+      "envelope": null
+    }
+  ],
+  "voiceClips": [
+    {
+      "id": "voice-a",
+      "assetId": "voice-2200",
+      "sourceInMs": 250,
+      "sourceOutMs": 2250,
+      "startMs": 500,
+      "volume": 0.5,
+      "fadeInMs": 500,
+      "fadeOutMs": 500,
+      "envelope": null
+    },
+    {
+      "id": "voice-b",
+      "assetId": "voice-2640",
+      "sourceInMs": 500,
+      "sourceOutMs": 2500,
+      "startMs": 4000,
+      "volume": 0.4,
+      "fadeInMs": 500,
+      "fadeOutMs": 500,
+      "envelope": null
+    },
+    {
+      "id": "voice-c",
+      "assetId": "voice-3300",
+      "sourceInMs": 1000,
+      "sourceOutMs": 2500,
+      "startMs": 2000,
+      "volume": 0.25,
+      "fadeInMs": 250,
+      "fadeOutMs": 250,
+      "envelope": null
+    }
+  ],
+  "assets": [
+    {
+      "id": "video",
+      "name": "piko-clips-video.mp4",
+      "durationMs": 4000,
+      "kind": "video"
+    },
+    {
+      "id": "music-880",
+      "name": "piko-clips-music-880.wav",
+      "durationMs": 8000,
+      "kind": "audio"
+    },
+    {
+      "id": "music-1760",
+      "name": "piko-clips-music-1760.wav",
+      "durationMs": 8000,
+      "kind": "audio"
+    },
+    {
+      "id": "voice-2200",
+      "name": "piko-clips-voice-2200.wav",
+      "durationMs": 8000,
+      "kind": "audio"
+    },
+    {
+      "id": "voice-2640",
+      "name": "piko-clips-voice-2640.wav",
+      "durationMs": 8000,
+      "kind": "audio"
+    },
+    {
+      "id": "voice-3300",
+      "name": "piko-clips-voice-3300.wav",
+      "durationMs": 8000,
+      "kind": "audio"
+    },
+    {
+      "id": "66347acd54aa7-54abe733",
+      "name": "piko-clips-extra-3960.wav",
+      "durationMs": 1000,
+      "kind": "audio"
+    }
+  ]
+}

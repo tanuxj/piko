@@ -1,0 +1,200 @@
+[
+  {
+    "label": "Dismiss",
+    "bounds": "[318,91][402,175]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Video",
+    "bounds": "[42,232][194,316]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "Audio only",
+    "bounds": "[208,232][377,316]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Range",
+    "bounds": "[42,337][678,366]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Whole project",
+    "bounds": "[42,366][277,450]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "Part of it",
+    "bounds": "[291,366][441,450]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Choose a starting preset, then adjust the size if you need to.",
+    "bounds": "[42,471][678,501]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Smaller file",
+    "bounds": "[42,522][252,606]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "Balanced",
+    "bounds": "[266,522][421,606]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Higher quality",
+    "bounds": "[435,522][639,606]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Less detail, easier to send.",
+    "bounds": "[42,627][678,657]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Resolution",
+    "bounds": "[42,692][678,722]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "720p",
+    "bounds": "[42,722][187,806]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "1080p",
+    "bounds": "[201,722][326,806]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "1440p",
+    "bounds": "[340,722][465,806]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "4K",
+    "bounds": "[479,722][566,806]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Greyed-out sizes are more than this phone can encode in H.264.",
+    "bounds": "[42,813][678,839]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Format",
+    "bounds": "[42,860][678,890]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "H.264",
+    "bounds": "[42,890][197,974]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "H.265",
+    "bounds": "[211,890][333,974]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Works everywhere, including Instagram",
+    "bounds": "[42,974][678,1000]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Collapsed",
+    "bounds": "[42,1002][678,1128]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Bitrate\nAutomatic, Collapsed",
+    "bounds": "[42,1002][678,1128]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Expanded",
+    "bounds": "[42,1131][678,1229]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Frame rate, Expanded",
+    "bounds": "[42,1131][678,1229]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Keep source",
+    "bounds": "[51,1229][238,1313]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Up to 24 fps",
+    "bounds": "[252,1229][470,1313]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "Up to 30 fps",
+    "bounds": "[484,1229][669,1313]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Up to 60 fps",
+    "bounds": "[51,1313][236,1397]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "A limit can drop excess frames. Footage with fewer frames keeps its original motion; extra frames are not invented.",
+    "bounds": "[42,1397][678,1450]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "1280 \u00d7 720 \u2022 H.264 \u2022 Up to 24 fps",
+    "bounds": "[42,1472][678,1502]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "About 2.6 MB. Actual size varies with footage.",
+    "bounds": "[42,1502][678,1516]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Scrim",
+    "bounds": "[0,0][720,91]",
+    "enabled": "true",
+    "selected": "false"
+  }
+]

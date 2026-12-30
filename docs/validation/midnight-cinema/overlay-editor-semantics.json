@@ -1,0 +1,236 @@
+[
+  {
+    "label": "Back to projects",
+    "bounds": "[0,98][84,182]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Midnight Cinema Review\nSaved",
+    "bounds": "[84,101][478,179]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "1080p",
+    "bounds": "[478,98][566,182]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Export",
+    "bounds": "[580,98][699,182]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Move video overlay",
+    "bounds": "[379,374][631,689]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Resize video overlay",
+    "bounds": "[603,661][659,717]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "00:06.4",
+    "bounds": "[28,875][103,904]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "/ 00:11",
+    "bounds": "[28,904][86,929]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Previous frame",
+    "bounds": "[234,860][318,944]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Play timeline",
+    "bounds": "[318,860][402,944]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Next frame",
+    "bounds": "[402,860][486,944]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "16:9",
+    "bounds": "[559,860][629,944]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Full screen preview",
+    "bounds": "[629,860][713,944]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Undo",
+    "bounds": "[0,949][84,1031]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Redo",
+    "bounds": "[84,949][168,1031]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Turn snapping off",
+    "bounds": "[468,949][552,1031]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom out timeline",
+    "bounds": "[552,949][636,1031]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom in timeline",
+    "bounds": "[636,949][720,1031]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Add marker at playhead",
+    "bounds": "[0,1039][56,1065]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "V2",
+    "bounds": "[0,1073][56,1136]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Text",
+    "bounds": "[0,1136][56,1182]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "V1",
+    "bounds": "[0,1182][56,1227]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Trim start of overlay",
+    "bounds": "[659,1077][708,1133]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "1000000085.mp4",
+    "bounds": "[676,1077][720,1133]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Small wonders",
+    "bounds": "[56,1140][345,1178]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "7.5s",
+    "bounds": "[56,1182][720,1227]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Edit Cross Dissolve transition",
+    "bounds": "[719,1189][720,1227]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Cancel Overlay",
+    "bounds": "[0,1229][84,1313]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Overlay",
+    "bounds": "[84,1253][587,1289]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Done",
+    "bounds": "[594,1229][706,1313]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Opacity",
+    "bounds": "[28,1313][161,1397]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Size",
+    "bounds": "[175,1313][273,1397]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "Animation",
+    "bounds": "[287,1313][448,1397]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Sound",
+    "bounds": "[462,1313][581,1397]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Green screen",
+    "bounds": "[595,1313][692,1397]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Size",
+    "bounds": "[28,1437][161,1469]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Size",
+    "bounds": "[161,1415][608,1492]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "75%",
+    "bounds": "[435,1411][519,1495]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "35%",
+    "bounds": "[608,1411][692,1495]",
+    "enabled": "true",
+    "selected": "false"
+  }
+]

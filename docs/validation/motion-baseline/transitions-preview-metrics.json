@@ -1,0 +1,66 @@
+[
+  {
+    "targetSeconds": 3.5,
+    "centerRgb": [
+      3.0,
+      0.0,
+      255.0
+    ],
+    "expectedDisplayRgb": [
+      0.0,
+      0.0,
+      254.99999999999997
+    ],
+    "maximumRgbError": 3.0,
+    "seekSettledSeconds": 5.094,
+    "screenshot": "transitions-preview-blue.png"
+  },
+  {
+    "targetSeconds": 4.5,
+    "centerRgb": [
+      3.0,
+      147.0,
+      132.0
+    ],
+    "expectedDisplayRgb": [
+      0.0,
+      138.88188912583885,
+      138.88188912583885
+    ],
+    "maximumRgbError": 8.118110874161147,
+    "seekSettledSeconds": 4.578,
+    "screenshot": "transitions-preview-second.png"
+  },
+  {
+    "targetSeconds": 5.5,
+    "centerRgb": [
+      3.0,
+      255.0,
+      6.0
+    ],
+    "expectedDisplayRgb": [
+      0.0,
+      254.99999999999997,
+      0.0
+    ],
+    "maximumRgbError": 6.0,
+    "seekSettledSeconds": 3.078,
+    "screenshot": "transitions-preview-green.png"
+  },
+  {
+    "targetSeconds": 2.5,
+    "centerRgb": [
+      140.0,
+      0.0,
+      140.0
+    ],
+    "expectedDisplayRgb": [
+      138.88188912583885,
+      0.0,
+      138.88188912583885
+    ],
+    "maximumRgbError": 1.1181108741611467,
+    "seekSettledSeconds": 6.89,
+    "screenshot": "transitions-preview.png"
+  }
+]

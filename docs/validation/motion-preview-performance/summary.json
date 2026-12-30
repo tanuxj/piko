@@ -1,0 +1,14 @@
+{
+  "beforeTotalSeconds": 19.64,
+  "afterTotalSeconds": 17.233,
+  "improvementPercent": 12.255600814663952,
+  "beforeCanvas": [
+    1920,
+    1080
+  ],
+  "afterCanvas": [
+    960,
+    540
+  ],
+  "note": "One four-seek check per version on a software emulator under development load; not a device benchmark."
+}

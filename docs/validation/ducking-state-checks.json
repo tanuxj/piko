@@ -1,0 +1,17 @@
+{
+  "cancelPreservesOldSchema": true,
+  "applyPreservesClips": true,
+  "undo": {
+    "enabled": false,
+    "strength": "medium"
+  },
+  "redo": {
+    "enabled": true,
+    "strength": "strong"
+  },
+  "oneRevision": true,
+  "offRetainsStrong": true,
+  "undoOffRestoresStrong": true,
+  "exactProjectAfterRestart": true,
+  "reopenedUiEnabledStrong": true
+}

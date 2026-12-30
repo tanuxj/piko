@@ -1,0 +1,299 @@
+{
+  "width": 1280,
+  "height": 720,
+  "seconds": 6.0,
+  "frames": 144,
+  "geometryCheckedFrames": 144,
+  "maximumSecondaryFrameOffsetMs": 0,
+  "secondaryFrameAdjustments": 0,
+  "maximumGeometryErrorPixels": 2.2000055000000316,
+  "titleBounds": {
+    "MOVE": [
+      592,
+      139,
+      690,
+      165
+    ],
+    "AGAIN": [
+      586,
+      139,
+      692,
+      165
+    ]
+  },
+  "maximumAudioGainError": 0.03819223482319056,
+  "selectedFrames": [
+    {
+      "frame": 0,
+      "seconds": 0.0,
+      "markerBounds": [
+        393.0,
+        289.0,
+        631.0,
+        431.0
+      ],
+      "expectedBounds": [
+        392.0,
+        288.0,
+        632.0,
+        432.0
+      ],
+      "secondaryFrameOffsetMs": 0,
+      "error": 1.0
+    },
+    {
+      "frame": 15,
+      "seconds": 0.633333,
+      "markerBounds": [
+        407.0,
+        287.0,
+        651.0,
+        433.0
+      ],
+      "expectedBounds": [
+        405.39996650000006,
+        285.8000055,
+        652.7332815,
+        434.1999945
+      ],
+      "secondaryFrameOffsetMs": 0,
+      "error": 1.7332814999999755
+    },
+    {
+      "frame": 30,
+      "seconds": 1.266667,
+      "markerBounds": [
+        470.0,
+        277.0,
+        750.0,
+        443.0
+      ],
+      "expectedBounds": [
+        469.05003350000004,
+        275.3499945,
+        751.2167185,
+        444.6500055
+      ],
+      "secondaryFrameOffsetMs": 0,
+      "error": 1.6500055000000202
+    },
+    {
+      "frame": 45,
+      "seconds": 1.9,
+      "markerBounds": [
+        534.0,
+        266.0,
+        848.0,
+        453.0
+      ],
+      "expectedBounds": [
+        532.6999999999999,
+        264.9,
+        849.6999999999999,
+        455.1
+      ],
+      "secondaryFrameOffsetMs": 0,
+      "error": 2.1000000000000227
+    },
+    {
+      "frame": 60,
+      "seconds": 2.5,
+      "markerBounds": [
+        595.0,
+        257.0,
+        941.0,
+        463.0
+      ],
+      "expectedBounds": [
+        593.0,
+        255.0,
+        943.0,
+        465.0
+      ],
+      "secondaryFrameOffsetMs": 0,
+      "error": 2.0
+    },
+    {
+      "frame": 75,
+      "seconds": 3.133333,
+      "markerBounds": [
+        393.0,
+        289.0,
+        631.0,
+        431.0
+      ],
+      "expectedBounds": [
+        392.0,
+        288.0,
+        632.0,
+        432.0
+      ],
+      "secondaryFrameOffsetMs": 0,
+      "error": 1.0
+    },
+    {
+      "frame": 90,
+      "seconds": 3.766667,
+      "markerBounds": [
+        420.0,
+        285.0,
+        672.0,
+        435.0
+      ],
+      "expectedBounds": [
+        418.80003350000004,
+        283.5999945,
+        673.4667185,
+        436.4000055
+      ],
+      "secondaryFrameOffsetMs": 0,
+      "error": 1.4667184999999563
+    },
+    {
+      "frame": 105,
+      "seconds": 4.4,
+      "markerBounds": [
+        484.0,
+        275.0,
+        771.0,
+        445.0
+      ],
+      "expectedBounds": [
+        482.45000000000005,
+        273.15,
+        771.95,
+        446.85
+      ],
+      "secondaryFrameOffsetMs": 0,
+      "error": 1.8500000000000227
+    },
+    {
+      "frame": 120,
+      "seconds": 5.0,
+      "markerBounds": [
+        544.0,
+        265.0,
+        864.0,
+        455.0
+      ],
+      "expectedBounds": [
+        542.75,
+        263.25,
+        865.25,
+        456.75
+      ],
+      "secondaryFrameOffsetMs": 0,
+      "error": 1.75
+    },
+    {
+      "frame": 135,
+      "seconds": 5.633333,
+      "markerBounds": [
+        595.0,
+        257.0,
+        941.0,
+        463.0
+      ],
+      "expectedBounds": [
+        593.0,
+        255.0,
+        943.0,
+        465.0
+      ],
+      "secondaryFrameOffsetMs": 0,
+      "error": 2.0
+    }
+  ],
+  "audioMeasurements": [
+    {
+      "seconds": 0.25,
+      "gains": [
+        0.9833232389730435,
+        6.443355398037227e-05,
+        0.00022290083060052946
+      ],
+      "expected": [
+        1,
+        0,
+        0
+      ],
+      "error": 0.016676761026956477,
+      "originalToneAmbiguous": false
+    },
+    {
+      "seconds": 0.75,
+      "gains": [
+        0.9886410218123329,
+        0.4772315499459839,
+        0.0008139553150793709
+      ],
+      "expected": [
+        1,
+        0.5,
+        0
+      ],
+      "error": 0.02276845005401612,
+      "originalToneAmbiguous": false
+    },
+    {
+      "seconds": 1.5,
+      "gains": [
+        0.7926875631733623,
+        1.0125964044069868,
+        0.46180776517680944
+      ],
+      "expected": [
+        1,
+        1,
+        0.5
+      ],
+      "error": 0.03819223482319056,
+      "originalToneAmbiguous": true
+    },
+    {
+      "seconds": 2.5,
+      "gains": [
+        0.9874825918318304,
+        0.9908791795620534,
+        0.9871845980850379
+      ],
+      "expected": [
+        1,
+        1,
+        1
+      ],
+      "error": 0.01281540191496211,
+      "originalToneAmbiguous": false
+    },
+    {
+      "seconds": 3.5,
+      "gains": [
+        1.0016846735944227,
+        0.9802259966930507,
+        0.00014705082531719804
+      ],
+      "expected": [
+        1,
+        1,
+        0
+      ],
+      "error": 0.01977400330694934,
+      "originalToneAmbiguous": false
+    },
+    {
+      "seconds": 5.5,
+      "gains": [
+        0.9913622196209626,
+        0.3337567690365388,
+        0.00025806568445251184
+      ],
+      "expected": [
+        1,
+        0.3333333333333333,
+        0
+      ],
+      "error": 0.008637780379037396,
+      "originalToneAmbiguous": false
+    }
+  ]
+}

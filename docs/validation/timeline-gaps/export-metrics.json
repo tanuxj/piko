@@ -1,0 +1,50 @@
+{
+  "dimensions": [
+    1280,
+    720
+  ],
+  "plannedSeconds": 14.988,
+  "decodedFrames": 449,
+  "lastVideoTimestamp": 14.954,
+  "decodedAudioSeconds": 14.940604166666667,
+  "videoWindows": [
+    {
+      "start": 0,
+      "end": 0.997,
+      "frames": 23,
+      "mean": 0.0,
+      "black": true
+    },
+    {
+      "start": 0.997,
+      "end": 8.538,
+      "frames": 219,
+      "mean": 124.71845668442415,
+      "black": false
+    },
+    {
+      "start": 8.538,
+      "end": 10.951,
+      "frames": 65,
+      "mean": 0.0,
+      "black": true
+    },
+    {
+      "start": 10.951,
+      "end": 14.988,
+      "frames": 114,
+      "mean": 149.54722526803118,
+      "black": false
+    }
+  ],
+  "musicStarts": [
+    0.0,
+    5.207
+  ],
+  "audibleMusicRms": [
+    0.0902975929072718,
+    0.0903053545905375
+  ],
+  "betweenMusicRms": 0.0,
+  "blackVideoGapsAndSilentAudioGap": "passed"
+}

@@ -1,0 +1,28 @@
+{
+  "before": {
+    "backgroundMedian": [
+      20.0,
+      49.0,
+      74.0
+    ],
+    "markerBounds": [
+      317,
+      178,
+      374,
+      272
+    ]
+  },
+  "after": {
+    "backgroundMedian": [
+      19.0,
+      52.0,
+      73.0
+    ],
+    "markerBounds": [
+      317,
+      178,
+      374,
+      272
+    ]
+  }
+}

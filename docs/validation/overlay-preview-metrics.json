@@ -1,0 +1,22 @@
+{
+  "bounds": [
+    72,
+    39,
+    324,
+    183
+  ],
+  "expectedBounds": [
+    72,
+    40,
+    324,
+    182
+  ],
+  "forwardBackwardMaxDifference": 0,
+  "outsidePlacementMaxDifference": 0,
+  "alphaEstimates": [
+    0.5147058823529412,
+    0.5109489051094891,
+    0.5129533678756476
+  ],
+  "requestedAlpha": 0.5
+}

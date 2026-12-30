@@ -1,0 +1,260 @@
+[
+  {
+    "label": "Back to projects",
+    "bounds": "[0,56][84,140]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Midnight Cinema Review\nSaved",
+    "bounds": "[84,59][478,137]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "1080p",
+    "bounds": "[478,56][566,140]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Export",
+    "bounds": "[580,56][699,140]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "00:08.4",
+    "bounds": "[28,649][103,679]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "/ 00:10",
+    "bounds": "[28,679][86,703]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Previous frame",
+    "bounds": "[234,634][318,718]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Play timeline",
+    "bounds": "[318,634][402,718]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Next frame",
+    "bounds": "[402,634][486,718]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "16:9",
+    "bounds": "[559,634][629,718]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Full screen preview",
+    "bounds": "[629,634][713,718]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Undo",
+    "bounds": "[0,723][84,806]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Redo",
+    "bounds": "[84,723][168,806]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Turn snapping off",
+    "bounds": "[468,723][552,806]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom out timeline",
+    "bounds": "[552,723][636,806]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom in timeline",
+    "bounds": "[636,723][720,806]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Add marker at playhead",
+    "bounds": "[0,813][56,840]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Text",
+    "bounds": "[0,848][56,893]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "V1",
+    "bounds": "[0,893][56,984]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "A1",
+    "bounds": "[0,984][56,1002]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "7.5s",
+    "bounds": "[56,893][321,984]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Trim start of clip 2",
+    "bounds": "[303,893][352,984]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "2.7s \u00b7 1.5\u00d7",
+    "bounds": "[321,893][580,984]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Add transition between clip 1 and 2",
+    "bounds": "[282,900][359,977]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Music clip 1\nSource audio waveform",
+    "bounds": "[56,989][580,1002]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Trim end of clip 2",
+    "bounds": "[549,893][598,984]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Cancel Speed",
+    "bounds": "[0,1003][84,1087]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Speed",
+    "bounds": "[84,1027][486,1064]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Reset",
+    "bounds": "[486,1003][587,1087]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Done",
+    "bounds": "[594,1003][706,1087]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "0.5\u00d7",
+    "bounds": "[28,1087][127,1171]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "1\u00d7",
+    "bounds": "[141,1087][225,1171]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "1.5\u00d7",
+    "bounds": "[239,1087][338,1171]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "2\u00d7",
+    "bounds": "[352,1087][436,1171]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "4.04 s  \u2192  2.69 s",
+    "bounds": "[28,1217][220,1252]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Play clip",
+    "bounds": "[220,1192][405,1276]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Sound keeps its pitch. Later clips shift to fit.",
+    "bounds": "[28,1276][457,1306]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Speed ramps",
+    "bounds": "[28,1327][167,1359]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Slow moment",
+    "bounds": "[28,1359][225,1443]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Speed up",
+    "bounds": "[239,1359][391,1443]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Slow down",
+    "bounds": "[405,1359][571,1443]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Pulse",
+    "bounds": "[585,1359][692,1443]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Splits the clip into pieces at different speeds. The changes are steps, not a smooth curve.",
+    "bounds": "[28,1443][692,1495]",
+    "enabled": "true",
+    "selected": "false"
+  }
+]

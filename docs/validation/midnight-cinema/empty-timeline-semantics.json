@@ -1,0 +1,206 @@
+[
+  {
+    "label": "Back to projects",
+    "bounds": "[0,98][84,182]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Midnight Cinema Review\nSaved",
+    "bounds": "[84,101][478,179]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "1080p",
+    "bounds": "[478,98][566,182]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Export",
+    "bounds": "[580,98][699,182]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Add your first clip",
+    "bounds": "[267,502][453,533]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Add video",
+    "bounds": "[267,547][453,631]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "00:00.0",
+    "bounds": "[28,885][103,915]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "/ 00:00",
+    "bounds": "[28,915][86,939]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Previous frame",
+    "bounds": "[234,870][318,954]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Play timeline",
+    "bounds": "[318,870][402,954]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Next frame",
+    "bounds": "[402,870][486,954]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "16:9",
+    "bounds": "[559,870][629,954]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Full screen preview",
+    "bounds": "[629,870][713,954]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Undo",
+    "bounds": "[0,960][84,1042]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Redo",
+    "bounds": "[84,960][168,1042]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Turn snapping off",
+    "bounds": "[468,960][552,1042]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom out timeline",
+    "bounds": "[552,960][636,1042]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom in timeline",
+    "bounds": "[636,960][720,1042]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Add marker at playhead",
+    "bounds": "[0,1050][56,1076]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "V2",
+    "bounds": "[0,1084][56,1147]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "V1",
+    "bounds": "[0,1147][56,1238]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "A1",
+    "bounds": "[0,1238][56,1311]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "A2",
+    "bounds": "[0,1311][56,1385]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Overlay starts after the end \u00b7 tap to fix",
+    "bounds": "[56,1084][489,1147]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Add your first clip",
+    "bounds": "[56,1150][334,1234]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Move inside video \u00b7 piko-audio-test.wav",
+    "bounds": "[56,1238][445,1311]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Move inside video \u00b7 Voice take.m4a",
+    "bounds": "[56,1311][407,1385]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Media",
+    "bounds": "[14,1408][119,1509]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Audio",
+    "bounds": "[123,1408][228,1509]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Text",
+    "bounds": "[231,1408][336,1509]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Overlay",
+    "bounds": "[340,1408][445,1509]",
+    "enabled": "false",
+    "selected": "true"
+  },
+  {
+    "label": "Effects",
+    "bounds": "[448,1408][553,1509]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Filters",
+    "bounds": "[557,1408][662,1509]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Canvas",
+    "bounds": "[665,1408][720,1509]",
+    "enabled": "false",
+    "selected": "false"
+  }
+]

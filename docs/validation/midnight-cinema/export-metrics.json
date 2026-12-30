@@ -1,0 +1,14 @@
+{
+  "dimensions": [
+    1280,
+    720
+  ],
+  "plannedDurationSeconds": 11.078,
+  "lastVideoTimestamp": 11.042,
+  "decodedVideoFrames": 266,
+  "maximumFramesInSecond": 25,
+  "decodedAudioSeconds": 11.039645833333333,
+  "audioPeak": 0.31521955132484436,
+  "audioRms": 0.08990389585380902,
+  "videoAndAudioDecode": "passed"
+}

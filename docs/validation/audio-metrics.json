@@ -1,0 +1,18 @@
+{
+  "plannedSeconds": 10.174,
+  "decodedSeconds": 10.1340625,
+  "audioStartSeconds": 2.482,
+  "audioEndSeconds": 6.286,
+  "volume": 0.5,
+  "rmsBefore": 0.0,
+  "rmsAfter": 0.0,
+  "toneRms": 0.06442605983356699,
+  "expectedToneRms": 0.06473755931273323,
+  "measuredOnsetSeconds": 2.49,
+  "measuredEndSeconds": 6.3,
+  "frequencyStrength": {
+    "220": 6.737422608666972e-07,
+    "440": 0.04555319110397566,
+    "880": 2.9168929669158052e-08
+  }
+}

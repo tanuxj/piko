@@ -1,0 +1,218 @@
+{
+  "schemaVersion": 12,
+  "id": "freeze-qa-20261224",
+  "name": "Piko Freeze QA",
+  "frame": "landscape",
+  "createdAt": "2026-12-24T06:15:41.350375Z",
+  "updatedAt": "2026-12-24T06:27:11.259385Z",
+  "assets": [
+    {
+      "id": "video",
+      "name": "piko-speed-video.mp4",
+      "path": "/data/user/0/app.piko.piko/app_flutter/piko/projects/freeze-qa-20261224/media/piko-speed-video.mp4",
+      "durationMs": 4000,
+      "width": 640,
+      "height": 360,
+      "thumbnailPath": null,
+      "kind": "video"
+    },
+    {
+      "id": "music",
+      "name": "piko-speed-2640.wav",
+      "path": "/data/user/0/app.piko.piko/app_flutter/piko/projects/freeze-qa-20261224/media/piko-speed-2640.wav",
+      "durationMs": 16000,
+      "width": 0,
+      "height": 0,
+      "thumbnailPath": null,
+      "kind": "audio"
+    },
+    {
+      "id": "voice",
+      "name": "piko-speed-3300.wav",
+      "path": "/data/user/0/app.piko.piko/app_flutter/piko/projects/freeze-qa-20261224/media/piko-speed-3300.wav",
+      "durationMs": 16000,
+      "width": 0,
+      "height": 0,
+      "thumbnailPath": null,
+      "kind": "audio"
+    },
+    {
+      "id": "6635b3963b2a8-901fc1a",
+      "name": "Freeze frame.png",
+      "path": "/data/user/0/app.piko.piko/app_flutter/piko/projects/freeze-qa-20261224/media/6635b3963b2a8-901fc1a.png",
+      "durationMs": 10000,
+      "width": 640,
+      "height": 360,
+      "thumbnailPath": "/data/user/0/app.piko.piko/app_flutter/piko/projects/freeze-qa-20261224/media/6635b3963b2a8-901fc1a.png",
+      "kind": "image"
+    }
+  ],
+  "clips": [
+    {
+      "id": "clip-0",
+      "assetId": "video",
+      "sourceInMs": 500,
+      "sourceOutMs": 1700,
+      "transform": {
+        "rotation": 90,
+        "zoom": 1.2,
+        "x": -0.2,
+        "y": 0.0,
+        "left": 0.05,
+        "right": 0.1,
+        "top": 0.05,
+        "bottom": 0.05,
+        "flipHorizontal": true,
+        "motion": {
+          "sourceInMs": 500,
+          "sourceOutMs": 3500,
+          "start": {
+            "zoom": 1.2,
+            "x": -0.2,
+            "y": 0.0
+          },
+          "end": {
+            "zoom": 1.4,
+            "x": 0.2,
+            "y": 0.1
+          }
+        }
+      },
+      "color": {
+        "exposure": 0.25,
+        "contrast": 0.1,
+        "saturation": 0.2,
+        "warmth": 0.1
+      },
+      "title": {
+        "text": "HOLD",
+        "sourceInMs": 1000,
+        "sourceOutMs": 3000,
+        "size": 48.0,
+        "x": 0.0,
+        "y": -0.7,
+        "color": "yellow",
+        "bold": true,
+        "background": false
+      },
+      "speed": 1.5
+    },
+    {
+      "id": "6635b399b8661-67c1790f",
+      "assetId": "6635b3963b2a8-901fc1a",
+      "sourceInMs": 0,
+      "sourceOutMs": 3000,
+      "transform": {
+        "rotation": 90,
+        "zoom": 1.28,
+        "x": -0.03999999999999998,
+        "y": 0.04000000000000001,
+        "left": 0.05,
+        "right": 0.1,
+        "top": 0.05,
+        "bottom": 0.05,
+        "flipHorizontal": true,
+        "motion": null
+      },
+      "color": {
+        "exposure": 0.25,
+        "contrast": 0.1,
+        "saturation": 0.2,
+        "warmth": 0.1
+      },
+      "title": {
+        "text": "HOLD",
+        "sourceInMs": 0,
+        "sourceOutMs": 10000,
+        "size": 48.0,
+        "x": 0.0,
+        "y": -0.7,
+        "color": "yellow",
+        "bold": true,
+        "background": false
+      },
+      "speed": 1.0
+    },
+    {
+      "id": "6635b399b8bca-2158b245",
+      "assetId": "video",
+      "sourceInMs": 1700,
+      "sourceOutMs": 3500,
+      "transform": {
+        "rotation": 90,
+        "zoom": 1.2,
+        "x": -0.2,
+        "y": 0.0,
+        "left": 0.05,
+        "right": 0.1,
+        "top": 0.05,
+        "bottom": 0.05,
+        "flipHorizontal": true,
+        "motion": {
+          "sourceInMs": 500,
+          "sourceOutMs": 3500,
+          "start": {
+            "zoom": 1.2,
+            "x": -0.2,
+            "y": 0.0
+          },
+          "end": {
+            "zoom": 1.4,
+            "x": 0.2,
+            "y": 0.1
+          }
+        }
+      },
+      "color": {
+        "exposure": 0.25,
+        "contrast": 0.1,
+        "saturation": 0.2,
+        "warmth": 0.1
+      },
+      "title": {
+        "text": "HOLD",
+        "sourceInMs": 1000,
+        "sourceOutMs": 3000,
+        "size": 48.0,
+        "x": 0.0,
+        "y": -0.7,
+        "color": "yellow",
+        "bold": true,
+        "background": false
+      },
+      "speed": 1.5
+    }
+  ],
+  "transitions": [],
+  "audioClips": [
+    {
+      "id": "music",
+      "assetId": "music",
+      "sourceInMs": 0,
+      "sourceOutMs": 16000,
+      "startMs": 0,
+      "volume": 0.2,
+      "fadeInMs": 500,
+      "fadeOutMs": 500,
+      "envelope": null
+    }
+  ],
+  "voiceClips": [
+    {
+      "id": "voice",
+      "assetId": "voice",
+      "sourceInMs": 0,
+      "sourceOutMs": 1500,
+      "startMs": 1500,
+      "volume": 0.3,
+      "fadeInMs": 200,
+      "fadeOutMs": 200,
+      "envelope": null
+    }
+  ],
+  "originalAudioVolume": 0.4,
+  "ducking": {
+    "enabled": true,
+    "strength": "medium"
+  }
+}

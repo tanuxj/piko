@@ -1,0 +1,206 @@
+[
+  {
+    "label": "Dismiss",
+    "bounds": "[318,49][402,133]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Export",
+    "bounds": "[42,145][594,205]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Cancel export settings",
+    "bounds": "[594,133][678,217]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Timeline Drag QA",
+    "bounds": "[224,272][423,307]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "0:15.0 \u00b7 16:9",
+    "bounds": "[224,314][344,344]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Video",
+    "bounds": "[42,406][194,490]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "Audio only",
+    "bounds": "[208,406][377,490]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Range",
+    "bounds": "[42,511][678,541]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Whole project",
+    "bounds": "[42,541][277,625]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "Part of it",
+    "bounds": "[291,541][441,625]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Choose a starting preset, then adjust the size if you need to.",
+    "bounds": "[42,646][678,676]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Smaller file",
+    "bounds": "[42,697][252,781]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "Balanced",
+    "bounds": "[266,697][421,781]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Higher quality",
+    "bounds": "[435,697][639,781]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Less detail, easier to send.",
+    "bounds": "[42,802][678,831]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Resolution",
+    "bounds": "[42,866][678,896]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "720p",
+    "bounds": "[42,896][187,980]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "1080p",
+    "bounds": "[201,896][326,980]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "1440p",
+    "bounds": "[340,896][465,980]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "4K",
+    "bounds": "[479,896][566,980]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Greyed-out sizes are more than this phone can encode in H.264.",
+    "bounds": "[42,987][678,1013]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Format",
+    "bounds": "[42,1034][678,1064]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "H.264",
+    "bounds": "[42,1064][197,1148]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "H.265",
+    "bounds": "[211,1064][333,1148]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Works everywhere, including Instagram",
+    "bounds": "[42,1148][678,1174]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Collapsed",
+    "bounds": "[42,1176][678,1302]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Bitrate\nAutomatic, Collapsed",
+    "bounds": "[42,1176][678,1302]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Expanded",
+    "bounds": "[42,1306][678,1404]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Frame rate, Expanded",
+    "bounds": "[42,1306][678,1404]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Keep source",
+    "bounds": "[51,1404][272,1488]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "Up to 24 fps",
+    "bounds": "[286,1404][470,1488]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Up to 30 fps",
+    "bounds": "[484,1404][669,1488]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Up to 60 fps",
+    "bounds": "[51,1488][236,1516]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Scrim",
+    "bounds": "[0,0][720,49]",
+    "enabled": "true",
+    "selected": "false"
+  }
+]

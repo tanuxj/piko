@@ -1,0 +1,38 @@
+{
+  "history": [
+    {
+      "action": "Undo",
+      "range": [
+        1000,
+        1000,
+        5000
+      ]
+    },
+    {
+      "action": "Undo",
+      "range": [
+        1000,
+        1000,
+        4000
+      ]
+    },
+    {
+      "action": "Redo",
+      "range": [
+        1000,
+        1000,
+        5000
+      ]
+    },
+    {
+      "action": "Redo",
+      "range": [
+        1500,
+        1500,
+        5000
+      ]
+    }
+  ],
+  "zoomUnchanged": true,
+  "shortClipHandlesAfterZoomAndScroll": true
+}

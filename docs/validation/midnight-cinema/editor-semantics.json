@@ -1,0 +1,194 @@
+[
+  {
+    "label": "Back to projects",
+    "bounds": "[0,56][84,140]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Midnight Cinema Review\nSaved",
+    "bounds": "[84,59][478,137]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "1080p",
+    "bounds": "[478,56][566,140]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Export",
+    "bounds": "[580,56][699,140]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "00:10.5",
+    "bounds": "[28,903][103,932]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "/ 00:11",
+    "bounds": "[28,932][86,957]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Previous frame",
+    "bounds": "[234,888][318,972]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Play timeline",
+    "bounds": "[318,888][402,972]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Next frame",
+    "bounds": "[402,888][486,972]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "16:9",
+    "bounds": "[559,888][629,972]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Full screen preview",
+    "bounds": "[629,888][713,972]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Undo",
+    "bounds": "[0,977][84,1059]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Redo",
+    "bounds": "[84,977][168,1059]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Turn snapping off",
+    "bounds": "[468,977][552,1059]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom out timeline",
+    "bounds": "[552,977][636,1059]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom in timeline",
+    "bounds": "[636,977][720,1059]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Add marker at playhead",
+    "bounds": "[0,1067][56,1093]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Text",
+    "bounds": "[0,1101][56,1147]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "V1",
+    "bounds": "[0,1147][56,1238]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "A1",
+    "bounds": "[0,1238][56,1311]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "A2",
+    "bounds": "[0,1311][56,1385]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "7.5s",
+    "bounds": "[56,1147][191,1238]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Add transition between clip 1 and 2",
+    "bounds": "[153,1154][230,1231]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "4.0s",
+    "bounds": "[191,1147][580,1238]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Music clip 1\nSource audio waveform",
+    "bounds": "[56,1243][580,1306]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Media",
+    "bounds": "[14,1408][119,1509]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Audio",
+    "bounds": "[123,1408][228,1509]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Text",
+    "bounds": "[231,1408][336,1509]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Overlay",
+    "bounds": "[340,1408][445,1509]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Effects",
+    "bounds": "[448,1408][553,1509]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Filters",
+    "bounds": "[557,1408][662,1509]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Canvas",
+    "bounds": "[665,1408][720,1509]",
+    "enabled": "true",
+    "selected": "false"
+  }
+]

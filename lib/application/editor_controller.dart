@@ -1,0 +1,1962 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' show max, min;
+
+import 'package:flutter/foundation.dart';
+
+import '../data/project_repository.dart';
+import '../domain/clip_retime.dart';
+import '../domain/relink.dart';
+import '../domain/project.dart';
+import '../domain/clip_cut.dart';
+import '../domain/video_placement.dart';
+import '../domain/freeze_frame.dart';
+import '../domain/silence.dart';
+import '../domain/beats.dart';
+import '../ai/edit_plan.dart';
+
+class EditorController extends ChangeNotifier {
+  EditorController(this.project, this.repository) {
+    selectedId = project.clips.firstOrNull?.id;
+  }
+
+  PikoProject project;
+  final ProjectRepository repository;
+  String? selectedId;
+  final List<PikoProject> _undo = [];
+  final List<PikoProject> _redo = [];
+  Future<void> _pending = Future.value();
+  Object? saveError;
+  bool saving = false;
+  bool _disposed = false;
+  int _revision = 0;
+  bool get canUndo => _undo.isNotEmpty;
+  bool get canRedo => _redo.isNotEmpty;
+  TimelineClip? get selected =>
+      project.clips.where((clip) => clip.id == selectedId).firstOrNull;
+
+  void select(String id) {
+    if (!project.clips.any((clip) => clip.id == id)) return;
+    selectedId = id;
+    notifyListeners();
+  }
+
+  void _persist() {
+    final revision = ++_revision;
+    saving = true;
+    saveError = null;
+    _pending = repository
+        .save(project)
+        .then(
+          (_) {
+            if (!_disposed && revision == _revision) {
+              saving = false;
+              notifyListeners();
+            }
+          },
+          onError: (Object error) {
+            if (!_disposed && revision == _revision) {
+              saving = false;
+              saveError = error;
+              notifyListeners();
+            }
+          },
+        );
+  }
+
+  Future<void> flush() async {
+    await _pending;
+    if (saveError != null) throw saveError!;
+  }
+
+  void retrySave() {
+    _persist();
+    notifyListeners();
+  }
+
+  // --- Editing transactions -------------------------------------------------
+  // A tool panel opens a transaction, drags sliders freely (each change
+  // updates [project] so the preview follows), then either commits ONE undo
+  // step or restores the project exactly as it was.
+  PikoProject? _txBase;
+  bool get inTransaction => _txBase != null;
+
+  /// True when the open transaction already differs from where it began.
+  bool get transactionDirty => _txBase != null && !identical(_txBase, project);
+
+  void beginTransaction() {
+    _txBase ??= project;
+  }
+
+  /// Keeps the changes as a single undo step. Returns false if nothing changed.
+  bool commitTransaction() {
+    final base = _txBase;
+    if (base == null) return false;
+    _txBase = null;
+    if (identical(base, project)) return false;
+    _undo.add(base);
+    if (_undo.length > 50) _undo.removeAt(0);
+    _redo.clear();
+    _persist();
+    notifyListeners();
+    return true;
+  }
+
+  /// Puts the project back to what it was when the transaction began.
+  void cancelTransaction() {
+    final base = _txBase;
+    if (base == null) return;
+    _txBase = null;
+    if (identical(base, project)) return;
+    project = base;
+    _repairSelection();
+    notifyListeners();
+  }
+
+  void _commit(PikoProject next) {
+    if (_txBase != null) {
+      project = next;
+      _repairSelection();
+      notifyListeners();
+      return;
+    }
+    _undo.add(project);
+    if (_undo.length > 50) _undo.removeAt(0);
+    _redo.clear();
+    project = next;
+    _repairSelection();
+    _persist();
+    notifyListeners();
+  }
+
+  void _repairSelection() {
+    if (!project.clips.any((clip) => clip.id == selectedId)) {
+      selectedId = project.clips.firstOrNull?.id;
+    }
+  }
+
+  void addAssets(List<MediaAsset> assets) {
+    if (assets.isEmpty) return;
+    final clips = assets
+        .map(
+          (asset) => TimelineClip(
+            id: newId(),
+            assetId: asset.id,
+            sourceInMs: 0,
+            sourceOutMs: asset.durationMs,
+          ),
+        )
+        .toList();
+    selectedId = clips.first.id;
+    _commit(
+      project.copyWith(
+        assets: [...project.assets, ...assets],
+        clips: [...project.clips, ...clips],
+      ),
+    );
+  }
+
+  // --- Video overlay tracks (V2, V3, ...) -------------------------------------
+
+  List<TrackSpan> _overlaySpans(int track, {String? except}) => [
+    for (final o in project.overlays)
+      if (o.track == track && o.id != except) (o.startMs, o.endMs),
+  ];
+
+  List<List<TrackSpan>> _overlaySpansByTrack({String? except}) => [
+    for (var t = 0; t < maxOverlayTracks; t++) _overlaySpans(t, except: except),
+  ];
+
+  /// Closes gaps in the track numbers so no empty row is left behind.
+  List<VideoOverlay> _compactOverlays(List<VideoOverlay> layers) {
+    final tracks = compactTracks([for (final o in layers) o.track]);
+    return [
+      for (var i = 0; i < layers.length; i++)
+        layers[i].track == tracks[i]
+            ? layers[i]
+            : layers[i].copyWith(track: tracks[i]),
+    ];
+  }
+
+  /// Adds [asset] as a video layer on the first track with room at [startMs].
+  VideoOverlay addOverlay(MediaAsset asset, int startMs, {int? track}) {
+    if (asset.kind != MediaKind.video) throw ArgumentError('Choose a video.');
+    if (project.assets.any((a) => a.id == asset.id)) {
+      throw ArgumentError('Asset identity already exists.');
+    }
+    if (project.overlays.length >= maxOverlays) {
+      throw ArgumentError(
+        'This project already has $maxOverlays video layers.',
+      );
+    }
+    final aspect = project.frame.width / project.frame.height;
+    final sourceAspect = asset.width / asset.height;
+    final maximum = VideoOverlay.maxWidth(aspect, sourceAspect);
+    final width = maximum < .35 ? maximum * .45 : .35;
+    final at = startMs.clamp(
+      0,
+      project.durationMs > 0 ? project.durationMs - 1 : 0,
+    );
+    final slot = placeOnTracks(
+      spansPerTrack: _overlaySpansByTrack(),
+      limit: maxOverlayTracks,
+      desired: at,
+      durationMs: asset.durationMs,
+      maxStart: project.durationMs > 0 ? project.durationMs - 1 : 0,
+      preferTrack: track ?? 0,
+    );
+    if (slot == null) {
+      throw ArgumentError(
+        'Every video track is busy there. Move the playhead to a free spot or remove a layer.',
+      );
+    }
+    final layer = VideoOverlay(
+      id: newId(),
+      track: slot.track,
+      assetId: asset.id,
+      sourceInMs: 0,
+      sourceOutMs: asset.durationMs,
+      width: width,
+      x: 1 - width - .04,
+      y: 1 - width * aspect / sourceAspect - .04,
+      startMs: slot.start,
+    ).fit(aspect, sourceAspect);
+    _commit(
+      project.copyWith(
+        assets: [...project.assets, asset],
+        overlays: _compactOverlays([...project.overlays, layer]),
+      ),
+    );
+    return project.overlayById(layer.id)!;
+  }
+
+  /// Changes a layer's look, trim or timing. A change that would make it
+  /// overlap another layer on its track is ignored.
+  bool updateOverlay(VideoOverlay overlay) {
+    final current = project.overlayById(overlay.id);
+    if (current == null || current.assetId != overlay.assetId) return false;
+    if (current == overlay) return true;
+    final clash = _overlaySpans(
+      overlay.track,
+      except: overlay.id,
+    ).any((s) => overlay.startMs < s.$2 && overlay.endMs > s.$1);
+    if (clash) return false;
+    _commit(
+      project.copyWith(
+        overlays: _compactOverlays([
+          for (final o in project.overlays) o.id == overlay.id ? overlay : o,
+        ]),
+      ),
+    );
+    return true;
+  }
+
+  void removeOverlay([String? id]) {
+    final target = id ?? project.overlay?.id;
+    if (target == null || project.overlayById(target) == null) return;
+    _commit(
+      project.copyWith(
+        overlays: _compactOverlays([
+          for (final o in project.overlays)
+            if (o.id != target) o,
+        ]),
+      ),
+    );
+  }
+
+  /// Moves a layer to [startMs] on [track]. If something is in the way it lands
+  /// in the nearest free spot of that track; false when the track has no room.
+  bool moveOverlay(String id, {int? startMs, int? track}) {
+    final layer = project.overlayById(id);
+    if (layer == null) return false;
+    final target = (track ?? layer.track).clamp(0, maxOverlayTracks - 1);
+    final start = freeStart(
+      others: _overlaySpans(target, except: id),
+      desired: startMs ?? layer.startMs,
+      durationMs: layer.durationMs,
+      maxStart: project.durationMs > 0 ? project.durationMs - 1 : 0,
+    );
+    if (start == null) return false;
+    if (start == layer.startMs && target == layer.track) return true;
+    final next = _compactOverlays([
+      for (final o in project.overlays)
+        o.id == id ? o.copyWith(startMs: start, track: target) : o,
+    ]);
+    // Dropping on a new track that the move itself empties changes nothing.
+    if (listEquals(next, project.overlays)) return true;
+    _commit(project.copyWith(overlays: next));
+    return true;
+  }
+
+  /// Lifts a main-track clip onto overlay [track] (0 = V2) at [startMs]. The
+  /// space it leaves on V1 is kept so everything else stays where it is.
+  /// Returns an error message, or null when it worked. Grade, effects and
+  /// keyframes belong to V1 clips and are not carried to a layer.
+  /// Id of the layer made by the last [liftClipToOverlay].
+  String? liftedOverlayId;
+
+  String? liftClipToOverlay(String clipId, int startMs, int track) {
+    final index = project.clips.indexWhere((c) => c.id == clipId);
+    if (index < 0) return 'That clip is no longer on the timeline.';
+    final clip = project.clips[index];
+    final asset = project.assetFor(clip);
+    if (asset.kind != MediaKind.video) return 'Only videos can become layers.';
+    if (clip.retimed) {
+      return 'Set this clip back to normal speed before moving it to a layer.';
+    }
+    if (project.clips.length < 2) {
+      return 'Keep at least one clip on the main track.';
+    }
+    if (project.overlays.length >= maxOverlays) {
+      return 'This project already has $maxOverlays video layers.';
+    }
+    final starts = project.timeline.startsMs;
+    final clips = [...project.clips]..removeAt(index);
+    if (index < clips.length) {
+      final prevEnd = index == 0
+          ? 0
+          : starts[index - 1] + project.clips[index - 1].durationMs;
+      clips[index] = clips[index].copyWith(
+        gapBeforeMs: max(0, starts[index + 1] - prevEnd),
+      );
+    }
+    final rest = project.copyWith(
+      clips: clips,
+      transitions: [
+        for (final t in project.transitions)
+          if (t.fromClipId != clipId && t.toClipId != clipId) t,
+      ],
+    );
+    final target = track.clamp(0, maxOverlayTracks - 1);
+    final at = freeStart(
+      others: _overlaySpans(target),
+      desired: startMs,
+      durationMs: clip.durationMs,
+      maxStart: rest.durationMs > 0 ? rest.durationMs - 1 : 0,
+    );
+    if (at == null) return 'There is no room for it on that track.';
+    final aspect = project.frame.width / project.frame.height;
+    final sourceAspect = asset.width / asset.height;
+    final width = VideoOverlay.maxWidth(aspect, sourceAspect);
+    final layer = VideoOverlay(
+      id: newId(),
+      track: target,
+      assetId: asset.id,
+      sourceInMs: clip.sourceInMs,
+      sourceOutMs: clip.sourceOutMs,
+      startMs: at,
+      width: width,
+      x: (1 - width) / 2,
+      y: (1 - width * aspect / sourceAspect) / 2,
+      volume: 1,
+      mask: clip.mask,
+      key: clip.key,
+    ).fit(aspect, sourceAspect);
+    selectedId = clips[min(index, clips.length - 1)].id;
+    liftedOverlayId = layer.id;
+    _commit(
+      rest.copyWith(overlays: _compactOverlays([...project.overlays, layer])),
+    );
+    return null;
+  }
+
+  /// Drops a layer onto the main track at [startMs]; clips in the way are
+  /// pushed along. Returns an error message, or null when it worked.
+  String? dropOverlayToMain(String overlayId, int startMs) {
+    final layer = project.overlayById(overlayId);
+    if (layer == null) return 'That layer is no longer on the timeline.';
+    final clip = TimelineClip(
+      id: newId(),
+      assetId: layer.assetId,
+      sourceInMs: layer.sourceInMs,
+      sourceOutMs: layer.sourceOutMs,
+      mask: layer.mask,
+      key: layer.key,
+    );
+    final staged = project.copyWith(
+      clips: [...project.clips, clip],
+      overlays: _compactOverlays([
+        for (final o in project.overlays)
+          if (o.id != overlayId) o,
+      ]),
+    );
+    final placement = VideoPlacement.move(staged, clip.id, startMs);
+    selectedId = clip.id;
+    _commit(
+      staged.copyWith(
+        clips: placement.clips,
+        transitions: placement.transitions,
+      ),
+    );
+    return null;
+  }
+
+  /// Cuts a layer in two at [positionMs]; the new right-hand half is returned.
+  VideoOverlay? splitOverlay(String id, int positionMs) {
+    final layer = project.overlayById(id);
+    if (layer == null) return null;
+    final offset = positionMs - layer.startMs;
+    if (offset < 100 || offset > layer.durationMs - 100) return null;
+    final anim = layer.animation;
+    final left = layer.copyWith(
+      sourceOutMs: layer.sourceInMs + offset,
+      animation: anim.copyWith(exit: OverlayEffect.none),
+    );
+    final right = layer.copyWith(
+      id: newId(),
+      startMs: positionMs,
+      sourceInMs: layer.sourceInMs + offset,
+      animation: anim.copyWith(enter: OverlayEffect.none),
+    );
+    _commit(
+      project.copyWith(
+        overlays: [
+          for (final o in project.overlays)
+            if (o.id != id) o else ...[left, right],
+        ],
+      ),
+    );
+    return right;
+  }
+
+  /// Puts a copy straight after the layer, on the same track if it fits.
+  VideoOverlay? duplicateOverlay(String id) {
+    final layer = project.overlayById(id);
+    if (layer == null || project.overlays.length >= maxOverlays) return null;
+    final slot = placeOnTracks(
+      spansPerTrack: _overlaySpansByTrack(),
+      limit: maxOverlayTracks,
+      desired: layer.endMs,
+      durationMs: layer.durationMs,
+      maxStart: project.durationMs > 0 ? project.durationMs - 1 : 0,
+      preferTrack: layer.track,
+    );
+    if (slot == null) return null;
+    final copy = layer.copyWith(
+      id: newId(),
+      startMs: slot.start,
+      track: slot.track,
+    );
+    _commit(
+      project.copyWith(overlays: _compactOverlays([...project.overlays, copy])),
+    );
+    return project.overlayById(copy.id);
+  }
+
+  /// Swaps the video of a layer, keeping its place, size and animation.
+  bool replaceOverlayAsset(String id, MediaAsset asset) {
+    final layer = project.overlayById(id);
+    if (layer == null || asset.kind != MediaKind.video) return false;
+    if (project.assets.any((a) => a.id == asset.id)) return false;
+    final aspect = project.frame.width / project.frame.height;
+    final sourceAspect = asset.width / asset.height;
+    final room = _overlaySpans(layer.track, except: id)
+        .where((s) => s.$1 >= layer.startMs)
+        .fold<int?>(null, (m, s) => m == null ? s.$1 : min(m, s.$1));
+    final length = min(
+      asset.durationMs,
+      room == null ? asset.durationMs : room - layer.startMs,
+    );
+    if (length < 100) return false;
+    final next = layer
+        .copyWith(sourceInMs: 0, sourceOutMs: length)
+        .fit(aspect, sourceAspect);
+    _commit(
+      project.copyWith(
+        assets: [...project.assets, asset],
+        overlays: [
+          for (final o in project.overlays)
+            o.id == id
+                ? VideoOverlay(
+                    id: next.id,
+                    track: next.track,
+                    assetId: asset.id,
+                    sourceInMs: next.sourceInMs,
+                    sourceOutMs: next.sourceOutMs,
+                    startMs: next.startMs,
+                    x: next.x,
+                    y: next.y,
+                    width: next.width,
+                    opacity: next.opacity,
+                    volume: next.volume,
+                    animation: next.animation,
+                    mask: next.mask,
+                    key: next.key,
+                  )
+                : o,
+        ],
+      ),
+    );
+    return true;
+  }
+
+  AudioClip addAudio(MediaAsset asset, {int startMs = 0}) =>
+      _addSound(false, asset, startMs);
+  AudioClip addVoice(MediaAsset asset, int startMs) =>
+      _addSound(true, asset, startMs);
+
+  /// Why the clip's sound cannot be moved to its own track, or null when it can.
+  String? extractAudioProblem(TimelineClip clip) {
+    final asset = project.assetFor(clip);
+    if (asset.kind != MediaKind.video) {
+      return 'Only a video has sound to extract.';
+    }
+    if (clip.muted) {
+      return 'This clip is already silent. Restore its sound first.';
+    }
+    if (clip.retimed) {
+      return 'Set the speed back to normal before extracting its sound.';
+    }
+    return null;
+  }
+
+  /// Moves a video clip's own sound onto a music track, in step with the clip,
+  /// and silences the clip. [audio] is the extracted track (see NativeMedia.extractAudio).
+  /// One undo step; the picture, effects and cuts of the clip are untouched.
+  AudioClip extractAudio(String clipId, MediaAsset audio) {
+    final clip = project.clips.firstWhere((c) => c.id == clipId);
+    final problem = extractAudioProblem(clip);
+    if (problem != null) throw ArgumentError(problem);
+    if (audio.kind != MediaKind.audio ||
+        project.assets.any((a) => a.id == audio.id)) {
+      throw ArgumentError('Choose a new extracted audio track.');
+    }
+    final out = min(clip.sourceOutMs, audio.durationMs);
+    if (out - clip.sourceInMs < 1) {
+      throw ArgumentError('This clip has no sound in the part that is used.');
+    }
+    final slot = placeOnTracks(
+      spansPerTrack: _soundSpansByTrack(false),
+      limit: maxSoundTracks,
+      desired: project.startOf(clip.id),
+      durationMs: out - clip.sourceInMs,
+      maxStart: 1 << 40,
+    );
+    if (slot == null) {
+      throw ArgumentError(
+        'Every music track is busy there. Remove a sound or move the clip first.',
+      );
+    }
+    final sound = AudioClip(
+      id: newId(),
+      assetId: audio.id,
+      sourceInMs: clip.sourceInMs,
+      sourceOutMs: out,
+      startMs: slot.start,
+      track: slot.track,
+      volume: project.originalAudioVolume.clamp(.05, 1).toDouble(),
+      afx: clip.afx,
+    );
+    _commit(
+      project.copyWith(
+        assets: [...project.assets, audio],
+        audioClips: _compactSounds([...project.audioClips, sound]),
+        clips: [
+          for (final c in project.clips)
+            c.id == clipId ? c.copyWith(muted: true, afx: const AudioFx()) : c,
+        ],
+      ),
+    );
+    return sound;
+  }
+
+  /// The longest part of a clip that can be reversed in one go (matches ClipReverser.MAX_MS).
+  static const maxReverseMs = 60000;
+
+  /// Why the clip cannot be reversed, or null when it can.
+  String? reverseProblem(TimelineClip clip) {
+    if (project.assetFor(clip).kind != MediaKind.video) {
+      return 'Only a video clip can be reversed.';
+    }
+    if (clip.retimed) {
+      return 'Set the speed back to normal before reversing.';
+    }
+    if (clip.sourceDurationMs > maxReverseMs) {
+      return 'Reverse works on up to ${maxReverseMs ~/ 1000} seconds at a time. Split the clip first.';
+    }
+    return null;
+  }
+
+  /// Swaps a clip onto a reversed copy of the part it uses ([reversed] comes from NativeMedia.reverseClip).
+  /// Its place on the timeline, length, look and effects stay; keyframes are mirrored so animation also
+  /// plays backwards. One undo step. Trimming can no longer reach footage outside the reversed part.
+  TimelineClip reverseClip(String clipId, MediaAsset reversed) {
+    final clip = project.clips.firstWhere((c) => c.id == clipId);
+    final problem = reverseProblem(clip);
+    if (problem != null) throw ArgumentError(problem);
+    if (reversed.kind != MediaKind.video ||
+        project.assets.any((a) => a.id == reversed.id)) {
+      throw ArgumentError('Choose a new reversed video.');
+    }
+    final length = clip.sourceDurationMs;
+    if ((reversed.durationMs - length).abs() > 500) {
+      throw ArgumentError('The reversed video has the wrong length.');
+    }
+    final next = clip.copyWith(
+      assetId: reversed.id,
+      sourceInMs: 0,
+      sourceOutMs: min(length, reversed.durationMs),
+      anim: clip.anim.mirrored(clip.sourceOutMs),
+    );
+    _commit(
+      project.copyWith(
+        assets: [...project.assets, reversed],
+        clips: [for (final c in project.clips) c.id == clipId ? next : c],
+      ),
+    );
+    return next;
+  }
+
+  /// Swaps the footage of a clip for [asset] (a new import of the same kind: video for video, photo for
+  /// photo). The clip keeps its place on the timeline, its look, effects, speed, text and cuts around it;
+  /// it starts at the beginning of the new footage and is as long as before, or as long as the new
+  /// footage if that is shorter. Keyframes move with the clip's start. One undo step.
+  TimelineClip replaceClipMedia(String clipId, MediaAsset asset) {
+    final clip = project.clips.firstWhere((c) => c.id == clipId);
+    final old = project.assetFor(clip);
+    if (asset.kind != old.kind) {
+      throw ArgumentError(
+        old.kind == MediaKind.image
+            ? 'Choose a photo to replace a photo.'
+            : 'Choose a video to replace a video.',
+      );
+    }
+    if (project.assets.any((a) => a.id == asset.id)) {
+      throw ArgumentError('Choose a new import.');
+    }
+    final length = min(clip.sourceDurationMs, asset.durationMs);
+    if (length < 100) throw ArgumentError('That file is too short to use.');
+    final next = clip.copyWith(
+      assetId: asset.id,
+      sourceInMs: 0,
+      sourceOutMs: length,
+      anim: clip.anim.shifted(-clip.sourceInMs),
+    );
+    _commit(
+      project.copyWith(
+        assets: [...project.assets, asset],
+        clips: [for (final c in project.clips) c.id == clipId ? next : c],
+      ),
+    );
+    return next;
+  }
+
+  /// Turns a clip's own sound off or on.
+  void setClipMuted(String clipId, bool muted) {
+    final clip = project.clips.firstWhere((c) => c.id == clipId);
+    if (clip.muted == muted) return;
+    _commit(
+      project.copyWith(
+        clips: [
+          for (final c in project.clips)
+            c.id == clipId ? c.copyWith(muted: muted) : c,
+        ],
+      ),
+    );
+  }
+
+  PikoProject _withSounds(
+    bool voice,
+    List<AudioClip> clips, {
+    List<MediaAsset>? assets,
+    double? originalAudioVolume,
+  }) => project.copyWith(
+    assets: assets,
+    audioClips: voice ? null : _compactSounds(clips),
+    voiceClips: voice ? _compactSounds(clips) : null,
+    originalAudioVolume: originalAudioVolume,
+  );
+
+  /// Closes gaps in a lane's track numbers so no empty row is left behind.
+  List<AudioClip> _compactSounds(List<AudioClip> clips) {
+    final tracks = compactTracks([for (final c in clips) c.track]);
+    return [
+      for (var i = 0; i < clips.length; i++)
+        clips[i].track == tracks[i]
+            ? clips[i]
+            : clips[i].copyWith(track: tracks[i]),
+    ];
+  }
+
+  List<List<TrackSpan>> _soundSpansByTrack(bool voice, {String? except}) => [
+    for (var t = 0; t < maxSoundTracks; t++)
+      [
+        for (final c in project.sounds(voice))
+          if (c.track == t && c.id != except) (c.startMs, c.endMs),
+      ],
+  ];
+
+  AudioClip _addSound(bool voice, MediaAsset asset, int startMs) {
+    if (asset.kind != MediaKind.audio) {
+      throw ArgumentError('Choose an audio asset.');
+    }
+    final existing = project.assets.where((a) => a.id == asset.id).firstOrNull;
+    if (existing != null && !mapEquals(existing.toJson(), asset.toJson())) {
+      throw ArgumentError(
+        'This asset identity already belongs to different media.',
+      );
+    }
+    final slot = placeOnTracks(
+      spansPerTrack: _soundSpansByTrack(voice),
+      limit: maxSoundTracks,
+      desired: startMs,
+      durationMs: asset.durationMs,
+      maxStart: 1 << 40,
+    );
+    if (slot == null) {
+      throw ArgumentError(
+        'Every ${voice ? 'voice' : 'music'} track is busy there. Move the playhead or remove a clip.',
+      );
+    }
+    final clip = AudioClip(
+      id: newId(),
+      assetId: asset.id,
+      sourceInMs: 0,
+      sourceOutMs: asset.durationMs,
+      startMs: slot.start,
+      track: slot.track,
+      volume: voice ? 1 : .7,
+    );
+    _commit(
+      _withSounds(
+        voice,
+        [...project.sounds(voice), clip],
+        assets: existing == null ? [...project.assets, asset] : project.assets,
+      ),
+    );
+    return clip;
+  }
+
+  void updateAudio(AudioClip clip, double originalAudioVolume) {
+    updateSound(false, clip, originalAudioVolume: originalAudioVolume);
+  }
+
+  void setOriginalAudioVolume(double volume) {
+    if (volume == project.originalAudioVolume) return;
+    _commit(project.copyWith(originalAudioVolume: volume));
+  }
+
+  void setDucking(AudioDucking ducking) {
+    if (ducking == project.ducking) return;
+    _commit(project.copyWith(ducking: ducking));
+  }
+
+  void removeAudio() {
+    if (project.audio != null) removeSound(false, project.audio!.id);
+  }
+
+  void updateVoice(AudioClip clip, {double? originalAudioVolume}) {
+    updateSound(true, clip, originalAudioVolume: originalAudioVolume);
+  }
+
+  void removeVoice() {
+    if (project.voice != null) removeSound(true, project.voice!.id);
+  }
+
+  void moveAudio(bool voice, int startMs) {
+    final clip = project.sounds(voice).firstOrNull;
+    if (clip != null) moveSound(voice, clip.id, startMs);
+  }
+
+  void updateSound(bool voice, AudioClip clip, {double? originalAudioVolume}) {
+    final current = project
+        .sounds(voice)
+        .where((c) => c.id == clip.id)
+        .firstOrNull;
+    if (current == null || current.assetId != clip.assetId) {
+      throw ArgumentError('This audio clip is no longer in the project.');
+    }
+    final next = clip.copyWith(
+      resetEnvelope:
+          current.sourceInMs != clip.sourceInMs ||
+          current.sourceOutMs != clip.sourceOutMs ||
+          current.fadeInMs != clip.fadeInMs ||
+          current.fadeOutMs != clip.fadeOutMs,
+    );
+    if (mapEquals(
+          current.toJson()..remove('envelope'),
+          next.toJson()..remove('envelope'),
+        ) &&
+        identical(current.envelope, next.envelope) &&
+        (originalAudioVolume == null ||
+            originalAudioVolume == project.originalAudioVolume)) {
+      return;
+    }
+    _commit(
+      _withSounds(
+        voice,
+        project.sounds(voice).map((c) => c.id == next.id ? next : c).toList(),
+        originalAudioVolume: originalAudioVolume,
+      ),
+    );
+  }
+
+  void moveSound(bool voice, String id, int startMs) {
+    final clip = project.sounds(voice).where((c) => c.id == id).firstOrNull;
+    if (clip == null || clip.startMs == startMs) return;
+    moveSoundTo(voice, id, startMs: startMs);
+  }
+
+  /// Moves a sound to [startMs] on a track of the music or voice lane. If
+  /// something is in the way it lands in the nearest free spot of that track;
+  /// false when the track has no room.
+  bool moveSoundTo(
+    bool voice,
+    String id, {
+    int? startMs,
+    int? track,
+    bool? toVoice,
+  }) {
+    final clip = project.sounds(voice).where((c) => c.id == id).firstOrNull;
+    if (clip == null) return false;
+    final lane = toVoice ?? voice;
+    final target = (track ?? clip.track).clamp(0, maxSoundTracks - 1);
+    final start = freeStart(
+      others: _soundSpansByTrack(
+        lane,
+        except: lane == voice ? id : null,
+      )[target],
+      desired: startMs ?? clip.startMs,
+      durationMs: clip.durationMs,
+      maxStart: max(0, project.durationMs - 100),
+    );
+    if (start == null) return false;
+    if (start == clip.startMs && target == clip.track && lane == voice) {
+      return true;
+    }
+    final moved = clip.copyWith(startMs: start, track: target);
+    if (lane == voice) {
+      final next = _compactSounds([
+        for (final c in project.sounds(voice)) c.id == id ? moved : c,
+      ]);
+      // Dropping on a new track that the move itself empties changes nothing.
+      if (jsonEncode([for (final c in next) c.toJson()]) ==
+          jsonEncode([for (final c in project.sounds(voice)) c.toJson()])) {
+        return true;
+      }
+      _commit(_withSounds(voice, next));
+    } else {
+      _commit(
+        project.copyWith(
+          audioClips: _compactSounds(
+            lane
+                ? [
+                    for (final c in project.audioClips)
+                      if (c.id != id) c,
+                  ]
+                : [...project.audioClips, moved],
+          ),
+          voiceClips: _compactSounds(
+            lane
+                ? [...project.voiceClips, moved]
+                : [
+                    for (final c in project.voiceClips)
+                      if (c.id != id) c,
+                  ],
+          ),
+        ),
+      );
+    }
+    return true;
+  }
+
+  void removeSound(bool voice, String id) {
+    if (!project.sounds(voice).any((c) => c.id == id)) return;
+    _commit(
+      _withSounds(
+        voice,
+        project.sounds(voice).where((c) => c.id != id).toList(),
+      ),
+    );
+  }
+
+  bool splitSound(bool voice, String id, int positionMs) {
+    final clip = project.sounds(voice).where((c) => c.id == id).firstOrNull;
+    if (clip == null) return false;
+    final offset = positionMs - clip.startMs;
+    final audible = clip.audibleDurationMs(project.durationMs);
+    if (offset < 100 || offset > audible - 100) return false;
+    final fades = clip.effectiveFades(project.durationMs);
+    final envelope =
+        clip.envelope ??
+        (clip.fadeInMs == 0 && clip.fadeOutMs == 0
+            ? null
+            : AudioEnvelope(
+                sourceInMs: clip.sourceInMs,
+                sourceOutMs: clip.sourceInMs + audible,
+                fadeInMs: fades.fadeInMs,
+                fadeOutMs: fades.fadeOutMs,
+              ));
+    final source = clip.sourceInMs + offset;
+    _commit(
+      _withSounds(voice, [
+        for (final c in project.sounds(voice))
+          if (c.id != id)
+            c
+          else ...[
+            c.copyWith(sourceOutMs: source, envelope: envelope),
+            c.copyWith(
+              id: newId(),
+              sourceInMs: source,
+              startMs: positionMs,
+              envelope: envelope,
+            ),
+          ],
+      ]),
+    );
+    return true;
+  }
+
+  void placeClip(String id, int startMs) {
+    final placement = VideoPlacement.move(project, id, startMs);
+    if (!placement.changed) return;
+    selectedId = id;
+    _commit(
+      project.copyWith(
+        clips: placement.clips,
+        transitions: placement.transitions,
+      ),
+    );
+  }
+
+  void moveClipTo(String id, int destination) {
+    final clips = [...project.clips];
+    final index = clips.indexWhere((clip) => clip.id == id);
+    if (index < 0 ||
+        destination < 0 ||
+        destination >= clips.length ||
+        index == destination) {
+      return;
+    }
+    final clip = clips.removeAt(index);
+    clips.insert(destination, clip);
+    selectedId = id;
+    _commit(project.copyWith(clips: clips));
+  }
+
+  void updateTransition(
+    String fromId,
+    String toId,
+    int durationMs, {
+    TransitionKind kind = TransitionKind.dissolve,
+    TransitionDirection direction = TransitionDirection.left,
+    double intensity = 1,
+    TransitionEasing easing = TransitionEasing.auto,
+    int? colorArgb,
+  }) {
+    if (!intensity.isFinite || intensity < 0 || intensity > 1) {
+      throw ArgumentError('Intensity must be between 0 and 1.');
+    }
+    final index = project.clips.indexWhere((clip) => clip.id == fromId);
+    if (index < 0 ||
+        index + 1 >= project.clips.length ||
+        project.clips[index + 1].id != toId ||
+        durationMs < 0 ||
+        durationMs > VideoTransition.maxDurationMs) {
+      throw ArgumentError('Choose an adjacent clip pair and a valid duration.');
+    }
+    if (durationMs > 0 && project.clips[index + 1].gapBeforeMs > 0) return;
+    final existing = project.transitionAfter(fromId);
+    if ((existing?.durationMs ?? 0) == durationMs &&
+        (durationMs == 0 ||
+            (existing?.kind == kind &&
+                existing?.intensity == intensity &&
+                existing?.easing == easing &&
+                existing?.colorArgb == colorArgb &&
+                (!kind.directional || existing?.direction == direction)))) {
+      return;
+    }
+    _commit(
+      project.copyWith(
+        transitions: [
+          ...project.transitions.where((t) => t.fromClipId != fromId),
+          if (durationMs > 0)
+            VideoTransition(
+              fromClipId: fromId,
+              toClipId: toId,
+              durationMs: durationMs,
+              kind: kind,
+              direction: direction,
+              intensity: intensity,
+              easing: easing,
+              colorArgb: colorArgb,
+            ),
+        ],
+      ),
+    );
+  }
+
+  void updateColor(String id, ClipColor color) {
+    final clip = project.clips.firstWhere((clip) => clip.id == id);
+    if (mapEquals(clip.color.toJson(), color.toJson())) return;
+    _commit(
+      project.copyWith(
+        clips: project.clips
+            .map((clip) => clip.id == id ? clip.copyWith(color: color) : clip)
+            .toList(),
+      ),
+    );
+  }
+
+  /// Changes the canvas shape (for example Reels 9:16 to Feed 4:5) as one undo
+  /// step. Clips are centre-cropped to the new shape by the renderer.
+  bool setFrame(ProjectFrame frame) {
+    if (frame == project.frame) return false;
+    _commit(project.copyWith(frame: frame));
+    return true;
+  }
+
+  /// Puts [kit] on the whole project as ONE undo step: branded titles, the
+  /// logo, and (re)generated intro/outro cards. Earlier brand cards are
+  /// replaced, so applying twice never stacks them.
+  void applyBrandKit(
+    BrandKit kit, {
+    MediaAsset? intro,
+    MediaAsset? outro,
+    bool titles = true,
+    bool logo = true,
+  }) {
+    kit.validate();
+    if ((intro != null && !kit.hasIntro) || (outro != null && !kit.hasOutro)) {
+      throw ArgumentError('The brand kit has no text for that card.');
+    }
+    bool isCard(TimelineClip c) =>
+        c.id.startsWith(BrandKit.introPrefix) ||
+        c.id.startsWith(BrandKit.outroPrefix);
+    final body = [
+      for (final c in project.clips)
+        if (!isCard(c))
+          titles && c.title != null
+              ? c.copyWith(title: kit.styleTitle(c.title!))
+              : c,
+    ];
+    TimelineClip card(MediaAsset asset, String prefix, String text, int ms) =>
+        TimelineClip(
+          id: '$prefix${newId()}',
+          assetId: asset.id,
+          sourceInMs: 0,
+          sourceOutMs: ms,
+          title: kit.cardTitle(text, ms),
+        );
+    final introClip = intro == null
+        ? null
+        : card(intro, BrandKit.introPrefix, kit.introText, BrandKit.introMs);
+    final outroClip = outro == null
+        ? null
+        : card(outro, BrandKit.outroPrefix, kit.outroText, BrandKit.outroMs);
+    final clips = [?introClip, ...body, ?outroClip];
+    final keep = {for (final c in clips) c.assetId};
+    final assets = [
+      for (final a in project.assets)
+        if (!a.id.startsWith(BrandKit.introPrefix) &&
+                !a.id.startsWith(BrandKit.outroPrefix) ||
+            keep.contains(a.id))
+          a,
+      ?intro,
+      ?outro,
+    ];
+    var next = project.copyWith(
+      assets: assets,
+      clips: clips,
+      logo: logo && kit.hasLogo && File(kit.logoPath!).existsSync()
+          ? ProjectLogo(
+              path: kit.logoPath!,
+              corner: kit.logoCorner,
+              scale: kit.logoScale,
+            )
+          : null,
+      removeLogo: !(logo && kit.hasLogo && File(kit.logoPath!).existsSync()),
+    );
+    // Soften the card edges with a short dissolve into/out of the footage.
+    final joins = [...next.transitions];
+    if (introClip != null && body.isNotEmpty && body.first.gapBeforeMs == 0) {
+      joins.add(
+        VideoTransition(
+          fromClipId: introClip.id,
+          toClipId: body.first.id,
+          durationMs: 500,
+        ),
+      );
+    }
+    if (outroClip != null && body.isNotEmpty) {
+      joins.add(
+        VideoTransition(
+          fromClipId: body.last.id,
+          toClipId: outroClip.id,
+          durationMs: 500,
+        ),
+      );
+    }
+    next = next.copyWith(transitions: joins);
+    _commit(next);
+  }
+
+  /// Applies an AI/assistant plan as ONE undo step. Returns false (and changes
+  /// nothing) when the plan would not alter the project.
+  bool applyEditPlan(EditPlan plan) {
+    if (plan.isEmpty) return false;
+    final next = EditPlanExecutor.apply(project, plan);
+    if (jsonEncode(next.toJson()..remove('updatedAt')) ==
+        jsonEncode(project.toJson()..remove('updatedAt'))) {
+      return false;
+    }
+    _commit(next);
+    return true;
+  }
+
+  void updateFx(String id, ClipFx fx) {
+    fx.validate();
+    final clip = project.clips.firstWhere((clip) => clip.id == id);
+    if (mapEquals(clip.fx.toJson(), fx.toJson())) return;
+    _commit(
+      project.copyWith(
+        clips: project.clips
+            .map((clip) => clip.id == id ? clip.copyWith(fx: fx) : clip)
+            .toList(),
+      ),
+    );
+  }
+
+  /// Replaces a clip's effect stack (add, remove, reorder, edit and toggle all go through here).
+  ///
+  /// [origin] says which old entry each new entry came from (null for a new one), so the animation
+  /// of an effect's settings follows it when the stack is reordered, duplicated or trimmed.
+  void updateStack(
+    String id,
+    List<EffectInstance> stack, {
+    List<int?>? origin,
+  }) {
+    validateEffectStack(stack);
+    final clip = project.clips.firstWhere((clip) => clip.id == id);
+    if (listEquals(clip.stack, stack) && origin == null) return;
+    var anim = clip.anim;
+    if (origin != null) {
+      assert(origin.length == stack.length);
+      final fx = RegExp(r'^fx(\d)\.([ab])$');
+      final tracks = {
+        for (final e in anim.tracks.entries)
+          if (!fx.hasMatch(e.key)) e.key: e.value,
+      };
+      for (final (n, o) in origin.indexed) {
+        if (o == null) continue;
+        for (final part in ['a', 'b']) {
+          final t = anim.tracks['fx$o.$part'];
+          if (t != null) tracks['fx$n.$part'] = t;
+        }
+      }
+      anim = ClipAnim(tracks);
+    }
+    _commit(
+      project.copyWith(
+        clips: project.clips
+            .map(
+              (clip) => clip.id == id
+                  ? clip.copyWith(stack: stack, anim: anim)
+                  : clip,
+            )
+            .toList(),
+      ),
+    );
+  }
+
+  /// Replaces a clip's keyframes. One call is one undo step (or part of the open transaction).
+  void updateAnim(String id, ClipAnim anim) {
+    anim.validate();
+    final clip = project.clips.firstWhere((clip) => clip.id == id);
+    if (clip.anim == anim) return;
+    _commit(
+      project.copyWith(
+        clips: project.clips
+            .map((clip) => clip.id == id ? clip.copyWith(anim: anim) : clip)
+            .toList(),
+      ),
+    );
+  }
+
+  /// Applies a motion preset as ordinary keyframes over the clip's source window.
+  void applyMotionPreset(
+    String id,
+    String presetId, {
+    double intensity = 1,
+    int durationMs = 600,
+  }) {
+    final clip = project.clips.firstWhere((clip) => clip.id == id);
+    var anim = clip.anim;
+    final tracks = presetTracks(
+      presetId,
+      clip.sourceInMs,
+      clip.sourceOutMs,
+      intensity: intensity,
+      durationMs: durationMs,
+    );
+    for (final e in tracks.entries) {
+      // An entry/exit preset keeps keys of the same property outside its own window.
+      final keep = anim
+          .keys(e.key)
+          .where((k) => k.ms < e.value.first.ms || k.ms > e.value.last.ms);
+      final merged = [...keep, ...e.value]
+        ..sort((a, b) => a.ms.compareTo(b.ms));
+      anim = anim.withTrack(e.key, merged);
+    }
+    updateAnim(id, anim);
+  }
+
+  void updateMask(String id, ClipMask? mask) {
+    mask?.validate();
+    final clip = project.clips.firstWhere((clip) => clip.id == id);
+    if (clip.mask == mask) return;
+    _commit(
+      project.copyWith(
+        clips: project.clips
+            .map(
+              (clip) => clip.id == id
+                  ? clip.copyWith(mask: mask, clearMask: mask == null)
+                  : clip,
+            )
+            .toList(),
+      ),
+    );
+  }
+
+  void updateQualifier(String id, ClipQualifier? qual) {
+    qual?.validate();
+    final clip = project.clips.firstWhere((clip) => clip.id == id);
+    if (clip.qual == qual) return;
+    _commit(
+      project.copyWith(
+        clips: project.clips
+            .map(
+              (clip) => clip.id == id
+                  ? clip.copyWith(qual: qual, clearQual: qual == null)
+                  : clip,
+            )
+            .toList(),
+      ),
+    );
+  }
+
+  void updateChromaKey(String id, ChromaKey? key) {
+    key?.validate();
+    final clip = project.clips.firstWhere((clip) => clip.id == id);
+    if (clip.key == key) return;
+    _commit(
+      project.copyWith(
+        clips: project.clips
+            .map(
+              (clip) => clip.id == id
+                  ? clip.copyWith(key: key, clearKey: key == null)
+                  : clip,
+            )
+            .toList(),
+      ),
+    );
+  }
+
+  void updateClipAudioFx(String id, AudioFx afx) {
+    afx.validate();
+    final clip = project.clips.firstWhere((clip) => clip.id == id);
+    if (clip.afx == afx) return;
+    _commit(
+      project.copyWith(
+        clips: project.clips
+            .map((clip) => clip.id == id ? clip.copyWith(afx: afx) : clip)
+            .toList(),
+      ),
+    );
+  }
+
+  void setMasterAudio(AudioFx fx) {
+    fx.validate();
+    if (fx == project.masterAudio) return;
+    _commit(project.copyWith(masterAudio: fx));
+  }
+
+  void updateGrade(String id, ClipGrade grade) {
+    grade.validate();
+    final clip = project.clips.firstWhere((clip) => clip.id == id);
+    if (mapEquals(clip.grade.toJson(), grade.toJson())) return;
+    _commit(
+      project.copyWith(
+        clips: project.clips
+            .map((clip) => clip.id == id ? clip.copyWith(grade: grade) : clip)
+            .toList(),
+      ),
+    );
+  }
+
+  void updateSpeed(String id, ClipSpeed speed) {
+    final clip = project.clips.firstWhere((c) => c.id == id);
+    if (project.assetFor(clip).kind != MediaKind.video) {
+      throw ArgumentError('Use hold duration for a frozen frame.');
+    }
+    if (clip.speed == speed && clip.speedCurve == null) return;
+    _commit(
+      project.copyWith(
+        clips: [
+          for (final current in project.clips)
+            current.id == id
+                ? current.copyWith(speed: speed, clearSpeedCurve: true)
+                : current,
+        ],
+      ),
+    );
+  }
+
+  /// Sets (or, with null, removes) the smooth speed curve of a video clip. One undo step. A curve
+  /// replaces the fixed speed. Returns the clip's new length in milliseconds.
+  int setSpeedCurve(String id, SpeedCurve? curve) {
+    final clip = project.clips.firstWhere((c) => c.id == id);
+    if (project.assetFor(clip).kind != MediaKind.video) {
+      throw ArgumentError('Use hold duration for a frozen frame.');
+    }
+    if (curve == null) {
+      if (clip.speedCurve != null) {
+        _commit(
+          project.copyWith(
+            clips: [
+              for (final c in project.clips)
+                c.id == id ? c.copyWith(clearSpeedCurve: true) : c,
+            ],
+          ),
+        );
+      }
+      return project.clips.firstWhere((c) => c.id == id).durationMs;
+    }
+    curve.validate();
+    if (clip.speedCurve == curve && clip.speed == ClipSpeed.normal) {
+      return clip.durationMs;
+    }
+    _commit(
+      project.copyWith(
+        clips: [
+          for (final c in project.clips)
+            c.id == id
+                ? c.copyWith(speed: ClipSpeed.normal, speedCurve: curve)
+                : c,
+        ],
+      ),
+    );
+    return project.clips.firstWhere((c) => c.id == id).durationMs;
+  }
+
+  /// Splits a video clip into pieces that play at different speeds (one undo step). Returns false
+  /// when the clip is not a video or is too short for the ramp.
+  bool applySpeedRamp(String id, SpeedRamp ramp) {
+    final clip = project.clips.firstWhere((c) => c.id == id);
+    if (project.assetFor(clip).kind != MediaKind.video) return false;
+    final bounds = ramp.bounds(clip.sourceInMs, clip.sourceOutMs);
+    if (bounds == null) return false;
+    final pieces = [
+      for (final (i, step) in ramp.steps.indexed)
+        clip.copyWith(
+          id: i == 0 ? clip.id : newId(),
+          sourceInMs: bounds[i],
+          gapBeforeMs: i == 0 ? clip.gapBeforeMs : 0,
+          sourceOutMs: bounds[i + 1],
+          speed: step.$2,
+          clearSpeedCurve: true,
+        ),
+    ];
+    final clips = [...project.clips];
+    final index = clips.indexWhere((c) => c.id == id);
+    clips.replaceRange(index, index + 1, pieces);
+    _commit(
+      project.copyWith(
+        clips: clips,
+        transitions: [
+          for (final t in project.transitions)
+            t.fromClipId == id ? t.copyWith(fromClipId: pieces.last.id) : t,
+        ],
+      ),
+    );
+    return true;
+  }
+
+  TimelineClip insertFreeze(
+    String id,
+    int timelineMs,
+    int durationMs,
+    MediaAsset frame,
+  ) {
+    final clip = project.clips.firstWhere((c) => c.id == id);
+    final cut = FreezeFrame.cutAt(project, clip, timelineMs);
+    if (cut == null) {
+      throw ArgumentError(
+        'Choose a point inside the clip, outside dissolves, with 0.1 seconds on either side.',
+      );
+    }
+    FreezeFrame.validateDuration(durationMs);
+    if (frame.kind != MediaKind.image ||
+        frame.durationMs != FreezeFrame.maxDurationMs ||
+        project.assets.any((a) => a.id == frame.id)) {
+      throw ArgumentError('Choose a new extracted freeze frame.');
+    }
+    final hold = FreezeFrame.heldClip(clip, cut, frame, durationMs);
+    final right = clip.copyWith(
+      id: newId(),
+      sourceInMs: cut.sourceMs,
+      gapBeforeMs: 0,
+    );
+    final index = project.clips.indexOf(clip);
+    final clips = [...project.clips]
+      ..replaceRange(index, index + 1, [
+        clip.copyWith(sourceOutMs: cut.sourceMs),
+        hold,
+        right,
+      ]);
+    // Keep the visible join lengths. Retaining overbooked requests can grow
+    // other dissolves when one clip is divided into separate pieces.
+    final transitions = <VideoTransition>[
+      for (var i = 1; i < project.clips.length; i++)
+        if (project.timeline.overlapsMs[i] > 0)
+          (project.transitionAfter(project.clips[i - 1].id) ??
+                  VideoTransition(
+                    fromClipId: project.clips[i - 1].id,
+                    toClipId: project.clips[i].id,
+                    durationMs: 1,
+                  ))
+              .copyWith(
+                fromClipId: project.clips[i - 1].id == clip.id
+                    ? right.id
+                    : project.clips[i - 1].id,
+                toClipId: project.clips[i].id,
+                durationMs: project.timeline.overlapsMs[i],
+              ),
+    ];
+    final next = project.copyWith(
+      assets: [...project.assets, frame],
+      clips: clips,
+      transitions: transitions,
+    );
+    selectedId = hold.id;
+    _commit(next);
+    return hold;
+  }
+
+  void updateFreezeDuration(String id, int durationMs) {
+    final clip = project.clips.firstWhere((c) => c.id == id);
+    final asset = project.assetFor(clip);
+    if (asset.kind != MediaKind.image) {
+      throw ArgumentError('Choose a frozen frame.');
+    }
+    FreezeFrame.validateDuration(
+      durationMs,
+      asset.durationMs - clip.sourceInMs,
+    );
+    trim(id, clip.sourceInMs, clip.sourceInMs + durationMs);
+  }
+
+  void updateTransform(String id, ClipTransform transform) {
+    final clip = project.clips.firstWhere((clip) => clip.id == id);
+    if (mapEquals(
+          clip.transform.toJson()..remove('motion'),
+          transform.toJson()..remove('motion'),
+        ) &&
+        clip.transform.motion == transform.motion) {
+      return;
+    }
+    _commit(
+      project.copyWith(
+        clips: project.clips
+            .map(
+              (clip) =>
+                  clip.id == id ? clip.copyWith(transform: transform) : clip,
+            )
+            .toList(),
+      ),
+    );
+  }
+
+  void updateMotion(String id, ClipMotion? motion) {
+    final clip = project.clips.firstWhere((clip) => clip.id == id);
+    final start = motion?.start;
+    updateTransform(
+      id,
+      clip.transform.copyWith(
+        zoom: start?.zoom,
+        x: start?.x,
+        y: start?.y,
+        motion: motion,
+        removeMotion: motion == null,
+      ),
+    );
+  }
+
+  void updateTitle(String id, ClipTitle? title) {
+    final clip = project.clips.firstWhere((clip) => clip.id == id);
+    if (mapEquals(clip.title?.toJson(), title?.toJson())) return;
+    _commit(
+      project.copyWith(
+        clips: project.clips
+            .map(
+              (clip) => clip.id == id
+                  ? clip.copyWith(title: title, removeTitle: title == null)
+                  : clip,
+            )
+            .toList(),
+      ),
+    );
+  }
+
+  // --- Captions: one project-level track, each change is one undo step. ---
+  void _setCaptions(CaptionTrack next) {
+    if (mapEquals(project.captions.toJson(), next.toJson())) return;
+    _commit(project.copyWith(captions: next));
+  }
+
+  /// Adds a caption at [startMs], ending at [endMs] or the next free gap.
+  /// Returns the new caption, or null when the spot is already covered.
+  Caption? addCaption(String text, int startMs, {int? endMs}) {
+    final limit = project.durationMs;
+    final free = project.captions.freeUntil(startMs, limit);
+    if (free == null) return null;
+    final end = (endMs ?? startMs + 2000).clamp(startMs, free).toInt();
+    if (end - startMs < Caption.minDurationMs) return null;
+    final caption = Caption(
+      id: newId(),
+      startMs: startMs,
+      endMs: end,
+      text: text,
+    );
+    _setCaptions(
+      project.captions.replace([...project.captions.captions, caption]),
+    );
+    return caption;
+  }
+
+  /// Returns false (changing nothing) when the edit is invalid or overlaps.
+  bool updateCaption(String id, {String? text, int? startMs, int? endMs}) {
+    final list = project.captions.captions;
+    final index = list.indexWhere((c) => c.id == id);
+    if (index < 0) return false;
+    try {
+      final next = [...list]
+        ..[index] = list[index].copyWith(
+          text: text,
+          startMs: startMs,
+          endMs: endMs,
+        );
+      _setCaptions(project.captions.replace(next));
+      return true;
+    } on FormatException {
+      return false;
+    }
+  }
+
+  void removeCaption(String id) => _setCaptions(
+    project.captions.replace([
+      for (final c in project.captions.captions)
+        if (c.id != id) c,
+    ]),
+  );
+
+  void clearCaptions() => _setCaptions(project.captions.replace(const []));
+
+  void updateCaptionStyle(CaptionStyle style) =>
+      _setCaptions(project.captions.withStyle(style));
+
+  /// Replaces the whole track with SRT cues; returns how many were skipped.
+  int importSrt(String source, {int offsetMs = 0}) {
+    final result = Srt.parse(
+      source,
+      durationMs: project.durationMs,
+      newId: newId,
+      offsetMs: offsetMs,
+    );
+    if (result.captions.isEmpty) return result.skipped;
+    _setCaptions(project.captions.replace(result.captions));
+    return result.skipped;
+  }
+
+  String exportSrt() => Srt.write(project.captions.captions);
+
+  /// Replaces a clip by its [keeps] ranges (source ms). The first piece keeps
+  /// the clip's identity (and incoming transition), the last carries the
+  /// outgoing one. Returns false when the ranges do not describe a real cut.
+  bool keepOnly(String id, List<SourceRange> keeps) {
+    final clip = project.clips.where((c) => c.id == id).firstOrNull;
+    if (clip == null ||
+        keeps.isEmpty ||
+        project.assetFor(clip).kind != MediaKind.video) {
+      return false;
+    }
+    var previous = clip.sourceInMs;
+    for (final r in keeps) {
+      if (r.startMs < previous ||
+          r.durationMs < 100 ||
+          r.endMs > clip.sourceOutMs) {
+        return false;
+      }
+      previous = r.endMs;
+    }
+    if (keeps.length == 1 &&
+        keeps.single.startMs == clip.sourceInMs &&
+        keeps.single.endMs == clip.sourceOutMs) {
+      return false;
+    }
+    final pieces = [
+      for (var i = 0; i < keeps.length; i++)
+        clip.copyWith(
+          id: i == 0 ? clip.id : newId(),
+          gapBeforeMs: i == 0 ? clip.gapBeforeMs : 0,
+          sourceInMs: keeps[i].startMs,
+          sourceOutMs: keeps[i].endMs,
+        ),
+    ];
+    final clips = [...project.clips];
+    final index = clips.indexOf(clip);
+    clips.replaceRange(index, index + 1, pieces);
+    selectedId = pieces.first.id;
+    _commit(
+      project.copyWith(
+        clips: clips,
+        transitions: [
+          for (final t in project.transitions)
+            t.fromClipId == clip.id
+                ? t.copyWith(fromClipId: pieces.last.id)
+                : t,
+        ],
+      ),
+    );
+    return true;
+  }
+
+  /// Moves clip boundaries onto the beats of [grid] (already in timeline time),
+  /// keeping each clip's start point and changing only how long it plays. One
+  /// undo step. Returns how many cuts moved, or -1 when the edit is not
+  /// possible (changed-speed clips make a boundary's time ambiguous).
+  int syncCutsToBeats(BeatGrid grid, {int toleranceMs = 350}) {
+    final clips = project.clips;
+    if (clips.length < 2 || !grid.usable) return 0;
+    if (clips.any((c) => c.retimed)) return -1;
+    final starts = [for (final c in clips) project.startOf(c.id)];
+    final cuts = starts.skip(1).toList();
+    final snapped = BeatSync.snapCuts(
+      cuts,
+      grid,
+      totalMs: project.durationMs,
+      toleranceMs: toleranceMs,
+    );
+    var moved = 0;
+    for (var i = 0; i < cuts.length; i++) {
+      if (cuts[i] != snapped[i]) moved++;
+    }
+    if (moved == 0) return 0;
+    final next = <TimelineClip>[];
+    for (var i = 0; i < clips.length; i++) {
+      final clip = clips[i];
+      if (i == clips.length - 1) {
+        next.add(clip);
+        continue;
+      }
+      final slotStart = i == 0 ? clips.first.gapBeforeMs : snapped[i - 1];
+      final overlap = project.transitionAfter(clip.id)?.durationMs ?? 0;
+      final length =
+          snapped[i] - slotStart + overlap - clips[i + 1].gapBeforeMs;
+      final asset = project.assetFor(clip);
+      final out = (clip.sourceInMs + length)
+          .clamp(clip.sourceInMs + 100, asset.durationMs)
+          .toInt();
+      next.add(clip.copyWith(sourceOutMs: out));
+    }
+    _commit(project.copyWith(clips: next));
+    return moved;
+  }
+
+  void trim(String id, int sourceInMs, int sourceOutMs) {
+    final clip = project.clips.firstWhere((clip) => clip.id == id);
+    if (clip.sourceInMs == sourceInMs && clip.sourceOutMs == sourceOutMs) {
+      return;
+    }
+    _commit(
+      project.copyWith(
+        clips: project.clips
+            .map(
+              (clip) => clip.id == id
+                  ? clip.copyWith(
+                      sourceInMs: sourceInMs,
+                      sourceOutMs: sourceOutMs,
+                    )
+                  : clip,
+            )
+            .toList(),
+      ),
+    );
+  }
+
+  /// Sets several clips' source ranges in one step (slip, roll and slide edits). False when the result is not a valid project.
+  bool setSourceRanges(Map<String, SourceRange2> ranges) {
+    if (ranges.isEmpty) return false;
+    try {
+      final next = project.copyWith(
+        clips: [
+          for (final c in project.clips)
+            ranges[c.id] == null
+                ? c
+                : c.copyWith(
+                    sourceInMs: ranges[c.id]!.inMs,
+                    sourceOutMs: ranges[c.id]!.outMs,
+                  ),
+        ],
+      );
+      if (project.clips.every(
+        (c) =>
+            ranges[c.id] == null ||
+            (ranges[c.id]!.inMs == c.sourceInMs &&
+                ranges[c.id]!.outMs == c.sourceOutMs),
+      )) {
+        return true;
+      }
+      _commit(next);
+      return true;
+    } on FormatException {
+      return false;
+    }
+  }
+
+  /// Points an asset at a new file after the original went missing. Returns the reason it cannot be used, or null on success.
+  String? relinkAsset(String assetId, MediaAsset candidate) {
+    final old = project.assets.where((a) => a.id == assetId).firstOrNull;
+    if (old == null) return 'That media is not part of this project.';
+    final problem = MediaRelink.problem(
+      old,
+      candidate,
+      MediaRelink.requiredDurationMs(project, assetId),
+    );
+    if (problem != null) return problem;
+    final adopted = MediaRelink.adopt(old, candidate);
+    try {
+      _commit(
+        project.copyWith(
+          assets: [
+            for (final a in project.assets) a.id == assetId ? adopted : a,
+          ],
+        ),
+      );
+    } on FormatException {
+      return 'That file does not fit this project.';
+    }
+    return null;
+  }
+
+  // ---- adjustment layers
+
+  /// Adds a layer over [startMs]..[startMs]+[lengthMs], clamped to the timeline. Null when there is no room or too many.
+  AdjustmentLayer? addAdjustment(
+    int startMs, {
+    int lengthMs = 3000,
+    AdjustmentPreset? preset,
+  }) {
+    if (project.adjustments.length >= AdjustmentLayer.maxLayers ||
+        project.durationMs < 200) {
+      return null;
+    }
+    final start = startMs.clamp(0, project.durationMs - 100);
+    final end = min(project.durationMs, start + lengthMs);
+    var layer = AdjustmentLayer(id: newId(), startMs: start, endMs: end);
+    if (preset != null) layer = preset.applyTo(layer);
+    _commit(project.copyWith(adjustments: [...project.adjustments, layer]));
+    return layer;
+  }
+
+  void updateAdjustment(AdjustmentLayer layer) {
+    try {
+      layer.validate();
+    } on FormatException {
+      return;
+    }
+    _commit(
+      project.copyWith(
+        adjustments: [
+          for (final a in project.adjustments) a.id == layer.id ? layer : a,
+        ],
+      ),
+    );
+  }
+
+  void removeAdjustment(String id) => _commit(
+    project.copyWith(
+      adjustments: [
+        for (final a in project.adjustments)
+          if (a.id != id) a,
+      ],
+    ),
+  );
+
+  // ---- markers
+
+  /// Drops a marker at [timeMs]. Tapping again within ~0.1 s removes it instead, so the button toggles.
+  TimelineMarker? toggleMarker(int timeMs) {
+    final near = Markers.near(project.markers, timeMs);
+    if (near != null) {
+      _commit(
+        project.copyWith(
+          markers: [
+            for (final m in project.markers)
+              if (m.id != near.id) m,
+          ],
+        ),
+      );
+      return null;
+    }
+    if (project.markers.length >= TimelineMarker.maxMarkers) return null;
+    final marker = TimelineMarker(
+      id: newId(),
+      timeMs: timeMs.clamp(0, max(0, project.durationMs)),
+    );
+    _commit(project.copyWith(markers: [...project.markers, marker]));
+    return marker;
+  }
+
+  void updateMarker(String id, {String? label, int? timeMs, int? colorArgb}) {
+    final label0 = label?.trim();
+    if (label0 != null && label0.length > TimelineMarker.maxLabel) return;
+    _commit(
+      project.copyWith(
+        markers: [
+          for (final m in project.markers)
+            m.id == id
+                ? m.copyWith(
+                    label: label0,
+                    timeMs: timeMs?.clamp(0, max(0, project.durationMs)),
+                    colorArgb: colorArgb,
+                  )
+                : m,
+        ],
+      ),
+    );
+  }
+
+  void removeMarker(String id) => _commit(
+    project.copyWith(
+      markers: [
+        for (final m in project.markers)
+          if (m.id != id) m,
+      ],
+    ),
+  );
+
+  bool split(int timelineMs) {
+    final clip = selected;
+    if (clip == null) return false;
+    final cut = ClipCut.at(project, clip, timelineMs);
+    if (cut == null) return false;
+    final sourceCut = cut.sourceMs;
+    final clips = [...project.clips];
+    final index = clips.indexOf(clip);
+    final right = clip.copyWith(
+      id: newId(),
+      sourceInMs: sourceCut,
+      gapBeforeMs: 0,
+    );
+    clips.replaceRange(index, index + 1, [
+      clip.copyWith(sourceOutMs: sourceCut),
+      right,
+    ]);
+    selectedId = right.id;
+    _commit(
+      project.copyWith(
+        clips: clips,
+        transitions: [
+          for (final t in project.transitions)
+            t.fromClipId == clip.id ? t.copyWith(fromClipId: right.id) : t,
+        ],
+      ),
+    );
+    return true;
+  }
+
+  void removeSelected() {
+    if (selected == null) return;
+    _commit(
+      project.copyWith(
+        clips: project.clips.where((clip) => clip.id != selectedId).toList(),
+      ),
+    );
+  }
+
+  /// Inserts a copy of the selected clip right after it (one undo step).
+  void duplicateSelected() {
+    final clip = selected;
+    if (clip == null) return;
+    final index = project.clips.indexOf(clip);
+    final copy = clip.copyWith(id: newId(), gapBeforeMs: 0);
+    final clips = [...project.clips]..insert(index + 1, copy);
+    _commit(project.copyWith(clips: clips));
+    selectedId = copy.id;
+    notifyListeners();
+  }
+
+  /// Puts a copy of a music or voice clip straight after the original.
+  void duplicateSound(bool voice, String id) {
+    final clip = project.sounds(voice).where((c) => c.id == id).firstOrNull;
+    if (clip == null) return;
+    final slot = placeOnTracks(
+      spansPerTrack: _soundSpansByTrack(voice),
+      limit: maxSoundTracks,
+      desired: clip.endMs,
+      durationMs: clip.durationMs,
+      maxStart: 1 << 40,
+      preferTrack: clip.track,
+    );
+    if (slot == null) return;
+    final copy = clip.copyWith(
+      id: newId(),
+      startMs: slot.start,
+      track: slot.track,
+    );
+    _commit(_withSounds(voice, [...project.sounds(voice), copy]));
+  }
+
+  /// Renaming is not an editing step: it is saved but not put on the undo list.
+  void rename(String name) {
+    final clean = name.trim();
+    if (clean.isEmpty || clean == project.name) return;
+    final next = project.copyWith(name: clean);
+    for (var i = 0; i < _undo.length; i++) {
+      _undo[i] = _undo[i].copyWith(name: clean);
+    }
+    for (var i = 0; i < _redo.length; i++) {
+      _redo[i] = _redo[i].copyWith(name: clean);
+    }
+    project = next;
+    _persist();
+    notifyListeners();
+  }
+
+  void moveSelected(int delta) {
+    final clip = selected;
+    if (clip == null) return;
+    final clips = [...project.clips];
+    final index = clips.indexOf(clip);
+    final destination = index + delta;
+    if (destination < 0 || destination >= clips.length) return;
+    clips.removeAt(index);
+    clips.insert(destination, clip);
+    _commit(project.copyWith(clips: clips));
+  }
+
+  void undo() {
+    if (!canUndo || _txBase != null) return;
+    _redo.add(project);
+    project = _undo.removeLast().copyWith();
+    _repairSelection();
+    _persist();
+    notifyListeners();
+  }
+
+  void redo() {
+    if (!canRedo || _txBase != null) return;
+    _undo.add(project);
+    project = _redo.removeLast().copyWith();
+    _repairSelection();
+    _persist();
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}

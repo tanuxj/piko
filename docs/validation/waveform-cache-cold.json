@@ -1,0 +1,28 @@
+{
+  "piko-waveform-steps.wav": {
+    "cacheFile": "v1-13a21ecd.peaks",
+    "cacheModified": "2026-12-23 19:37:15.171880435 +0530",
+    "sourceModifiedMs": 1798034192603,
+    "sourceSizeBytes": 1536044,
+    "fallbackDurationUs": 8000000,
+    "durationUs": 8000000,
+    "binUs": 10000,
+    "bins": 800,
+    "maximumPeak": 0.30517578125,
+    "maximumReferenceError": 0.0,
+    "comparison": "all PCM bins, max across channels"
+  },
+  "piko-waveform-voice.m4a": {
+    "cacheFile": "v1-85ae0446.peaks",
+    "cacheModified": "2026-12-23 19:37:17.335880350 +0530",
+    "sourceModifiedMs": 1798034193143,
+    "sourceSizeBytes": 101413,
+    "fallbackDurationUs": 8000000,
+    "durationUs": 8021333,
+    "binUs": 10000,
+    "bins": 803,
+    "maximumPeak": 0.306060791015625,
+    "maximumReferenceError": 1.436471939086914e-05,
+    "comparison": "AAC stable-section medians; packet-edge tolerance"
+  }
+}

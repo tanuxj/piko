@@ -1,0 +1,260 @@
+[
+  {
+    "label": "Back to projects",
+    "bounds": "[0,56][84,140]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Midnight Cinema Review\nSaved",
+    "bounds": "[84,59][478,137]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "1080p",
+    "bounds": "[478,56][566,140]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Export",
+    "bounds": "[580,56][699,140]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Framing the START view",
+    "bounds": "[252,209][468,235]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "00:00.0",
+    "bounds": "[28,659][103,689]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "/ 00:11",
+    "bounds": "[28,689][86,714]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Previous frame",
+    "bounds": "[234,645][318,729]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Play timeline",
+    "bounds": "[318,645][402,729]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Next frame",
+    "bounds": "[402,645][486,729]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "16:9",
+    "bounds": "[559,645][629,729]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Full screen preview",
+    "bounds": "[629,645][713,729]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Undo",
+    "bounds": "[0,734][84,816]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Redo",
+    "bounds": "[84,734][168,816]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Turn snapping off",
+    "bounds": "[468,734][552,816]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom out timeline",
+    "bounds": "[552,734][636,816]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom in timeline",
+    "bounds": "[636,734][720,816]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Add marker at playhead",
+    "bounds": "[0,824][56,850]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "V1",
+    "bounds": "[0,858][56,949]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "A1",
+    "bounds": "[0,949][56,1012]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "7.5s",
+    "bounds": "[56,858][720,949]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Trim start of clip 1",
+    "bounds": "[56,858][88,949]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Music clip 1\nSource audio waveform",
+    "bounds": "[56,954][720,1012]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Cancel Motion",
+    "bounds": "[0,1014][84,1098]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Motion",
+    "bounds": "[84,1037][361,1074]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Remove",
+    "bounds": "[361,1014][486,1098]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Reset",
+    "bounds": "[486,1014][587,1098]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Done",
+    "bounds": "[594,1014][706,1098]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom in",
+    "bounds": "[28,1098][133,1234]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "Zoom out",
+    "bounds": "[147,1098][252,1234]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Pan left",
+    "bounds": "[266,1098][371,1234]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Pan right",
+    "bounds": "[385,1098][490,1234]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Pan up",
+    "bounds": "[504,1098][609,1234]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Pan down",
+    "bounds": "[623,1098][692,1234]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Start",
+    "bounds": "[28,1248][175,1332]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "End",
+    "bounds": "[189,1248][323,1332]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Preview motion",
+    "bounds": "[434,1248][692,1332]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Scale",
+    "bounds": "[28,1359][161,1390]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Scale",
+    "bounds": "[161,1336][608,1413]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "20%",
+    "bounds": "[232,1332][316,1416]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "100%",
+    "bounds": "[608,1332][692,1416]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Drag or pinch the video to frame this view. Motion is linear.",
+    "bounds": "[28,1416][692,1443]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Advanced",
+    "bounds": "[28,1443][692,1495]",
+    "enabled": "true",
+    "selected": "false"
+  }
+]

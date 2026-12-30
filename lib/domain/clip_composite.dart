@@ -1,0 +1,265 @@
+import 'package:flutter/foundation.dart';
+
+enum MaskShape {
+  rect('Rectangle'),
+  ellipse('Ellipse'),
+  linear('Gradient'),
+  band('Band');
+
+  const MaskShape(this.label);
+  final String label;
+}
+
+/// A shape that decides where a clip shows. Positions and sizes are fractions of the frame.
+@immutable
+class ClipMask {
+  const ClipMask({
+    this.shape = MaskShape.rect,
+    this.x = .5,
+    this.y = .5,
+    this.w = .6,
+    this.h = .6,
+    this.rotation = 0,
+    this.feather = .1,
+    this.invert = false,
+    this.strength = 1,
+  });
+  final MaskShape shape;
+  final double x, y, w, h, rotation, feather, strength;
+  final bool invert;
+
+  ClipMask copyWith({
+    MaskShape? shape,
+    double? x,
+    double? y,
+    double? w,
+    double? h,
+    double? rotation,
+    double? feather,
+    bool? invert,
+    double? strength,
+  }) => ClipMask(
+    shape: shape ?? this.shape,
+    x: x ?? this.x,
+    y: y ?? this.y,
+    w: w ?? this.w,
+    h: h ?? this.h,
+    rotation: rotation ?? this.rotation,
+    feather: feather ?? this.feather,
+    invert: invert ?? this.invert,
+    strength: strength ?? this.strength,
+  );
+
+  void validate() {
+    bool ok(double v, double lo, double hi) => v.isFinite && v >= lo && v <= hi;
+    if (!ok(x, 0, 1) ||
+        !ok(y, 0, 1) ||
+        !ok(w, .02, 2) ||
+        !ok(h, .02, 2) ||
+        !ok(rotation, -180, 180) ||
+        !ok(feather, 0, 1) ||
+        !ok(strength, 0, 1)) {
+      throw const FormatException('Invalid mask settings.');
+    }
+  }
+
+  Map<String, Object?> toJson() => {
+    'shape': shape.name,
+    'x': x,
+    'y': y,
+    'w': w,
+    'h': h,
+    'rot': rotation,
+    'feather': feather,
+    'invert': invert,
+    'strength': strength,
+  };
+
+  static ClipMask? fromJson(Object? json) {
+    if (json is! Map) return null;
+    double n(String k, double d) => (json[k] as num?)?.toDouble() ?? d;
+    return ClipMask(
+      shape:
+          MaskShape.values.where((s) => s.name == json['shape']).firstOrNull ??
+          MaskShape.rect,
+      x: n('x', .5),
+      y: n('y', .5),
+      w: n('w', .6),
+      h: n('h', .6),
+      rotation: n('rot', 0),
+      feather: n('feather', .1),
+      invert: json['invert'] == true,
+      strength: n('strength', 1),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ClipMask && mapEquals(toJson(), other.toJson());
+  @override
+  int get hashCode => Object.hashAll(toJson().values);
+}
+
+/// Removes one colour (a green or blue screen) so what is behind the clip shows through.
+@immutable
+class ChromaKey {
+  const ChromaKey({
+    this.color = 0xFF00B140,
+    this.similarity = .4,
+    this.smoothness = .25,
+    this.spill = .5,
+  });
+  static const green = 0xFF00B140;
+  static const blue = 0xFF0047BB;
+
+  /// 0xAARRGGBB
+  final int color;
+  final double similarity, smoothness, spill;
+
+  ChromaKey copyWith({
+    int? color,
+    double? similarity,
+    double? smoothness,
+    double? spill,
+  }) => ChromaKey(
+    color: color ?? this.color,
+    similarity: similarity ?? this.similarity,
+    smoothness: smoothness ?? this.smoothness,
+    spill: spill ?? this.spill,
+  );
+
+  void validate() {
+    bool ok(double v) => v.isFinite && v >= 0 && v <= 1;
+    if (!ok(similarity) ||
+        !ok(smoothness) ||
+        !ok(spill) ||
+        color < 0 ||
+        color > 0xFFFFFFFF) {
+      throw const FormatException('Invalid chroma key settings.');
+    }
+  }
+
+  Map<String, Object?> toJson() => {
+    'color': color,
+    'sim': similarity,
+    'smooth': smoothness,
+    'spill': spill,
+  };
+
+  static ChromaKey? fromJson(Object? json) {
+    if (json is! Map || json['color'] is! num) return null;
+    double n(String k, double d) => (json[k] as num?)?.toDouble() ?? d;
+    return ChromaKey(
+      color: (json['color'] as num).toInt(),
+      similarity: n('sim', .4),
+      smoothness: n('smooth', .25),
+      spill: n('spill', .5),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChromaKey && mapEquals(toJson(), other.toJson());
+  @override
+  int get hashCode => Object.hashAll(toJson().values);
+}
+
+/// Properties of a mask that can be keyframed.
+const maskAnimIds = [
+  'mask.x',
+  'mask.y',
+  'mask.w',
+  'mask.h',
+  'mask.rot',
+  'mask.feather',
+];
+
+/// Secondary colour correction: pick a range of colours and change only those. Angles are degrees.
+@immutable
+class ClipQualifier {
+  const ClipQualifier({
+    this.hue = 120,
+    this.width = 30,
+    this.softness = .5,
+    this.satFloor = .15,
+    this.hueShift = 0,
+    this.satGain = 1,
+    this.lumGain = 0,
+  });
+
+  /// Centre of the colours picked, 0..360.
+  final double hue;
+
+  /// Half-width of the colours picked, 5..180.
+  final double width;
+
+  /// How gradually the edge of the pick falls off, 0..1.
+  final double softness;
+
+  /// Greys below this saturation are left alone, 0..1.
+  final double satFloor;
+  final double hueShift, satGain, lumGain;
+
+  bool get isNeutral => hueShift == 0 && satGain == 1 && lumGain == 0;
+
+  ClipQualifier copyWith({
+    double? hue,
+    double? width,
+    double? softness,
+    double? satFloor,
+    double? hueShift,
+    double? satGain,
+    double? lumGain,
+  }) => ClipQualifier(
+    hue: hue ?? this.hue,
+    width: width ?? this.width,
+    softness: softness ?? this.softness,
+    satFloor: satFloor ?? this.satFloor,
+    hueShift: hueShift ?? this.hueShift,
+    satGain: satGain ?? this.satGain,
+    lumGain: lumGain ?? this.lumGain,
+  );
+
+  void validate() {
+    bool ok(double v, double lo, double hi) => v.isFinite && v >= lo && v <= hi;
+    if (!ok(hue, 0, 360) ||
+        !ok(width, 5, 180) ||
+        !ok(softness, 0, 1) ||
+        !ok(satFloor, 0, 1) ||
+        !ok(hueShift, -180, 180) ||
+        !ok(satGain, 0, 2) ||
+        !ok(lumGain, -1, 1)) {
+      throw const FormatException('Invalid colour selection.');
+    }
+  }
+
+  Map<String, Object?> toJson() => {
+    'hue': hue,
+    'width': width,
+    'soft': softness,
+    'floor': satFloor,
+    'shift': hueShift,
+    'sat': satGain,
+    'lum': lumGain,
+  };
+
+  static ClipQualifier? fromJson(Object? json) {
+    if (json is! Map) return null;
+    double n(String k, double d) => (json[k] as num?)?.toDouble() ?? d;
+    return ClipQualifier(
+      hue: n('hue', 120),
+      width: n('width', 30),
+      softness: n('soft', .5),
+      satFloor: n('floor', .15),
+      hueShift: n('shift', 0),
+      satGain: n('sat', 1),
+      lumGain: n('lum', 0),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ClipQualifier && mapEquals(toJson(), other.toJson());
+  @override
+  int get hashCode => Object.hashAll(toJson().values);
+}

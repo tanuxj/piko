@@ -1,0 +1,122 @@
+[
+  {
+    "label": "This app can only access the photos you select",
+    "bounds": "[159,168][560,195]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Recent",
+    "bounds": "[0,335][720,433]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Video taken on Dec 26, 2026, 12:41:31\u202fAM with duration 00:03",
+    "bounds": "[0,433][236,670]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "00:03",
+    "bounds": "[148,443][192,468]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Video taken on Dec 23, 2026, 9:03:00\u202fPM with duration 00:04",
+    "bounds": "[241,433][478,670]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "00:04",
+    "bounds": "[390,443][434,468]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Video taken on Dec 20, 2026, 9:24:19\u202fPM with duration 00:05",
+    "bounds": "[483,433][720,670]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "00:05",
+    "bounds": "[632,443][676,468]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Video taken on Dec 20, 2026, 4:41:44\u202fPM with duration 00:04",
+    "bounds": "[0,675][236,912]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "00:04",
+    "bounds": "[148,685][192,710]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Video taken on Aug 10, 2015, 3:25:17\u202fPM with duration 00:04",
+    "bounds": "[241,675][478,912]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "00:04",
+    "bounds": "[390,685][434,710]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Video taken on Aug 10, 2015, 3:23:36\u202fPM with duration 00:07",
+    "bounds": "[483,675][720,912]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "00:07",
+    "bounds": "[632,685][676,710]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Cancel",
+    "bounds": "[0,230][98,328]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Videos",
+    "bounds": "[178,237][360,321]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "Videos",
+    "bounds": "[231,262][307,296]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "Albums",
+    "bounds": "[360,237][542,321]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Albums",
+    "bounds": "[408,262][494,296]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "More options",
+    "bounds": "[636,237][720,321]",
+    "enabled": "true",
+    "selected": "false"
+  }
+]

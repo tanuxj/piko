@@ -1,0 +1,510 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+import '../domain/project.dart';
+import '../domain/export_options.dart';
+import '../domain/freeze_frame.dart';
+import '../domain/scopes.dart';
+import '../domain/sound_library.dart';
+import 'sound_files.dart';
+import 'waveforms.dart';
+
+class NativeMedia {
+  static int _nextLoadId = 0;
+  int loadRequestId = 0;
+  Future<void> _commands = Future.value();
+  int _exportGeneration = 0;
+  Future<T> _ordered<T>(Future<T> Function() action) {
+    final result = _commands.then((_) => action());
+    _commands = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return result;
+  }
+
+  static const _channel = MethodChannel('piko/media');
+  static const _events = EventChannel('piko/media/events');
+  static final _eventStream = _events.receiveBroadcastStream().map(
+    (event) => Map<String, dynamic>.from(event as Map),
+  );
+  bool get supported => Platform.isAndroid;
+  Stream<Map<String, dynamic>> get events => _eventStream;
+
+  Map<String, Object?> projectPayload(PikoProject project) => {
+    'width': project.frame.width,
+    'height': project.frame.height,
+    'originalAudioVolume': project.originalAudioVolume,
+    'ducking': project.ducking.toJson(),
+    'masterAudio': project.masterAudio.isDefault
+        ? null
+        : project.masterAudio.toJson(),
+    'overlays': [
+      for (final layer in project.overlays)
+        {
+          ...layer.toJson(),
+          'path': project.assetOfOverlay(layer).path,
+          'sourceDurationMs': project.assetOfOverlay(layer).durationMs,
+          'sourceWidth': project.assetOfOverlay(layer).width,
+          'sourceHeight': project.assetOfOverlay(layer).height,
+        },
+    ],
+    for (final voice in [false, true])
+      voice ? 'voiceClips' : 'audioClips': [
+        for (final clip in project.sounds(voice))
+          {
+            ...clip.toJson(),
+            'path': project.soundAsset(clip).path,
+            'sourceDurationMs': project.soundAsset(clip).durationMs,
+          },
+      ],
+    'captions': project.captions.isEmpty ? null : project.captions.toJson(),
+    'adjustments': project.adjustments.isEmpty
+        ? null
+        : [for (final a in project.adjustments) a.toJson()],
+    'logo': project.logo != null && File(project.logo!.path).existsSync()
+        ? project.logo!.toJson()
+        : null,
+    'clips': project.clips
+        .map(
+          (clip) => {
+            'path': project.assetFor(clip).path,
+            'gapBeforeMs': clip.gapBeforeMs,
+            'transitionInMs': project.clips.indexOf(clip) == 0
+                ? 0
+                : project
+                          .transitionAfter(
+                            project.clips[project.clips.indexOf(clip) - 1].id,
+                          )
+                          ?.durationMs ??
+                      0,
+            'transitionKind': project.clips.indexOf(clip) == 0
+                ? null
+                : project
+                      .transitionAfter(
+                        project.clips[project.clips.indexOf(clip) - 1].id,
+                      )
+                      ?.kind
+                      .name,
+            'transitionDir': project.clips.indexOf(clip) == 0
+                ? null
+                : project
+                      .transitionAfter(
+                        project.clips[project.clips.indexOf(clip) - 1].id,
+                      )
+                      ?.direction
+                      .name,
+            'transitionIntensity': project.clips.indexOf(clip) == 0
+                ? null
+                : project
+                      .transitionAfter(
+                        project.clips[project.clips.indexOf(clip) - 1].id,
+                      )
+                      ?.intensity,
+            'transitionEasing': project.clips.indexOf(clip) == 0
+                ? null
+                : project
+                      .transitionAfter(
+                        project.clips[project.clips.indexOf(clip) - 1].id,
+                      )
+                      ?.easing
+                      .name,
+            'transitionColor': project.clips.indexOf(clip) == 0
+                ? null
+                : (project
+                          .transitionAfter(
+                            project.clips[project.clips.indexOf(clip) - 1].id,
+                          )
+                          ?.colorArgb ??
+                      VideoTransition.defaultColorArgb),
+            'sourceInMs': clip.sourceInMs,
+            'sourceOutMs': clip.sourceOutMs,
+            'speed': clip.speed.multiplier,
+            if (clip.speedCurve != null)
+              'speedCurve': clip.speedCurve!.toJson(),
+            'sourceDurationMs': project.assetFor(clip).durationMs,
+            'kind': project.assetFor(clip).kind.name,
+            'transform': clip.transform.toJson(),
+            'color': clip.color.toJson(),
+            'fx': clip.fx.isDefault ? null : clip.fx.toJson(),
+            'grade': clip.grade.isDefault ? null : clip.grade.toJson(),
+            'anim': clip.anim.isEmpty ? null : clip.anim.toJson(),
+            'afx': clip.afx.isDefault ? null : clip.afx.toJson(),
+            'muted': clip.muted ? true : null,
+            'mask': clip.mask?.toJson(),
+            'key': clip.key?.toJson(),
+            'qual': clip.qual?.toJson(),
+            'stack': clip.stack.isEmpty
+                ? null
+                : clip.stack.map((e) => e.toJson()).toList(),
+            'title': clip.title?.toJson(),
+          },
+        )
+        .toList(),
+  };
+
+  Future<MediaAsset> importVideo({
+    required String sourcePath,
+    required String name,
+    required Directory projectDirectory,
+  }) => importMedia(
+    sourcePath: sourcePath,
+    name: name,
+    projectDirectory: projectDirectory,
+    kind: MediaKind.video,
+  );
+
+  Future<MediaAsset> importMedia({
+    required String sourcePath,
+    required String name,
+    required Directory projectDirectory,
+    required MediaKind kind,
+  }) async {
+    final id = newId();
+    final directory = await Directory('${projectDirectory.path}/media')
+        .create(recursive: true);
+    final extension = name.contains('.')
+        ? name.split('.').last.toLowerCase()
+        : 'mp4';
+    final safeExtension = RegExp(r'^[a-z0-9]{1,8}$').hasMatch(extension)
+        ? extension
+        : 'mp4';
+    final target = File('${directory.path}/$id.$safeExtension');
+    final thumbnail = File('${directory.path}/$id.jpg');
+    try {
+      await File(sourcePath).copy(target.path);
+      final metadata = await _channel.invokeMapMethod<String, dynamic>(
+        'probe',
+        {
+          'path': target.path,
+          'thumbnailPath': thumbnail.path,
+          'kind': kind.name,
+        },
+      );
+      if (metadata == null) {
+        throw const FormatException('No media metadata was returned.');
+      }
+      return MediaAsset(
+        id: id,
+        name: name,
+        path: target.path,
+        durationMs: metadata['durationMs'] as int,
+        width: metadata['width'] as int? ?? 0,
+        height: metadata['height'] as int? ?? 0,
+        kind: kind,
+        thumbnailPath: await thumbnail.exists() ? thumbnail.path : null,
+      );
+    } catch (_) {
+      if (await target.exists()) await target.delete();
+      if (await thumbnail.exists()) await thumbnail.delete();
+      rethrow;
+    }
+  }
+
+  Future<void> load(
+    PikoProject project,
+    int positionMs, {
+    PreviewQuality quality = PreviewQuality.clear,
+    String? positioningOverlayId,
+  }) {
+    loadRequestId = ++_nextLoadId;
+    final requestId = loadRequestId;
+    return _ordered<void>(() async {
+      if (requestId != loadRequestId) return;
+      await cancelWaveforms();
+      if (requestId != loadRequestId) return;
+      await _channel.invokeMethod<void>('load', {
+        ...projectPayload(project),
+        'positionMs': positionMs,
+        'previewQuality': quality.name,
+        'positioningOverlayId': positioningOverlayId,
+        'requestId': requestId,
+      });
+    });
+  }
+
+  Future<MediaAsset> freezeFrame({
+    required MediaAsset source,
+    required int sourceMs,
+    required Directory projectDirectory,
+  }) async {
+    if (source.kind != MediaKind.video ||
+        sourceMs < 0 ||
+        sourceMs >= source.durationMs) {
+      throw ArgumentError('Choose a moment inside a video.');
+    }
+    final id = newId();
+    final directory = await Directory('${projectDirectory.path}/media')
+        .create(recursive: true);
+    final target = File('${directory.path}/$id.png');
+    var extracted = false;
+    try {
+      final metadata = await _ordered<Map<String, dynamic>?>(() async {
+        await cancelWaveforms();
+        return _channel.invokeMapMethod<String, dynamic>('freezeFrame', {
+          'path': source.path,
+          'sourceMs': sourceMs,
+          'targetPath': target.path,
+        });
+      });
+      extracted = true;
+      if (metadata == null) throw StateError('No frame was returned.');
+      return MediaAsset(
+        id: id,
+        name: 'Freeze frame.png',
+        path: target.path,
+        durationMs: FreezeFrame.maxDurationMs,
+        width: metadata['width'] as int,
+        height: metadata['height'] as int,
+        kind: MediaKind.image,
+        thumbnailPath: target.path,
+      );
+    } catch (_) {
+      if (extracted && await target.exists()) await target.delete();
+      rethrow;
+    }
+  }
+
+  /// Renders a reversed copy (picture and sound) of the part of [source] between [startMs] and [endMs]
+  /// into a new project-owned video. The copy holds exactly that part, so it starts at 0.
+  Future<MediaAsset> reverseClip({
+    required MediaAsset source,
+    required int startMs,
+    required int endMs,
+    required Directory projectDirectory,
+  }) async {
+    if (source.kind != MediaKind.video ||
+        startMs < 0 ||
+        endMs <= startMs ||
+        endMs > source.durationMs + 50) {
+      throw ArgumentError('Choose a part of a video to reverse.');
+    }
+    final id = newId();
+    final directory = await Directory('${projectDirectory.path}/media')
+        .create(recursive: true);
+    final target = File('${directory.path}/$id.mp4');
+    final thumbnail = File('${directory.path}/$id.jpg');
+    try {
+      await _ordered<void>(() async {
+        await cancelWaveforms();
+        await _channel.invokeMethod<void>('reverseClip', {
+          'path': source.path,
+          'targetPath': target.path,
+          'startMs': startMs,
+          'endMs': endMs,
+          'video': true,
+        });
+      });
+      final metadata = await _channel.invokeMapMethod<String, dynamic>(
+        'probe',
+        {
+          'path': target.path,
+          'thumbnailPath': thumbnail.path,
+          'kind': MediaKind.video.name,
+        },
+      );
+      if (metadata == null) throw StateError('No video was returned.');
+      final base = source.name.endsWith(' (reversed)')
+          ? source.name.substring(0, source.name.length - ' (reversed)'.length)
+          : '${source.name} (reversed)';
+      return MediaAsset(
+        id: id,
+        name: base,
+        path: target.path,
+        durationMs: metadata['durationMs'] as int,
+        width: metadata['width'] as int? ?? 0,
+        height: metadata['height'] as int? ?? 0,
+        kind: MediaKind.video,
+        thumbnailPath: await thumbnail.exists() ? thumbnail.path : null,
+      );
+    } catch (_) {
+      if (await target.exists()) await target.delete();
+      if (await thumbnail.exists()) await thumbnail.delete();
+      rethrow;
+    }
+  }
+
+  /// Plays a short sound file (inside Piko's storage) on its own, for the sound library's preview button.
+  Future<void> previewSound(String path) =>
+      _channel.invokeMethod<void>('previewSound', {'path': path});
+
+  Future<void> stopSoundPreview() =>
+      _channel.invokeMethod<void>('stopSoundPreview');
+
+  /// Imports a bundled library sound into the project like any other audio file.
+  Future<MediaAsset> importSoundEffect(
+    SoundEffect effect,
+    Directory projectDirectory,
+  ) async {
+    final file = await SoundFiles.cached(effect);
+    return importMedia(
+      sourcePath: file.path,
+      name: '${effect.label}.m4a',
+      projectDirectory: projectDirectory,
+      kind: MediaKind.audio,
+    );
+  }
+
+  /// Copies the whole audio track of [source] into a new project-owned M4A without re-encoding it.
+  Future<MediaAsset> extractAudio({
+    required MediaAsset source,
+    required Directory projectDirectory,
+  }) async {
+    if (source.kind != MediaKind.video) {
+      throw ArgumentError('Only a video has sound to extract.');
+    }
+    final id = newId();
+    final directory = await Directory('${projectDirectory.path}/media')
+        .create(recursive: true);
+    final target = File('${directory.path}/$id.m4a');
+    final thumbnail = File('${directory.path}/$id.jpg');
+    try {
+      await _ordered<void>(() async {
+        await cancelWaveforms();
+        await _channel.invokeMethod<void>('extractAudio', {
+          'path': source.path,
+          'targetPath': target.path,
+        });
+      });
+      final metadata = await _channel.invokeMapMethod<String, dynamic>(
+        'probe',
+        {
+          'path': target.path,
+          'thumbnailPath': thumbnail.path,
+          'kind': MediaKind.audio.name,
+        },
+      );
+      if (metadata == null) throw StateError('No audio was returned.');
+      final base = source.name.contains('.')
+          ? source.name.substring(0, source.name.lastIndexOf('.'))
+          : source.name;
+      return MediaAsset(
+        id: id,
+        name: '$base (audio).m4a',
+        path: target.path,
+        durationMs: metadata['durationMs'] as int,
+        width: 0,
+        height: 0,
+        kind: MediaKind.audio,
+      );
+    } catch (_) {
+      if (await target.exists()) await target.delete();
+      rethrow;
+    }
+  }
+
+  /// Saves a still [path] (inside Piko's storage) to Pictures/Piko and returns
+  /// where it went.
+  Future<String> saveCover(String path, String name) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'saveCover',
+      {'path': path, 'name': name},
+    );
+    if (result == null) throw StateError('The cover was not saved.');
+    return result['location'] as String;
+  }
+
+  Future<WaveformData> waveform(MediaAsset asset) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>('waveform', {
+      'path': asset.path,
+      'durationMs': asset.durationMs,
+    });
+    if (result == null) throw StateError('No waveform returned.');
+    return WaveformData.fromMap(result);
+  }
+
+  Future<void> cancelWaveforms() => _channel.invokeMethod('cancelWaveforms');
+  Future<void> play() => _ordered<void>(() async {
+    await cancelWaveforms();
+    await _channel.invokeMethod('play');
+  });
+
+  /// Peak levels (0..1) per source since the last call. Preview only; empty when nothing played.
+  Future<Map<String, double>> audioLevels() async {
+    final raw = await _channel.invokeMapMethod<String, num>('audioLevels');
+    return {
+      for (final e in (raw ?? const <String, num>{}).entries)
+        e.key: e.value.toDouble(),
+    };
+  }
+
+  /// The latest analysed preview frame for the colour scopes. Asking also switches the native tap on for ~1.5 s.
+  Future<ScopeData?> scopes() async {
+    final raw = await _channel.invokeMapMethod<Object?, Object?>('scopes');
+    return ScopeData.fromMap(raw);
+  }
+
+  /// How much this phone has to work with (used to pick a preview quality that stays smooth).
+  Future<DeviceProfile> deviceProfile() async {
+    try {
+      final raw = await _channel.invokeMapMethod<String, dynamic>(
+        'deviceProfile',
+      );
+      return DeviceProfile(
+        lowRam: raw?['lowRam'] == true,
+        memoryClassMb: (raw?['memoryClassMb'] as num?)?.toInt() ?? 256,
+        cores: (raw?['cores'] as num?)?.toInt() ?? 8,
+      );
+    } catch (_) {
+      return const DeviceProfile();
+    }
+  }
+
+  /// Which export resolutions this phone's encoders can produce, per codec.
+  Future<ExportSupport> exportSupport(
+    PikoProject project, {
+    int fps = 30,
+  }) async {
+    final raw = await _channel.invokeMapMethod<String, dynamic>(
+      'exportSupport',
+      {
+        'width': project.frame.width,
+        'height': project.frame.height,
+        'fps': fps,
+      },
+    );
+    return ExportSupport.fromJson(raw ?? const {});
+  }
+
+  Future<void> pause() => _ordered<void>(() => _channel.invokeMethod('pause'));
+  Future<void> seek(int positionMs) => _ordered<void>(
+    () => _channel.invokeMethod('seek', {'positionMs': positionMs}),
+  );
+  Future<void> beginScrub() => _ordered<void>(() async {
+    await cancelWaveforms();
+    await _channel.invokeMethod('beginScrub');
+  });
+
+  Future<void> endScrub(int positionMs) => _ordered<void>(
+    () => _channel.invokeMethod('endScrub', {'positionMs': positionMs}),
+  );
+  Future<Map<String, dynamic>> export(
+    PikoProject project, {
+    ExportOptions options = const ExportOptions(),
+  }) {
+    options.validate(projectDurationMs: project.durationMs);
+    final generation = ++_exportGeneration;
+    return _ordered<Map<String, dynamic>>(() async {
+      await cancelWaveforms();
+      if (generation != _exportGeneration) {
+        throw PlatformException(
+          code: 'CANCELLED',
+          message: 'Export cancelled.',
+        );
+      }
+      final result = await _channel.invokeMapMethod<String, dynamic>('export', {
+        ...projectPayload(project),
+        'name': project.name,
+        'exportOptions': options.toJson(),
+      });
+      if (result == null) throw StateError('Export returned no output.');
+      return result;
+    });
+  }
+
+  Future<void> cancelExport() {
+    _exportGeneration++;
+    return _channel.invokeMethod('cancelExport');
+  }
+
+  Future<void> share(String uri, {bool audio = false}) =>
+      _channel.invokeMethod('share', {'uri': uri, if (audio) 'audio': true});
+}

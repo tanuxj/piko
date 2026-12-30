@@ -1,0 +1,318 @@
+# Piko Studio - capability matrix and status
+
+Audited 2026-12-25 against the "Professional Mobile Video Editing Platform" brief.
+Engine: Flutter UI, Android Kotlin on AndroidX Media3 (Transformer + GL frame processor). Preview and export build
+the same Media3 composition, so any effect expressed as a Media3 `Effect` is identical in both. Project schema 16;
+new clip fields are optional and omitted when neutral, so older projects open unchanged.
+
+Legend: DONE = editing + preview + persistence + undo + export-path wired and tested as noted. PART = works but limited.
+NEW = needs new engine work. DEVICE = needs device/codec support checks.
+
+| Area | Status | Notes |
+|---|---|---|
+| Single main video track, trim/split/reorder/delete, undo/redo, autosave | DONE | multi-select, ripple/roll/slip/slide, linked A/V, track lock: NEW |
+| Overlay video track (one), PiP, overlay animation | DONE (1 layer) | multiple overlay tracks, adjustment layers: NEW |
+| Music/voice audio clips, fades, ducking, waveforms | DONE | pan, pitch, EQ, compressor, reverb etc.: NEW (needs a DSP chain in `AudioProcessor`s) |
+| Transitions | PART | 16 kinds in a registry (category + settings per kind: duration, direction, intensity, easing, colour). Mask wipes (linear/radial/iris/clock), blur/defocus/zoom-blur, RGB split, distortion, light leak, favorites/recents, user presets: NEW - need a custom GL shader compositor; Media3 overlays can only fade/scale/move/rotate |
+| Effects | PART | blur, vignette, grain, 9 look LUTs + **effect stack of 36 GPU shader effects** (see below). Background blur/removal, stabilization, chroma key, masks, motion trails, anamorphic lens blur: NEW |
+| Motion | PART | start/end keyframe pose (linear). Property keyframes, bezier curves, graph editor: NEW (needs timestamp-sampled evaluator in `PikoVisuals`) |
+| Colour | PART | exposure/contrast/saturation/warmth (DONE) + **Grade (this change): wheels, RGB curves, shadows/highlights, tint, vibrance, .cube LUT import** |
+| Colour: scopes, qualifiers, secondary curves, grading nodes, colour management/HDR | NEW / DEVICE | scopes need GPU readback of preview frames |
+| Text | PART | one title per clip, fonts limited, 6 animation presets. Font library, per-character animation, templates: NEW |
+| Captions | PART | manual + beat/silence tools; real speech-to-text engine: not integrated |
+| Speed | PART | 0.5/1/1.5/2x. Ramps/reverse: NEW |
+| Masks, blend modes, chroma key, tracking | NEW | |
+| Export | PART | 720p/1080p H.264/AAC; H.265/4K/bitrate options and device validation: NEW/DEVICE |
+
+## Built in this change: Colour grade (phase 5 slice)
+
+- `ClipGrade` (Kotlin + Dart): lift/gamma/gain wheels (RGB + master), shadows, highlights, tint, vibrance, four
+  monotone-cubic curves (master/R/G/B, up to 16 points), `.cube` 3D LUT with intensity.
+- Evaluated per pixel in float, baked to one 33^3 LUT, applied with Media3 `SingleColorLut` after the Adjust/Filters stage:
+  the same table feeds preview and export.
+- UI: Grade button in the clip dock -> inline panel (Wheels / Curves / Light / LUT), transaction = one undo step, Reset.
+- Imported LUTs are validated (3D only, size/entry count) and copied into app storage.
+- Tests: 10 Kotlin (`ClipGradeTest`: identity, lift/gain/gamma maths, shadows, vibrance, curve monotonicity, per-channel
+  curve, .cube parse/sample/reject, validation, bake vs per-pixel) and 5 Dart (`grade_test.dart`).
+- Verified on the emulator: Gain wheel drag changed the real preview (highlights turned magenta as dragged).
+
+Not verified: exported-file frame comparison for the grade, Curves/Light/LUT tabs on device, real `.cube` import on device,
+before/after compare, copy/paste grade, scopes, small/large screens. Interpolation outside 33^3 is trilinear in the
+GPU LUT, so tiny differences from the per-pixel maths are expected (<1/255 on smooth grades, more on sharp curves).
+Colour management (Rec.709 vs HDR/log) is not implemented: grading assumes SDR code values.
+
+## Remaining roadmap (honest)
+
+Phases 1 (effect registry), 3, 4, 6, 7, 8, 9 and the non-colour parts of 5 are not started; each needs engine work
+(see NEW rows). Next recommended order: transition/effect registry with parameter definitions -> property keyframe
+evaluator -> audio DSP chain -> text/fonts -> masks and blend modes.
+
+## Built: transition registry (phase 3, first slice)
+
+- New kinds: Smooth Dissolve, Fade to White, Dip to Color, Exposure Flash, Zoom Out, Spin, Camera Shake.
+- New per-join settings: intensity, easing (auto/linear/ease in/out/smooth), dip colour. Panel controls are generated from
+  `TransitionKind.params`, so a control appears only for kinds that honour it. Categories: Basic / Camera / Light / Glitch.
+- Native: `TransitionFx` (lane state incl. rotation, easing, intensity, flash colour channel), `TransitionTimeline`
+  (per-join arrays), `TransitionFlashOverlay` (colour flash). Preview and export use the same timeline.
+- Tests: 8 new Kotlin cases (every kind start/end invariants, dips, flash, spin, shake, intensity, easing, timeline plumbing),
+  2 Dart registry/persistence cases. Emulator: panel shows the new categories/controls; Spin applied and the preview plays through it.
+- Not verified: a captured mid-transition frame of each new kind, exported-file comparison.
+
+## Built: effect stack (phase 3, second slice)
+
+- `ShaderFx` is a custom Media3 `GlEffect`; `ShaderLib` holds 36 fragment shaders (blur: pixelate, directional, zoom, tilt-shift,
+  noise reduction; cinematic: bloom, soft glow, halation, anamorphic streak, chromatic aberration, film flicker, film damage,
+  letterbox; stylised: VHS, RGB split, posterize, duotone, edge detect, sketch, cartoon, digital glitch; distortion: wave, ripple,
+  fisheye, bulge, twirl, mirror, kaleidoscope, stretch; camera: shake, zoom pulse, strobe, flash; lighting: spotlight, light sweep,
+  colour light; utility: sharpen). All animated effects take time from the frame timestamp, so preview and export agree.
+- Each clip has an ordered stack (max 8): enable/disable, reorder, duplicate, reset, remove, 1-2 parameters per effect
+  (generated from `effectDefs`). Stored as optional `stack` in the clip JSON (schema stays 15).
+- A Dart test checks the Dart registry and the Kotlin shader list stay identical.
+- Verified on the emulator: all 36 effects were applied to real footage in the live preview with no frame-processing errors
+  and visibly different results (screenshots r1-r6). Because the test harness seeks asynchronously some montage frames were
+  labelled one slot off, so individual looks were judged by appearance, not by slot. Exported-file comparison not done.
+- Known: effects see the whole canvas including letterbox bars; Glow was re-tuned after the first look (softer).
+- Not built: saving a stack as a preset, applying to ranges/adjustment layers, per-effect keyframes (phase 4).
+
+## Built: property keyframes (phase 4, first slice)
+
+**What exists**
+- Native `KeyTracks.kt`: per-clip tracks for `x`, `y`, `scale`, `rotation`, `opacity` and each effect's two settings (`fxN.a/.b`). 11 easings incl. hold, overshoot, bounce, elastic, spring and CSS-style custom Bézier. Key times are *source* ms, so trim/split/speed keep animation attached.
+- Same transform/effect pipeline for preview and export (Media3 `MatrixTransformation` + `ShaderFx`), so animation renders identically in both by construction.
+- Dart `keyframes.dart`, 22 motion presets (`motion_presets.dart`), `KeyframePanel` (property chips, diamond strip, prev/next/add/remove, auto-key, copy/paste track, easing chips, Bézier editor, presets + intensity), canvas drag writes keys when a property is animated.
+- Reordering/removing/duplicating an effect carries its animation tracks.
+
+**Verified**
+- Kotlin unit tests (`KeyTracksTest`), Dart tests (`keyframes_test`, 3 panel tests incl. 320dp layout, single undo step per edit).
+- Emulator: a clip with x/rotation/opacity/scale tracks plays animated in the real preview (first frame dim + left + upright, later frames bright + right + rotated 45 degrees).
+
+**Not verified / not built**
+- Exported MP4 was not compared to the preview.
+- Curve editor is per-key easing + one Bézier handle pair, not a full graph editor with multi-key handles.
+- No audio keyframes (volume/pan) yet; no keyframes for grade, crop, or text properties; no motion paths.
+- Bézier handle dragging, auto-key and canvas-drag-to-key were only covered by widget tests, not driven by hand on a device.
+
+## Built: audio engine (phase 6, first slice)
+
+**What exists**
+- Native `AudioFx.kt`: one DSP stage per source with high/low-pass, 4-band EQ (120 Hz shelf, 450 Hz and 2.5 kHz peaks, 8 kHz shelf), noise gate, compressor, limiter, chorus, echo, reverb, equal-power pan (mono becomes stereo when panned), plus volume/pan keyframes. Pitch (-12..+12 semitones, duration unchanged) uses Media3's Sonic processor.
+- It runs on the video clip's own audio, on music and voice clips, and on the **master bus** (final mix). Preview and export build the same chain.
+- Audio fades have 4 shapes (linear, equal power, slow start, S-curve); equal power keeps loudness steady across a crossfade.
+- Live meters (video / music / voice / master) in the Mixer: a pass-through tap that reports peaks while previewing. Not added at export.
+- UI: "Clip audio" dock button for video clips (Effects, Automation); Music/Voice panel now has Levels / Effects / Automation; Mixer has meters and "Master effects"; 15 presets (clean voice, podcast, radio, telephone, deep/high voice, bass boost, bright, warm, muffled, loud and safe, small room, big hall, echo, chorus).
+- Project JSON: `afx` on clips and audio clips, `anim.volume/pan` keys, `fadeCurve`, `masterAudio`. All omitted when default; schema stays 15.
+
+**Verified**
+- 13 Kotlin DSP tests (EQ band gain, high-pass, compressor ratio, limiter ceiling, gate, pan law, mono-to-stereo, echo and reverb tails, keyframes by source time, pitch, validation, fade curves) and Dart model/panel/320dp tests, including a check that Dart parameter keys and ranges match the native file.
+- Real exports from the emulator, analysed with FFT/levels: a 440 Hz clip with +12 semitones came out at 880 Hz; a volume ramp 0 to 1 rose linearly; a music clip panned hard right appeared only in the right channel with the expected +3 dB pan gain; a clip compressor (8:1, -20 dB) cut a 0.8 peak to 0.149 as calculated; a master limiter held the final mix to -11.9 dBFS against a -12 dB ceiling.
+- Found and fixed a crash only the real player showed: the graph can flush a processor before its format is set.
+
+**Not verified / not built**
+- EQ, gate, chorus, echo and reverb are covered by unit tests but were not measured in an exported file; the meters were checked in widget tests, not watched live on the device.
+- Reverse audio (needs reversed video too), noise *removal* (the gate only mutes quiet parts), de-esser, per-track ducking presets beyond the existing music ducking, stereo widening, loudness (LUFS) normalisation, audio-only export, and keyframes for effect settings are not built.
+- Meters show the signal slightly ahead of what you hear (the player buffers audio).
+- Pan and pitch are per source; the master bus offers neither.
+
+## Built: export options (phase 10, first slice)
+
+**What exists**
+- Resolutions 720p / 1080p / 1440p / 4K, codec H.264 or H.265, custom bitrate (1-120 Mbps, or automatic), and the existing frame-rate limit.
+- `ExportSupport.kt` asks the phone's real encoders what they can do. The export sheet greys out sizes and formats this phone cannot encode, moves a too-high choice down, and the native export refuses an impossible combination with a plain message instead of failing mid-way.
+- H.265 asks for about 65% of the H.264 bitrate at the same quality setting.
+
+**Verified**
+- Kotlin and Dart tests for sizes (4K 3840x2160, feed 2160x2700), bitrate maths, validation and the sheet's greying-out and fallback.
+- On the emulator: the sheet reports H.264 up to 1080p and no H.265, 1440p or 4K (greyed out), and a 720x900 H.264 export of the full 8-clip project still completes (checked with ffmpeg: h264, 30 fps, AAC).
+
+**Not verified**
+- H.265, 1440p and 4K encodes have never run: this emulator has no encoder for them. The code path is the same Transformer call with a different MIME type and size, but treat it as untested until it runs on a real phone.
+- HDR (10-bit) output, audio-only export, range export and subtitle-file export are not built.
+
+## Built: masks and green screen (phase 9, first slice)
+
+**What exists**
+- **Shape masks** on any video clip and on the overlay layer: rectangle, ellipse, gradient (one soft edge), band. Position, size, angle, soft edge, strength and invert. On a video clip every mask property can be keyframed (Mask X/Y/width/height/angle/soft edge appear in Keyframes once a mask is on).
+- **Chroma key (green / blue screen)** on any video clip and the overlay layer: key colour (green, blue, or any hue), range, soft edge, tint removal.
+- New GPU pass type (`ParamFx`, eight free floats per frame) so effects are no longer limited to "amount + one setting". Key then mask run last in a clip's chain.
+- UI: "Mask" and "Green screen" dock buttons for video clips; "Green screen" and "Mask" tabs in the Overlay panel. Nothing is written to the project when off.
+
+**Verified**
+- Kotlin tests (parsing, ranges, shader source sanity) and Dart tests (round trip, names/ranges equal to native, keyframe props, panel edits as one undo step, 320dp layout).
+- Emulator, real preview: a green-screen overlay with the green removed shows the main clip through it; an overlay ellipse mask gives a soft rounded cut; a main-track mask turns the outside black. A first render showed darkened mask edges on the overlay; that was colour premultiplied twice, fixed (overlay layers now pass straight colour) and re-checked.
+- Found by testing, not by tests: the overlay JSON must carry a complete animation block or the project is rejected and restored from backup.
+
+**Not verified / not built**
+- Not compared in an exported file; preview and export use the same effect chain, so they should match.
+- Overlay mask and key are fixed for the whole clip (the overlay has no keyframes).
+- **Blend modes are blocked**: Media3's compositor only offers alpha, scale, anchor and rotation per layer, with no per-layer blend equation or access to the layer below. Multiply/screen/overlay need a custom compositor and are not offered in the UI.
+- Not built: polygon / Bezier mask paths, mask tracking, motion tracking, eyedropper for the key colour (use the colour slider), garbage mattes, edge erode/shrink.
+
+## Built: colour qualifier and stepped speed ramps
+
+**Colour qualifier ("Pick colour" in the clip dock)** — selects a hue range (hue, width, softness, saturation floor) and shifts hue / scales saturation / lifts luminance inside it only. Runs as a GLSL effect after the grade, so preview and export match by construction.
+- Verified: unit tests (`QualifierTest`, `composite_test.dart`); on the emulator a colour-bar clip with hue 120 / shift 150 turned only the green bar purple while the other bars stayed untouched.
+- Not built: "show matte" view, luma range, keyframing of the qualifier, qualifier on overlay layers.
+- Not compared frame-by-frame against an exported file.
+
+**Speed ramps (Speed panel → "Speed ramps")** — Slow moment, Speed up, Slow down, Pulse. These are *stepped*: the clip is split into constant-speed pieces (0.5x / 1x / 1.5x / 2x, minimum piece 300 ms) in one undo step.
+- Verified: `speed_ramp_test.dart` (split maths, undo, transitions moved to the last piece, refuses non-video / too-short clips).
+- Not verified on device. A smooth, continuously varying ramp needs a variable-speed refactor of clip timing, titles and captions and is not built.
+
+**Test hygiene note:** the emulator's test project lost most of its original media during this session; the clips were regenerated as synthetic stand-ins (same size and duration), so earlier screenshots of that project will not match exactly.
+
+## Built: scopes (phase 5)
+
+Waveform, RGB parade, vectorscope (with a skin-tone line) and histogram, as a "Scopes" tab in the Grade panel. A pass-through GL tap (`ScopeTap`) at the end of the *preview* effect chain reads the frame into a 128-wide buffer only while the panel is polling, so nothing runs when the tab is closed and export is untouched.
+- Verified: Kotlin `ScopesTest` (6), `scopes_test.dart` (3); on the emulator the waveform and vectorscope showed real frame data.
+- Not verified on device: the RGB parade and histogram views (widget-tested only). Scopes read the *preview* frame, not an exported file, and are 8-bit SDR only.
+
+## Built: typography v2 (phase 8)
+
+Imported fonts (.ttf/.otf copied into app storage; only files inside app data load), gradient fill with angle, a second outer outline, glow, background-box colour, and 12 title templates (a template keeps your words, timing, position and imported font).
+- Verified: Kotlin/Dart round-trip and panel tests; on the emulator an imported Impact font with a gold gradient, white outer outline, dark outline and pink glow rendered unclipped, and the same look was confirmed in an exported 1080×1350 MP4. A clipping bug (glow/outer outline cut at the bitmap edge) was found on device and fixed with a padded span.
+- Not built: per-character styling, text-on-path, variable-font axes, font-licence checks (the user is responsible for fonts they import).
+
+## Built: slip, roll and slide (phase 2)
+
+Trim panel tabs Trim / Slip / Roll / Slide. Slip moves the source window without moving the clip; Roll moves the cut between two clips; Slide moves a clip and takes time from its neighbours. Minimum piece 300 ms; limits account for transitions so the total length never silently changes.
+- Verified: unit and widget tests (`retime_markers_test.dart`).
+- **Not exercised by hand on the emulator.** Only for clips at the same speed.
+
+## Built: markers (phase 2)
+
+Flags on the timeline ruler: tap the flag button to drop one at the playhead, long-press for the list (rename, recolour, jump, delete). Max 200, stored in the project.
+- Verified: flags drawn on the ruler on the emulator; the sheet is widget-tested only.
+
+## Built: adjustment layers (phase 5)
+
+A time-ranged look that sits over every clip and the overlay but under titles and the logo ("Adjust layer" in the dock). Six presets (Warm glow, Cool night, Faded, Punchy, Noir, Dream), with fade in/out, up to 20 layers.
+- Verified: Kotlin `AdjustmentsTest` (6), `adjustment_test.dart` (6); on the emulator a Noir + vignette layer greyed the footage under a coloured title and logo, in the preview **and in an exported MP4**.
+- Not verified: the layer sheet on device (widget-tested). Not built: layer keyframes, blend modes, masks on adjustment layers.
+
+## Built: relink missing media (phase 1)
+
+When a source file is gone, an amber banner offers Relink; export is disabled until resolved. The replacement keeps the old asset id so every clip, title and keyframe still points at it; stills keep their hold time, and a replacement that is too short is refused.
+- Verified end to end on the emulator through the real Android photo picker (banner → pick → "Linked" → preview plays → banner gone), plus `relink_test.dart` (5).
+
+## Built: audio-only export (phase 10)
+
+Export sheet → **Audio only** saves an **M4A (AAC 128 kbps)** of the full mix to `Music/Piko` (video clips with their sound on, music, voice-over, ducking, master chain). Picture settings are hidden because they do not apply. Clips with no audio track, stills and clips with the original sound off become silence, so the timeline stays aligned.
+- The option is disabled, with a reason shown, when nothing in the project makes sound.
+- Verified: Kotlin `ExportOptionsAudioTest` (3), `audio_export_test.dart` (5). **On the emulator** an audio-only export of the 8-clip project produced a 23.18 s M4A (project 23 s), AAC LC 44.1 kHz stereo 128 kbps, no video stream, with sound where clips carry audio and silence elsewhere (measured with ffmpeg). The disabled state was seen on device with a still-only project.
+- Not verified: the Share-audio intent on a real phone, and the "no audio track anywhere" native error message (the UI normally blocks it, and a clip with no audio is probed natively and skipped).
+- Not built: MP3 output (Android has no MP3 encoder; it would mean bundling LAME) and stems.
+
+## Built: range export and WAV output (phase 10)
+
+- **Range export**: Export sheet → Range → *Part of it* shows a two-handle slider (minimum 500 ms). Video is rendered in full, then the chosen span is cut out by a second Transformer pass; audio-only does the same. The sheet remembers the chosen range, and the quality preset chips keep it (this was a bug found on device: choosing a preset used to reset the range).
+- **WAV**: Audio only → Format → *WAV* decodes the mix to 16-bit PCM and writes a RIFF/WAVE file to `Music/Piko`.
+- Verified on the emulator: a 3.3 s → 7.7 s video range of an 11 s project exported as 4.43 s of correct content (starts in clip 2, passes through the iris and clock wipes; checked with ffmpeg). A ranged WAV export produced a valid file: PCM s16le, 44.1 kHz mono, 4.39 s, non-silent. Kotlin `ExportOptionsAudioTest`/`ExportOptionsRangeTest` (5), `WavExportTest` (4); Flutter `audio_export_test.dart` (11 incl. range, format and preset-keeps-range).
+- Known quirks: the ranged MP4 is stored 900×720 with a −90° rotation tag (players show it upright 720×900; the whole-project export carries no tag). The WAV size estimate assumes stereo, so a mono mix is about half the estimate. Not verified: a ranged *audio-only M4A* on device (same code path as WAV's range, unit-tested only), and a ranged export of a project with a transition that straddles the cut points.
+
+## Built: shader transitions (phase 3)
+
+Nine new transition kinds, drawn by a per-clip GL shader that runs on each lane before compositing: **Wipe** and **Blinds** (four directions), **Iris**, **Clock wipe**, **Blur**, **RGB split**, **Ripple**, **Swirl**, **Light leak**. They share the existing duration, easing and intensity settings, appear under new *Wipes* and *Distort* categories, and use the same code for preview and export.
+- Verified on the emulator by exporting and inspecting frames at 25/50/75 % of each join: wipe, iris, clock wipe and blinds (`wipes` project); blur, RGB split, ripple and swirl (`fx1`); light leak and wipe right/up/down (`fx2`). Wipe direction semantics checked (right enters from the left, up from the bottom, down from the top). A wipe was also seen in the live preview. Kotlin `TransitionShadersTest` (9), `TransitionFxTest`; Flutter `transition_kinds_test.dart`.
+- Not verified on device: the preview of the other eight kinds (only the export was inspected), wipe left, blinds in every direction, and how each looks on real camera footage.
+
+## Built: HSL curves (phase 5)
+
+Grade → **HSL** tab with four curves: Hue vs Sat, Hue vs Hue, Hue vs Lum, Lum vs Sat. They are baked into the same 33³ LUT as the other grade controls, so preview and export match.
+- Verified on the emulator through an export of a colour-bar clip: Hue vs Sat desaturated only the green bar; Hue vs Hue moved red towards orange; Lum vs Sat at zero turned the frame grey. Kotlin `HslCurvesTest` (9); Flutter `hsl_curves_test.dart` (3).
+- Not verified: the HSL tab's touch editing on device (widget-tested only), and the look on real footage.
+
+## Built: multi-track timeline (2026-12-26)
+- **Video tracks:** V1 is the main track (magnetic, gapless, transitions, grade/FX/speed/titles). Above it, up to four overlay tracks V2..V5 (24 layers total) hold free-placed clips; a higher track draws on top. Importing an overlay always adds a new layer.
+- **Audio tracks:** the music lane and the voice lane each hold up to four rows (A1.. labelled continuously, voice rows blue). Overlapping sounds sit on separate rows.
+- **Moving:** drag a clip sideways to slide it on its track; press and hold (~0.5 s) to lift it, then carry it to any track (including a "New track" row at the top/bottom) and any time. Audio clips can cross between the music and voice lanes. Snap line to 0, the playhead, project end, main-clip edges and neighbours. The tracks scroll while a carried clip is held at the top or bottom edge. A clip never overlaps another on its track: it slides to the nearest free spot or the move is refused with a message.
+- **Cutting:** Split (at the playhead, >=100 ms from each edge), Duplicate, Replace and Delete for overlay layers and sounds; edge handles trim. Empty tracks compact.
+- **Project JSON:** schema 16 (`overlays` list with `id` + `track`; audio `track`). Schema 13-15 files load (the single `overlay` and overlapping sounds are migrated).
+- **Native:** one compositor input per overlay row (overlaps are auto-packed onto extra rows); preview and export share it.
+- **Verified on the emulator:** timeline rows; export frames of three layers over V1 (draw order, gaps, same-track sequencing); lifting an overlay to a new track; splitting a layer; lifting a music clip into the voice lane; audio export with overlapping tracks (level rises where two music tracks overlap).
+- **Limits:** V1 cannot be dragged onto or off an overlay track; overlay layers have only the overlay feature set (position, size, opacity, animation, mask, key, volume), not grade/FX/speed; project length is still set by V1, so layers and sounds past the end are clipped; four tracks per lane. Not verified on device: duplicate/delete of a layer, dragging to V4/V5 creation, smooth playback with many layers (emulator), undo after a lift (controller-tested only).
+
+## Built: performance pass (2026-12-26)
+- **Playback no longer rebuilds the editor.** The native side reports the position every 150 ms; each report used to rebuild the whole editor screen and every timeline tile. The playhead now lives in a `ValueNotifier`: only the timecode, the playhead line and the audio panel listen, and the timeline follows it by scrolling. Widget benchmark (`test/playback_perf_test.dart`, 16 overlay layers + 6 sound rows): 80 ticks took about 2.7-4.4 s the old way and 0.23-0.6 s now (7-12x less work per tick). Test-VM timings, not phone timings.
+- **Track rows are their own paint layer**, so a moving playhead or snap line does not repaint every tile. Horizontal scrolling no longer rebuilds the timeline per frame: waveforms get a 320 px margin and the timeline rebuilds only once the view has moved half of it (and only when sounds exist).
+- **Timeline thumbnails are decoded at tile size** (160 px high instead of the stored 480 px), so a project with many clips holds far less bitmap memory.
+- **Preview quality follows the phone** (`DeviceProfile` in `export_options.dart`, native `deviceProfile`): a low-RAM phone, or a modest one (<192 MB app memory class or <=4 cores) with two videos playing together, or any phone with four or more videos at once, previews at the smaller "Fast" size. The user's own choice in the ratio menu always wins. Modest phones also get a 48 MB image cache. Export is untouched and already offers only resolutions the phone's encoders support (`ExportSupport`).
+- **Not measured:** real-phone frame times. The emulator has no GPU and its frame stats are not representative, so there is no on-device before/after number. A profile build on a mid-range phone is the right next check.
+- Known remaining costs: every edit reloads the whole preview composition (decoders are re-prepared), and dragging a clip rebuilds the timeline on each move.
+
+## Blocked / not built (honest list)
+
+These need engine work that is not available in Media3 or is too large to do safely without the device to test on:
+- **MP3 output** (no Android MP3 encoder; needs a bundled LAME build).
+- **Speech-to-text** for auto-captions (captions are typed or imported; no recogniser is bundled; Android's on-device recogniser only takes a file source from API 33 and cannot be verified on this emulator).
+- **Reverse clip, proxy/render cache, compound/nested clips, motion tracking.**
+- **Blend modes** (the Media3 compositor has no per-layer blend equation).
+- **Colour nodes, colour management / HDR output** (HDR cannot be checked on this emulator).
+- **Smooth speed ramps** (only stepped ramps exist; a continuous ramp needs a variable-speed timing refactor touching titles, captions, keyframes and audio sync).
+- **Unverified on this emulator**: H.265, 1440p and 4K encodes; EQ / gate / chorus / echo / reverb audio effects (unit-tested only); the Curves / Light / LUT grade tabs; the speed-ramp UI.
+
+## Test status at the end of this pass (2026-12-26)
+- `flutter analyze lib test`: no issues.
+- `flutter test --concurrency 1`: 333 tests, all passing (301 before the multi-track work plus 27 in `multi_track_test.dart`). The first full run after range/WAV/transitions/HSL had 3 failures in `transition_kinds_test.dart` (they still expected 16 kinds and three directional ones, and a tap landed off-screen in the taller sheet); the expectations were updated and the whole suite re-run green.
+- Kotlin `:app:testDebugUnitTest`: 227 tests, 0 failures, 0 errors (results in `Piko/build/app/test-results/`).
+- The installed APK contains everything above, including the preset-keeps-range fix.
+
+## Built: Extract audio (2026-12-30, audio studio batch 1 of 5)
+
+- Clip dock → **Extract audio** (video clips only): the clip's whole audio track is copied losslessly (no re-encode, `AudioExtractor.kt`, MediaExtractor + MediaMuxer, AAC/AMR) into a project-owned M4A. It becomes a music clip under the clip (same source range, same timeline start, picks a free row) and the clip is **muted**. The clip's audio effects move with the sound. One undo step. The button turns into **Restore sound**, which only clears the flag.
+- New `TimelineClip.muted` (JSON `muted: true`, omitted when off; schema stays 16). Native preview/export honour it (`setRemoveAudio`, audio-only export treats it as silence).
+- Refused with a reason: stills, retimed clips (speed ≠ 1x), already-silent clips, a full music lane, a clip with no audio track.
+- Tests: `test/extract_audio_test.dart` (7). Full suite 380 passing. Kotlin compiles; the APK is installed on the phone.
+- **Not verified on a device**: the native extraction itself (MediaExtractor/MediaMuxer cannot run in the JVM tests), a clip whose sound is Opus/MP3 (refused with a message), the exported mix of an extracted clip. Volume/pan keyframes on the clip are not moved to the new sound.
+- Remaining audio-studio batch: voice changer, sound-effects library, noise reduction, speech-to-text captions.
+
+## Built: voice changer + sound-effects library (2026-12-30, audio studio batch 2-3 of 5)
+
+- **Voice changer**: new preset group in the audio Effects panel (Presets tab) for music, voice and video-clip audio: Chipmunk, Helium, Child, Giant, Demon, Robot, Alien, Ghost, Megaphone, Underwater. Built only from the existing chain (pitch, EQ, chorus, echo, reverb, compressor, filters), so no native change. Every value is inside the native ranges. Plain settings, editable afterwards.
+- **Sound effects library**: Add sound -> **Sound effects**. 47 bundled sounds in 5 categories (Whoosh, Impact, Pop & UI, Funny, Ambience), 692 KB total, preview button per sound (native `MediaPlayer`, separate from the timeline player), **Add** puts it on a music row at the playhead and the sheet stays open to add more. Imported like any audio file (project-owned copy, waveform, trim, fades, effects).
+- Sounds are **synthesised from scratch** (`scripts/make_sound_effects.py`: noise, oscillators, envelopes), loudness-matched; `assets/sounds/LICENSE.txt` explains there is nothing to attribute. They are synthetic, not recordings: good for whooshes, hits, UI and cartoon sounds, less convincing for ambience (rain, applause, crowd).
+- Tests: `sound_library_test.dart` (6: catalog vs files, AAC headers, size, sheet categories/add/error/preview) and 2 voice-changer cases in `audio_fx_test.dart`. Full suite 388 passing, analyze clean, APK installed.
+- **Not verified on a device**: what the voices and sounds actually sound like, the native preview player, adding a sound from the sheet. Library sounds land on a music row, so ducking lowers them under voice-over.
+- Remaining audio-studio batch: noise reduction, speech-to-text captions.
+
+## Built: noise reduction + hum remover (2026-12-30, audio studio batch 4 of 5)
+
+- **Noise reduction** (`SpectralDenoiser.kt`): streaming spectral denoiser, 1024-point FFT frames, 50% overlap, sqrt-Hann windows. It tracks the noise floor of every frequency bin itself (no noise sample to record), then applies a Wiener-style gain smoothed over time and frequency. One **Strength** slider (0..1: noise pushed down 6 to 30 dB). Runs first in the chain, before pitch/EQ/compression. Works on a video clip's own audio, music, voice and the master bus. Output length is exactly the input length (delay is one hop and is flushed at the end).
+- **Hum remover**: narrow cuts at the mains frequency (40-70 Hz, default 50) and its first 3 harmonics, depth 0-40 dB.
+- UI: audio Effects panel -> new **Clean-up** tab (both effects) and a **Fix audio** preset group: Reduce noise, Heavy noise, Hum 50 Hz, Hum 60 Hz, Wind rumble.
+- Kotlin tests (10 in `SpectralDenoiserTest`): steady noise >= 15 dB down at strength .8; strength .1 vs .9 differ by >= 8 dB; speech-like tone bursts keep their level within 2 dB while the gaps between them drop >= 10 dB; a loud burst after a quiet floor passes within 1.5 dB; exact output length for 1..44137 frames mono and stereo; silence stays silent; 16-bit and float agree; flush restarts cleanly; hum notch removes 50 Hz >= 20 dB and leaves 1 kHz within 0.5 dB. Flutter: panel and preset tests. Totals: 390 Flutter, 240 Kotlin, all passing.
+- **Known limits**: it assumes noise is steady and the clip has pauses. A tone that never stops (sustained note, constant music) is treated as noise and fades, and speech right from the first frame with no pause can be over-suppressed until the first gap. Use low strength on music. Synthetic noise only; **not listened to on real recordings or run on a device**.
+- Remaining: speech-to-text captions (needs a recogniser decision).
+
+## Built: Reverse clip + Replace media (2026-12-30, video gaps batch 1)
+
+- **Reverse** (clip tools -> Reverse, video clips at normal speed, used part up to 60 s): renders a reversed copy of the part of the clip that is used, picture and sound, and moves the clip onto it. Same place, length, look and effects; one undo step. Reverse again to play it forwards (the copy's name toggles "(reversed)"). Trims cannot reach footage outside the reversed part. Keyframes are mirrored (times flip, ease-in/out and Bezier handles flip with them).
+  - How: `ClipReverser.kt` re-encodes the used part with **every frame a key frame** (Media3 Transformer, H.264, `iFrameInterval 0`, size capped at 1920 on the long edge, bitrate ~0.3 bit/px/frame), then `MediaExtractor` seeks each frame and `MediaMuxer` writes them in the opposite order with mirrored times, no decoding. `AudioReverser.kt` decodes the used sound to 16-bit PCM, reverses whole sample frames (`PcmReverse.kt`) and re-encodes AAC. Rotation metadata is kept. If the device's encoder does not make an all-key-frame copy the reverse stops with a clear message.
+  - Verified on the emulator (API 35): a 3 s clip reversed in 6.4 s; all 90 frames are key frames; every frame matches an independent ffmpeg reverse (PSNR 46 to 48 dB); the tone falls 2020 to 620 Hz and correlates 0.99999 with the reference; a rotated phone-style clip keeps its orientation (43 dB); a 4K clip is scaled to 1080p; an audio-only reverse works. Then through the real app UI: Tools -> Reverse showed the busy bar and the first frame became the old last frame (timestamp 00:00:03.967, frame 119).
+  - **Known limits**: the reversed sound is about 46 ms late against the picture on the emulator's AAC encoder (encoder start-up delay, no edit list from MediaMuxer); other devices may differ. Long clips make a large all-key-frame file (a minute of 1080p is roughly 150 MB) until the project is cleaned up. Speed-changed clips, photos and clips over 60 s are refused with a reason. Not run on the real phone yet.
+  - Debug-only helper: `ReverseInstrumentation` (debug source set) runs `ClipReverser` in the app process: copy a file into the app cache with `run-as`, then `adb shell am instrument -w -e in a.mp4 -e out b.mp4 -e start 0 -e end 3000 app.piko.piko/.ReverseInstrumentation` (add `-e audio 1` for sound only).
+- **Replace** (clip tools -> Replace, video or photo clips): pick a new video or photo (same kind) and it takes the clip's slot. The clip keeps its place, look, effects, speed and the cuts around it; it starts at the beginning of the new footage and is as long as before, or as long as the new footage if shorter. Keyframes move with the clip start (`ClipAnim.shifted`). One undo step. Verified through the real photo picker on the emulator (new footage shown in the preview, clip stays 4.0 s).
+- Tests: `ClipReverserTest` (10 Kotlin: PCM reverse, float conversion, window trimming, size/bitrate), `reverse_clip_test.dart` (10), `replace_media_test.dart` (10). Totals: 410 Flutter, 250 Kotlin, analyze clean.
+- Remaining from the brief: smooth speed curves / slow motion, speech-to-text captions (needs a recogniser decision), AI tools, blend modes.
+
+## Built: Smooth speed curves (2026-12-30, video gaps batch 2)
+
+A clip can now carry a speed *curve* instead of one fixed speed (Speed tool -> "Speed curve" row: Custom, Hero time, Bullet, Montage, Flash in/out, Speed up, Slow down, Pulse). Drag points on the graph (log speed axis, 0.1x-8x), tap to add, Delete point, Smooth/Straight, Remove curve.
+
+- Model: `SpeedCurve` (`lib/domain/speed_curve.dart`, `SpeedCurve.kt`). Points are `(source ms, speed)`, max 24, min gap 40 ms. Keyed to **source** time, so trim/split/duplicate need no special handling. A curve and a fixed speed are mutually exclusive (project validation rejects both).
+- Evaluated on a fixed 20 ms source grid (each step plays at the curve value at its midpoint, smoothstep between points). Dart and Kotlin use plain arithmetic and agree exactly (golden numbers asserted in both test suites).
+- Export/preview: Media3 `SpeedProvider` via `EditedMediaItem.setSpeed(SpeedParameters(provider, true))`. Its time base is **relative to the clipped item's start** (measured with the debug `SpeedProbeInstrumentation`). Every time-dependent piece (keyframes, titles, audio fx, cuts) goes through the `ClipTime` interface.
+- Checked on the emulator through the real UI: Hero time on a 6.02 s clip -> app says 11.63 s, exported file 11.61 s. 11 sampled output frames all matched the expected source frame within 0 frames (PSNR ~34 dB after scaling); audio stayed at 440 Hz even at 0.2x.
+- Limits: audio at curve speeds is Sonic on 20 ms steps (mild pitch wobble possible on real music); Reverse, Extract audio, Move to layer, Slip/Roll/Slide and Beat-sync refuse or skip curve clips; images can't have a curve; the tool search label is "Speed" (searching "Curve" finds nothing). Not run on the real phone.
+- Tests: Flutter 436, Kotlin 265, all green.
+
+## Built: Keyframe graph editor (2026-12-30)
+
+The Keyframes tool (and Audio automation: volume/pan) now has a DaVinci-style value-over-time graph (`lib/ui/key_graph.dart`), directly under the property chips. It replaces "move the playhead and nudge a slider" as the main way to edit.
+
+- The graph shows the selected property's curve across the clip, value labels on the left, time at the bottom, the playhead, and a dashed line at the property's resting value. The value axis fits the keys with some air (`keyGraphView`) and is frozen while you drag.
+- Drag a point: time and value change together (it cannot cross its neighbours, stays inside the property's range). Tap a point: select it and put the playhead on it. Tap empty graph: move the playhead. Press and hold: add a point on the curve (the curve does not change shape). The selected point shows a bubble with its value and time.
+- Custom easing: with "Custom" chosen, the two Bezier handles appear on the graph at the selected key's segment and can be dragged (replaces the old small Bezier box).
+- Touching a point or handle claims the touch, so the panel doesn't scroll while you drag. Touching empty graph still scrolls the panel.
+- The old diamond strip, prev/next/add/remove buttons, auto-key, copy/paste and easing chips are still there.
+- Tests: `test/key_graph_test.dart` (7: view fit, tap, drag, clamping, hold-to-add, handle drag, no scroll while dragging). Flutter total 443. Checked on the emulator with real touch input (add points, drag one, preview follows). Not run on the phone.
+- Not built: multi-select / box select, zoom and pan of the graph, showing several properties on one graph, per-point handle tangents for non-Bezier eases.

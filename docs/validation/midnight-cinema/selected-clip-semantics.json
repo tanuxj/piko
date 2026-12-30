@@ -1,0 +1,212 @@
+[
+  {
+    "label": "Back to projects",
+    "bounds": "[0,56][84,140]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Midnight Cinema Review\nSaved",
+    "bounds": "[84,59][478,137]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "1080p",
+    "bounds": "[478,56][566,140]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Export",
+    "bounds": "[580,56][699,140]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "00:00.0",
+    "bounds": "[28,808][103,838]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "/ 00:11",
+    "bounds": "[28,838][86,862]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Previous frame",
+    "bounds": "[234,793][318,877]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Play timeline",
+    "bounds": "[318,793][402,877]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Next frame",
+    "bounds": "[402,793][486,877]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "16:9",
+    "bounds": "[559,793][629,877]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Full screen preview",
+    "bounds": "[629,793][713,877]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Undo",
+    "bounds": "[0,883][84,965]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Redo",
+    "bounds": "[84,883][168,965]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Turn snapping off",
+    "bounds": "[468,883][552,965]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom out timeline",
+    "bounds": "[552,883][636,965]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom in timeline",
+    "bounds": "[636,883][720,965]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Add marker at playhead",
+    "bounds": "[0,973][56,999]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Text",
+    "bounds": "[0,1007][56,1052]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "V1",
+    "bounds": "[0,1052][56,1143]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "A1",
+    "bounds": "[0,1143][56,1217]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "A2",
+    "bounds": "[0,1217][56,1290]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "7.5s",
+    "bounds": "[56,1052][191,1143]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Trim end of clip 1",
+    "bounds": "[160,1052][209,1143]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Add transition between clip 1 and 2",
+    "bounds": "[153,1059][230,1136]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "4.0s",
+    "bounds": "[191,1052][580,1143]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Music clip 1\nSource audio waveform",
+    "bounds": "[56,1149][580,1212]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Clip 1 \u00b7 00:07.5",
+    "bounds": "[28,1344][608,1373]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Clear selection",
+    "bounds": "[608,1317][692,1401]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Split",
+    "bounds": "[14,1408][119,1509]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Trim",
+    "bounds": "[123,1408][228,1509]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Speed",
+    "bounds": "[231,1408][336,1509]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Transform",
+    "bounds": "[340,1408][454,1509]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Motion",
+    "bounds": "[458,1408][563,1509]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Adjust",
+    "bounds": "[566,1408][615,1509]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "All tools",
+    "bounds": "[615,1409][720,1507]",
+    "enabled": "true",
+    "selected": "false"
+  }
+]

@@ -1,0 +1,236 @@
+[
+  {
+    "label": "Back to projects",
+    "bounds": "[0,56][84,140]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Midnight Cinema Review\nSaved",
+    "bounds": "[84,59][478,137]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "1080p",
+    "bounds": "[478,56][566,140]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Export",
+    "bounds": "[580,56][699,140]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "00:00.0",
+    "bounds": "[28,631][103,660]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "/ 00:11",
+    "bounds": "[28,660][86,685]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Previous frame",
+    "bounds": "[234,616][318,700]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Play timeline",
+    "bounds": "[318,616][402,700]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Next frame",
+    "bounds": "[402,616][486,700]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "16:9",
+    "bounds": "[559,616][629,700]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Full screen preview",
+    "bounds": "[629,616][713,700]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Undo",
+    "bounds": "[0,705][84,787]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Redo",
+    "bounds": "[84,705][168,787]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Turn snapping off",
+    "bounds": "[468,705][552,787]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom out timeline",
+    "bounds": "[552,705][636,787]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom in timeline",
+    "bounds": "[636,705][720,787]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Add marker at playhead",
+    "bounds": "[0,795][56,821]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Text",
+    "bounds": "[0,829][56,875]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "V1",
+    "bounds": "[0,875][56,966]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "A1",
+    "bounds": "[0,966][56,983]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "7.5s",
+    "bounds": "[56,875][191,966]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Trim end of clip 1",
+    "bounds": "[160,875][209,966]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Add transition between clip 1 and 2",
+    "bounds": "[153,882][230,959]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Music clip 1\nSource audio waveform",
+    "bounds": "[56,971][580,983]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "4.0s",
+    "bounds": "[191,875][580,966]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Cancel Color grade",
+    "bounds": "[0,985][84,1069]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Color grade",
+    "bounds": "[84,1009][486,1045]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Reset",
+    "bounds": "[486,985][587,1069]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Done",
+    "bounds": "[594,985][706,1069]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Wheels",
+    "bounds": "[28,1069][112,1153]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Curves",
+    "bounds": "[147,1069][231,1153]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "HSL",
+    "bounds": "[266,1069][350,1153]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Light",
+    "bounds": "[385,1069][469,1153]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "LUT",
+    "bounds": "[504,1069][588,1153]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Scopes",
+    "bounds": "[623,1069][692,1153]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Master",
+    "bounds": "[28,1174][155,1258]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "Red",
+    "bounds": "[169,1174][262,1258]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Green",
+    "bounds": "[276,1174][392,1258]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Blue",
+    "bounds": "[406,1174][505,1258]",
+    "enabled": "true",
+    "selected": "false"
+  }
+]

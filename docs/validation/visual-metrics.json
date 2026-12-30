@@ -1,0 +1,49 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "fps": 30.0,
+  "decodedFrames": 120,
+  "durationSeconds": 4.0,
+  "coloredBoundsExclusive": [
+    1164,
+    270,
+    1716,
+    810
+  ],
+  "colorSamplesRgb": {
+    "blue": [
+      1,
+      0,
+      253
+    ],
+    "red": [
+      250,
+      0,
+      0
+    ],
+    "yellow": [
+      252,
+      254,
+      0
+    ],
+    "green": [
+      0,
+      126,
+      0
+    ]
+  },
+  "firstTitleFrame": 30,
+  "lastTitleFrame": 89,
+  "titleStartSeconds": 1.0,
+  "titleEndExclusiveSeconds": 3.0,
+  "whitePixelCountsAtFrames": {
+    "0": 0,
+    "15": 0,
+    "30": 2135,
+    "60": 2135,
+    "89": 2135,
+    "90": 0,
+    "105": 0,
+    "119": 0
+  }
+}

@@ -1,0 +1,1392 @@
+{
+  "method": "Latest result per named case across the full regression run and focused reruns; not a separate single full-suite run.",
+  "latestFullRun": {
+    "log": "piko-redesign-review-tests.log",
+    "passed": true
+  },
+  "flutterUniqueCases": 343,
+  "unresolvedFlutterFailures": [],
+  "androidJvm": {
+    "tests": 227,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "staticAnalysis": "No issues found",
+  "debugBuild": "successful",
+  "apkSha256": "7e9dd6f329990828989c790198615648c3da64fb05b99da64cb0b360ff5ae858",
+  "cases": {
+    "adjustment_test.dart: controller add, edit, remove, and undo": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "adjustment_test.dart: controller there is a cap on layers": {
+      "status": "passed",
+      "log": "piko-redesign-verified.log"
+    },
+    "adjustment_test.dart: every preset is valid and changes the picture": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "adjustment_test.dart: gate matches the native curve at the same times": {
+      "status": "passed",
+      "log": "piko-redesign-verified.log"
+    },
+    "adjustment_test.dart: layers validate, round-trip, and stay out of projects that have none": {
+      "status": "passed",
+      "log": "piko-redesign-verified.log"
+    },
+    "adjustment_test.dart: sheet adds a layer, applies a preset and edits a value at 320dp": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "audio_clips_test.dart: append, targeted updates, removal, undo, redo and reopening preserve other clips": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "audio_clips_test.dart: canonical lists require stable identities and retain every placement on round trip": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "audio_clips_test.dart: clip action menu removes the chosen placement and offers a split at the playhead": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_clips_test.dart: each overlapping tile edits and moves its own identity": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_clips_test.dart: schemas 1 through 8 migrate single placements deterministically without losing edits": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "audio_clips_test.dart: splitting inside a fade retains the source envelope; only range or fade changes retime it": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_clips_test.dart: timeline rows expose overlaps and invisible clips while packing adjacent items together": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_clips_test.dart: video cutoff preserves every sound source and native payload includes all identities": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_ducking_test.dart: apply is one revision, no-op is ignored and off retains the chosen strength": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_ducking_test.dart: malformed new settings fail even when disabled; unknown versions stay rejected": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_ducking_test.dart: music panel exposes the persisted status and obeys the editor enabled state": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "audio_ducking_test.dart: schema 10 round trips each strength and bridges the complete unchanged mix": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_ducking_test.dart: schemas 1 through 9 default to off without changing old visuals or audio": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_ducking_test.dart: small screens and empty tracks keep the control usable and explain what to add": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "audio_ducking_test.dart: switch and strength edits stay staged until Apply; close discards them": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_export_test.dart: an audio estimate ignores the video bitrate": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_export_test.dart: audio only is disabled when nothing makes sound": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "audio_export_test.dart: audioOnly is written to the payload only when on": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_export_test.dart: projectHasSound sees clips with sound, music and silence": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_export_test.dart: range and audio format a WAV estimate is uncompressed": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_export_test.dart: range and audio format a range shortens the size estimate and wholeProject clears it": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_export_test.dart: range and audio format json carries a range and a non-default format only when used": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_export_test.dart: range and audio format picking a quality preset keeps the chosen range": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "audio_export_test.dart: range and audio format the sheet returns a chosen range and format": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "audio_export_test.dart: range and audio format validate rejects half-open, tiny, negative and past-the-end ranges": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_export_test.dart: the sheet offers audio only and returns it": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "audio_fades_test.dart: fade changes are staged and trim keeps requested durations until Apply": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "audio_fades_test.dart: fades fit audible duration proportionally without overlap or lost requests": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "audio_fades_test.dart: independent fades survive moves, trims, reset, replace, history and reopening": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "audio_fades_test.dart: invalid fades are rejected on music and voice": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "audio_fades_test.dart: schema 1\u20135 audio migrates without fades; schema 6 preserves independent ramps": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "audio_fades_test.dart: voice fade Reset is staged, Cancel discards, Apply returns neutral": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_fx_test.dart: AudioFx model Dart parameter keys and ranges match the native engine": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_fx_test.dart: AudioFx model a default chain is not written; edits round-trip through JSON": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_fx_test.dart: AudioFx model clips, audio clips and the master bus persist effects, automation and fade curve": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_fx_test.dart: AudioFx model every preset is valid and not a no-op": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_fx_test.dart: AudioFx model out-of-range values are rejected before they reach the engine": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_fx_test.dart: audio panels audio panel tabs and every audio panel fit 320dp wide at 1.4x text": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_fx_test.dart: audio panels automation: keys follow the playhead and carry through undo": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "audio_fx_test.dart: audio panels clip audio panel writes the video clip chain and keys": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_fx_test.dart: audio panels effects editor: a preset, toggles and sliders edit the chain": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "audio_fx_test.dart: audio panels master editor hides pan and pitch and strips them from presets": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_fx_test.dart: audio panels meter host smooths and stops when not playing": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_fx_test.dart: audio panels mixer shows live meters and edits the master bus": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_test.dart: audio and mix round-trip; effective audio stops at video end": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_test.dart: audio edit, replacement and removal undo, redo and persist together": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_test.dart: invalid media kinds, bounds, placement and gains are rejected": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_test.dart: native payload keeps independent audio source range and gain": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_test.dart: shortening or removing video keeps audio reversible and original intact": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "audio_test.dart: sound mix stages changes and returns one explicit apply result": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "audio_test.dart: version 1 migrates without changing video timing or original sound": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "beat_sync_test.dart: BeatDetector finds tempo and phase of a steady pulse": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "beat_sync_test.dart: BeatDetector shifting and nudging move every beat": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "beat_sync_test.dart: BeatDetector silence and flat noise have no usable beat": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "beat_sync_test.dart: BeatSync.snapCuts keeps a minimum gap and ignores an unusable grid": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "beat_sync_test.dart: BeatSync.snapCuts moves cuts to near beats, keeps far ones, never reorders": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "beat_sync_test.dart: syncCutsToBeats lines cuts up with the beat and is one undo step": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "beat_sync_test.dart: syncCutsToBeats works with dissolves and refuses speed-changed clips": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "brand_kit_test.dart: apply is one undo step, replaces earlier cards, and brands titles": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "brand_kit_test.dart: apply sheet only offers what the kit can supply": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "brand_kit_test.dart: brand screen edits and saves the kit": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "brand_kit_test.dart: kits round trip, validate, and tolerate old or damaged JSON": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "brand_kit_test.dart: payload carries the logo only while its file exists": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "brand_kit_test.dart: project logo round trips, old projects have none, bad logos are rejected": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "brand_kit_test.dart: store saves, reloads, clears and survives a damaged file": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "brand_kit_test.dart: text colour contrasts with any background": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "brand_kit_test.dart: titles take the brand font, accent colour and a primary outline": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "captions_test.dart: SRT offset shifts cues and write/parse round-trips": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "captions_test.dart: SRT parses, strips markup, trims overlaps, clips to duration, counts skips": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "captions_test.dart: fitTo trims and drops captions after a shorter video": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "captions_test.dart: freeUntil finds the gap and activeAt the visible caption": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "captions_test.dart: older schemas open with an empty caption track": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "captions_test.dart: track sorts, rejects overlap, and round-trips through the project": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "clip_fx_test.dart: bad values are rejected by the model and the project": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "clip_fx_test.dart: defaults stay out of the JSON; effects round trip; old clips load": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "clip_fx_test.dart: effects sheet returns the chosen look and sliders": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "clip_fx_test.dart: payload includes fx only when set; controller edits undo and survive a split": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "clip_speed_test.dart: all presets and Apply remain reachable on a narrow display": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "clip_speed_test.dart: all presets retain source trims and round-trip into the native payload": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "clip_speed_test.dart: apply, undo, redo, trim, split and reopening retain speed and source anchors": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "clip_speed_test.dart: fractional durations accumulate in microseconds rather than rounded clip lengths": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "clip_speed_test.dart: presets and Reset are staged, closing discards changes, Apply returns speed": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "clip_speed_test.dart: schemas 1 through 10 open at normal speed and malformed schema 11 speeds fail": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "clip_speed_test.dart: speed changes fit dissolves to output footage without triple overlap": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "clip_speed_test.dart: speed-aware splits reject audible short edges and transition spans": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "color_test.dart: Reset is staged, Cancel discards it, and Apply commits neutral": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "color_test.dart: color history, split, trim, reorder and save preserve other edits": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "color_test.dart: color sliders stage changes and Apply returns all four values": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "color_test.dart: non-finite and out-of-range color values cannot enter a project": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "color_test.dart: schemas 1\u20134 migrate to neutral and preserve existing video and audio edits": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "composite_test.dart: colour selection (qualifier) picking a colour and shifting it edits the clip; fits 320dp": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "composite_test.dart: colour selection (qualifier) round trip, validation, native names and one-step undo": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "composite_test.dart: mask and chroma key model mask shape can be keyframed, and reaches the native payload": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "composite_test.dart: mask and chroma key model names and ranges match the native engine": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "composite_test.dart: mask and chroma key model overlay carries its own mask and key": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "composite_test.dart: mask and chroma key model round trip, validation, and nothing is written when off": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "composite_test.dart: mask and key panels both editors fit 320dp wide at 1.4x text in every state": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "composite_test.dart: mask and key panels editing writes through one transaction and undoes in one step": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "edit_ai_test.dart: cinematic and minimal change the project as described": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "edit_ai_test.dart: controller applies a plan as one undo step and reports no-ops": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "edit_ai_test.dart: each example request becomes a sensible plan": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "edit_ai_test.dart: faster halves joins, never makes cuts into joins, and respects limits": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "edit_ai_test.dart: look tweaks are set rather than stacked, and stay within colour limits": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "edit_ai_test.dart: opening: adds or restyles the first title and only the first join": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "edit_ai_test.dart: plans round trip as JSON and reject anything outside the whitelist": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "edit_ai_test.dart: remote planner rejects insecure endpoints, missing keys, and hostile replies": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "edit_ai_test.dart: remote planner sends only a digest, no names or paths, and parses a strict reply": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "edit_ai_test.dart: requests it cannot map are honest, not guessed": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "edit_ai_test.dart: sheet shows the plan before applying and returns it": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "editing_panels_test.dart: editing transactions a transaction with no change adds nothing to history": {
+      "status": "passed",
+      "log": "piko-redesign-verified.log"
+    },
+    "editing_panels_test.dart: editing transactions duplicate and rename are single steps and rename is not undoable": {
+      "status": "passed",
+      "log": "piko-redesign-verified.log"
+    },
+    "editing_panels_test.dart: editing transactions many live changes make exactly one undo step; Cancel restores": {
+      "status": "passed",
+      "log": "piko-redesign-verified.log"
+    },
+    "editing_panels_test.dart: editing transactions transactions also cover motion, speed, text and transitions": {
+      "status": "passed",
+      "log": "piko-redesign-verified.log"
+    },
+    "editing_panels_test.dart: editing transactions undo is ignored while a tool is open, and nested begin keeps the first base": {
+      "status": "passed",
+      "log": "piko-redesign-verified.log"
+    },
+    "editing_panels_test.dart: inline panels edit the live project adjust panel shows one slider at a time and can compare with the original": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "editing_panels_test.dart: inline panels edit the live project motion presets set both views; unsupported easing is not offered": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "editing_panels_test.dart: inline panels edit the live project speed chips change the clip and show the new length": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "editing_panels_test.dart: inline panels edit the live project text panel edits the title live": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "editing_panels_test.dart: inline panels edit the live project transition panel only lists engine-supported kinds and shows duration": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "editing_panels_test.dart: keyframe panel changing easing on a selected key and a motion preset both persist": {
+      "status": "passed",
+      "log": "piko-redesign-verified.log"
+    },
+    "editing_panels_test.dart: keyframe panel diamond adds and removes a key, value edits key the animated property, one undo step": {
+      "status": "passed",
+      "log": "piko-redesign-verified.log"
+    },
+    "editing_panels_test.dart: keyframe panel reordering or removing an effect carries its animation with it": {
+      "status": "passed",
+      "log": "piko-redesign-verified.log"
+    },
+    "editing_panels_test.dart: small phones every panel lays out at 320dp wide with large text and no overflow": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "editor_controller_test.dart: reorder and removal preserve media and clear stale redo branches": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "editor_controller_test.dart: save failures are visible, retain edits, and can be retried": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "editor_controller_test.dart: split preserves source continuity and survives save, undo and redo": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "editor_controller_test.dart: splits reject clip edges and do not add history": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "effect_stack_test.dart: every Dart effect has a shader and vice versa": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "effect_stack_test.dart: stack persists, round-trips, and empty stacks are omitted": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "effect_stack_test.dart: unknown effects in old/foreign files are dropped, invalid values rejected": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "export_playback_test.dart: 4K, H.265 and bitrate 4K and 1440p are valid; sizes are exact multiples of the frame": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "export_playback_test.dart: 4K, H.265 and bitrate H.265 asks for about two thirds of the H.264 bitrate; a custom bitrate wins": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "export_playback_test.dart: 4K, H.265 and bitrate options the phone cannot encode are disabled and the choice is moved down": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "export_playback_test.dart: 4K, H.265 and bitrate support map reads the native answer": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "export_playback_test.dart: closing settings discards the draft and frame-rate controls are limits": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "export_playback_test.dart: drag requests keep the latest position and ending cancels delayed old work": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "export_playback_test.dart: export sizes retain landscape portrait and square; all presets have valid budgets": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "export_playback_test.dart: presets are staged until Export video and show the requested geometry": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "export_playback_test.dart: unsupported export settings are rejected and source fps can be restored": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "freeze_frame_test.dart: a native extraction failure cannot delete a file it did not create": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "freeze_frame_test.dart: all visible joins stay fixed when old requested dissolves were overbooked": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "freeze_frame_test.dart: duration choices stay staged until Insert and cancel returns no edit": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "freeze_frame_test.dart: extraction waits for waveform drain and returns a reusable owned image asset": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "freeze_frame_test.dart: held frame samples the source-anchored pose, style and visible title once": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "freeze_frame_test.dart: held frames can split and retain the same image and title across virtual source ranges": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "freeze_frame_test.dart: hold editing stays reachable on a narrow screen and respects its remaining range": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "freeze_frame_test.dart: image virtual duration and speed are validated before loading a project": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "freeze_frame_test.dart: insertion resumes the exact source cut and preserves independent audio and motion anchors": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "freeze_frame_test.dart: invalid duration, source edges, image metadata and duplicate assets do not commit": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "freeze_frame_test.dart: malformed successful extraction metadata removes only its new image": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "freeze_frame_test.dart: one insertion revision survives undo redo save reopen and no-op hold Apply": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "freeze_frame_test.dart: schemas 1 through 11 preserve prior speed and mix; schema 12 retains image assets": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "freeze_frame_test.dart: title capture respects half-open source timing at both edges": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "grade_test.dart: cube validation": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "grade_test.dart: grade edits in a transaction are one undo step and persist in the clip": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "grade_test.dart: neutral grade is omitted from JSON and round-trips when set": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "grade_test.dart: validation rejects out of range values and bad curves": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "grade_test.dart: wheel puck mapping round-trips and sums rgb to zero": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "hsl_curves_test.dart: HSL curves are validated like the others": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "hsl_curves_test.dart: flat HSL curves are left out of the JSON and a set one round-trips": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "hsl_curves_test.dart: the HSL tab edits each curve, ties the hue ends together and resets to flat": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "instagram_test.dart: a project can move to the feed frame, round-trips, and undoes": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "instagram_test.dart: every preset maps to a real frame and a sane safe area": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "instagram_test.dart: the sheet returns the chosen preset, safe zones and cover request": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "instagram_test.dart: warnings name the real mismatch": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "keyframes_test.dart: a clip carries keyframes in JSON and omits an empty set": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "keyframes_test.dart: easings keep endpoints and match the numbers the Kotlin tests assert": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "keyframes_test.dart: every preset produces valid, in-order keyframes for several clip lengths": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "keyframes_test.dart: invalid animation is rejected and unknown properties are dropped on load": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "keyframes_test.dart: tracks interpolate, clamp and fall back like the native evaluator": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "keyframes_test.dart: withKey adds in order, replaces at the same time, and JSON round-trips": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "library_screen_test.dart: create a project and return to the library": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "motion_test.dart: End controls are independent of Start and Apply commits the staged result": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "motion_test.dart: animation is one undoable edit; split, trim, reorder and reopening retain its source curve": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "motion_test.dart: existing off-trim keyframes survive Apply; Reset and Cancel remain staged": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "motion_test.dart: invalid motion poses and out-of-source timing cannot enter a project": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "motion_test.dart: schemas 1\u20137 stay static; schema 8 preserves keyframes, audio and transitions": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "motion_test.dart: source interpolation holds endpoints and remains continuous through a trim": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: sound on tracks a blocked drop slides to free space; a full track refuses": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: sound on tracks duplicates, splits and tracks round-trip through JSON": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: sound on tracks files saved before tracks put each overlapping sound on the row it was drawn on": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: sound on tracks moving a sound to another track and across to the voice lane": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: sound on tracks overlapping sounds land on their own tracks": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: the timeline shows tracks and lets a clip be carried between them a music clip carried into the voice rows reports the lane and track": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "multi_track_test.dart: the timeline shows tracks and lets a clip be carried between them a short press still just selects, and quick drags still slide": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: the timeline shows tracks and lets a clip be carried between them carrying a layer above every track offers a new one": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "multi_track_test.dart: the timeline shows tracks and lets a clip be carried between them carrying a layer sideways changes its start time": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "multi_track_test.dart: the timeline shows tracks and lets a clip be carried between them holding a layer and moving it up one row drops it on the next track": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "multi_track_test.dart: the timeline shows tracks and lets a clip be carried between them rows are labelled V3, V2, V1 and A1, A2": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "multi_track_test.dart: the timeline shows tracks and lets a clip be carried between them the timeline reports the height it needs": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "multi_track_test.dart: track placement rules a blocked drop lands flush against the nearest neighbour": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: track placement rules a clip that fits where it was dropped stays there": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: track placement rules compacting closes the gaps but keeps the order": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: track placement rules no gap long enough means no room": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: track placement rules placeOnTracks tries the preferred track, then the others, then the nearest spot": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: video layers on tracks a copy goes straight after the layer, or onto another track when that is busy": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: video layers on tracks a layer slides only as far as its neighbours allow": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: video layers on tracks dropping on a busy spot slides to the nearest free one; a full track refuses": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: video layers on tracks layers that overlap in time stack on higher tracks, others share one": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: video layers on tracks moving to another track keeps the time; an emptied track closes up": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: video layers on tracks removing the only layer of a track closes the empty row": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: video layers on tracks splitting cuts the layer in two and splits its animation across the cut": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: video layers on tracks there are at most four video tracks": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: video layers on tracks tracks survive a save and reload, and old single-overlay files still open": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multi_track_test.dart: video layers on tracks updating a layer onto its neighbour is ignored": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multitrack_test.dart: empty audio lanes take no room and an empty project invites media": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multitrack_test.dart: schema 2 music migrates intact and schema 3 retains independent voice": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multitrack_test.dart: the timeline shows music and voice rows only when they exist": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multitrack_test.dart: timeline selects a clip, scrubs from the ruler and deselects": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "multitrack_test.dart: voice replacement, independent placement, reorder and history persist": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "overlay_animation_test.dart: animation survives trim, move, size, save, and one-step undo with sound intact": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "overlay_animation_test.dart: backward seeks and resting-view positioning are stateless": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "overlay_animation_test.dart: equal animation drafts do not add history or trigger a save": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "overlay_animation_test.dart: every slide starts completely offscreen with legal GL anchors": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "overlay_animation_test.dart: instant and zero-duration effects preserve the old static look": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "overlay_animation_test.dart: linear fades multiply opacity and stay inside the exact visible window": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "overlay_animation_test.dart: positioning is a preview-only flag and is absent from export payloads": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "overlay_animation_test.dart: presets, durations and reset stay staged until Apply": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "overlay_animation_test.dart: schema 13 migrates instantly; schema 14 requires complete animation data": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "overlay_animation_test.dart: short placements fit both bookends in microseconds and retain requests": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "overlay_animation_test.dart: zoom stays centered, fades, preserves aspect and avoids singular matrices": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "playback_perf_test.dart: a playing playhead moves without rebuilding the tracks": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "playback_perf_test.dart: a tick costs far less through the notifier than through a rebuild": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "playback_perf_test.dart: preview quality follows the phone and the project a modest phone drops to the fast preview as soon as videos stack": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "playback_perf_test.dart: preview quality follows the phone and the project a strong phone keeps the clear preview unless the project is heavy": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "playback_perf_test.dart: preview quality follows the phone and the project peak video layers counts only layers that play together": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "project_repository_test.dart: a corrupt primary recovers its backup and retains that backup on repair": {
+      "status": "passed",
+      "log": "piko-redesign-state-tests.log"
+    },
+    "project_repository_test.dart: a primary with an unknown frame can be repaired from its backup": {
+      "status": "passed",
+      "log": "piko-redesign-state-tests.log"
+    },
+    "project_repository_test.dart: duplicate owns its media and survives deleting the source project": {
+      "status": "passed",
+      "log": "piko-redesign-state-tests.log"
+    },
+    "project_repository_test.dart: interrupted first write can recover a complete temporary file": {
+      "status": "passed",
+      "log": "piko-redesign-state-tests.log"
+    },
+    "project_repository_test.dart: serialized writes persist the newest revision": {
+      "status": "passed",
+      "log": "piko-redesign-state-tests.log"
+    },
+    "project_repository_test.dart: unreadable projects remain on disk and cannot traverse folders": {
+      "status": "passed",
+      "log": "piko-redesign-state-tests.log"
+    },
+    "project_test.dart: invalid source ranges and missing assets cannot enter a project": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "project_test.dart: project JSON round-trips source ranges, format and metadata": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "project_test.dart: timeline positions are sums of trimmed durations": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "project_test.dart: unknown project versions fail without silently dropping edits": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "relink_test.dart: a replacement must be the same kind and long enough for what the project uses": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "relink_test.dart: adopting keeps the old identity so every clip still points at it": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "relink_test.dart: only used assets whose file is gone count as missing": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "relink_test.dart: relinkAsset swaps the file in one undo step and rejects unsuitable files": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "relink_test.dart: sheet lists missing media, reports failures and successes": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "retime_markers_test.dart: markers sheet lists, renames and deletes": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "retime_markers_test.dart: project integration markers toggle, sort, rename, survive a save and are bounded": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "retime_markers_test.dart: project integration setSourceRanges is one undo step and refuses invalid ranges": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "retime_markers_test.dart: roll and slide bounds keep both pieces at least the minimum and inside their files": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "retime_markers_test.dart: roll and slide refuses mixed speeds or non-video media": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "retime_markers_test.dart: roll and slide slide moves the neighbours the same way as one roll": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "retime_markers_test.dart: roll and slide the combined length never changes": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "retime_markers_test.dart: slip does nothing for a still image": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "retime_markers_test.dart: slip moves both ends together and clamps to the footage": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "retime_markers_test.dart: trim panel offers slip/roll/slide and applies them as one undo step": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "scopes_test.dart: Grade panel offers a Scopes tab only when it can read scopes": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "scopes_test.dart: ScopeData accepts a well-formed payload and rejects malformed ones": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "scopes_test.dart: ScopesView shows a hint, then draws every scope kind from polled data": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "silence_cleanup_test.dart: SilenceFinder keeps speech with padding and drops long gaps": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "silence_cleanup_test.dart: SilenceFinder respects the clip trim and reports nothing-to-do and all-silent": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "silence_cleanup_test.dart: SilenceFinder short gaps stay and padding merges neighbours": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "silence_cleanup_test.dart: keepOnly rejects overlapping, out-of-range, tiny and no-op ranges": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "silence_cleanup_test.dart: keepOnly splits one clip into pieces, preserves ids/transitions, and undoes": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "silence_cleanup_test.dart: pruneUnusedMedia drops unreferenced assets and only their own files": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "speed_ramp_test.dart: a clip too short for the ramp is left alone": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "speed_ramp_test.dart: applying a ramp splits the clip, keeps footage and transitions, and is one undo step": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "speed_ramp_test.dart: ramp bounds cover the clip exactly and refuse pieces that would be too short": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "studio_redesign_test.dart: accessible zoom controls stay bounded and retain their scale": {
+      "status": "passed",
+      "log": "piko-redesign-state-tests.log"
+    },
+    "studio_redesign_test.dart: library grid, list and search remain usable at 1024.0 dp": {
+      "status": "passed",
+      "log": "piko-redesign-state-tests.log"
+    },
+    "studio_redesign_test.dart: library grid, list and search remain usable at 320.0 dp": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "studio_redesign_test.dart: library grid, list and search remain usable at 360.0 dp": {
+      "status": "passed",
+      "log": "piko-redesign-state-tests.log"
+    },
+    "studio_redesign_test.dart: library grid, list and search remain usable at 393.0 dp": {
+      "status": "passed",
+      "log": "piko-redesign-state-tests.log"
+    },
+    "studio_redesign_test.dart: library grid, list and search remain usable at 430.0 dp": {
+      "status": "passed",
+      "log": "piko-redesign-state-tests.log"
+    },
+    "studio_redesign_test.dart: opening inspectors retains the preview state and stays visible": {
+      "status": "passed",
+      "log": "piko-redesign-state-tests.log"
+    },
+    "studio_redesign_test.dart: tablet keyboard resizing keeps the inspector focus and preview alive": {
+      "status": "passed",
+      "log": "piko-redesign-state-tests.log"
+    },
+    "studio_redesign_test.dart: tools filter by category and invoke the real selected callback": {
+      "status": "passed",
+      "log": "piko-redesign-state-tests.log"
+    },
+    "template_engine_test.dart: cover crop fills the frame without stretching": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "template_engine_test.dart: definitions survive JSON, so imported templates need no editor change": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "template_engine_test.dart: each project is independent of the template and of other projects": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "template_engine_test.dart: every template instantiates into a valid project, with its timing": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "template_engine_test.dart: short media, photos and bad slots are handled, not crashed on": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "template_engine_test.dart: the catalog has 34 valid, unique templates covering every group": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "template_engine_test.dart: titles stay inside their clips and motion matches the slot": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "template_studio_test.dart: customize: add media auto-distributes, then Generate builds an independent project": {
+      "status": "passed",
+      "log": "piko-redesign-template-tests.log"
+    },
+    "template_studio_test.dart: favorites persist and filter; opening a template shows its preview facts": {
+      "status": "passed",
+      "log": "piko-redesign-template-tests.log"
+    },
+    "template_studio_test.dart: studio shows the header, all 20 categories and filters by tab and search": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "title_panel_test.dart: a template restyles the title and keeps its words": {
+      "status": "passed",
+      "log": "piko-redesign-template-tests.log"
+    },
+    "title_panel_test.dart: font tab shows an imported font and removes it": {
+      "status": "passed",
+      "log": "piko-redesign-template-tests.log"
+    },
+    "title_panel_test.dart: style tab edits outer outline and glow; colour tab sets and clears a gradient": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "title_style_test.dart: every title template is valid and keeps the words and an imported font": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "title_style_test.dart: finishing fields round-trip, validate and stay out of old projects": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "title_style_test.dart: font files are recognised by their header": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "title_style_test.dart: looks validate, round-trip and tolerate old projects": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "title_style_test.dart: poses match the native implementation at fixed times": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "title_style_test.dart: short titles stay within 0..1 alpha even with long animations": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "transition_kinds_test.dart: controller stores a kind, keeps it through a split, and undoes it": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "transition_kinds_test.dart: kinds round trip, default stays out of the JSON, unknown names fall back": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "transition_kinds_test.dart: payload carries kind and direction for the incoming clip only": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "transition_kinds_test.dart: sheet offers every kind and a direction for moving kinds": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "transition_kinds_test.dart: transition registry every kind has a category and only real settings": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "transition_kinds_test.dart: transition registry new settings round-trip and defaults stay out of the JSON": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "transitions_test.dart: fully overlapped clips each remain selectable": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "transitions_test.dart: non-adjacent, duplicated, negative and oversized transitions are rejected": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "transitions_test.dart: reset and cancel are staged; applying Cut removes the dissolve": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "transitions_test.dart: schemas 1\u20136 retain cuts; schema 7 round trips transitions and other edits": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "transitions_test.dart: split preserves exterior joins; reorder/delete prune obsolete pairs and undo restores": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "transitions_test.dart: timeline joins expose both pairs and respect disabled editing": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "transitions_test.dart: timing overlaps adjacent clips, caps short clips, and prevents triple overlap": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "transitions_test.dart: transition sheet stages dissolve duration and applies one result": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "video_overlay_test.dart: add replace edit remove each undo once and save with all other tracks intact": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "video_overlay_test.dart: corner resize keeps aspect, commits once, and pointer cancellation discards": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "video_overlay_test.dart: drag commits once, clamps, and cancels retired drafts": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "video_overlay_test.dart: invalid references, ranges, nonfinite values and off-canvas geometry fail": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "video_overlay_test.dart: old schemas gain no overlay; dormant placement retains its source": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "video_overlay_test.dart: overlay sheet stages edits; cancel and apply are explicit": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "video_overlay_test.dart: portrait overlay fits the canvas without changing project or sound timing": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "video_overlay_test.dart: resize accumulates batched pointer updates before a redraw": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "visual_edits_test.dart: invalid crop, rotation, placement and title ranges are rejected": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "visual_edits_test.dart: legacy clips migrate to identity and visual edits round trip": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "visual_edits_test.dart: split, trim, undo and reopen preserve source-anchored visual edits": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "visual_edits_test.dart: title editor returns styled source timing and supports removal": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "visual_edits_test.dart: transform stages rotate/reset and commits only on Apply": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "waveform_trim_test.dart: a handle remains active while shrinking to a very short clip": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "waveform_trim_test.dart: a zoomed long waveform paints only the visible bars": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "waveform_trim_test.dart: an active export can be cancelled without waiting behind its own result": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "waveform_trim_test.dart: cancel and project replacement discard drafts without a commit": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "waveform_trim_test.dart: edge dragging stages one source edit until release and keeps the row steady": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "waveform_trim_test.dart: export cancellation during waveform release prevents encoding from starting": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "waveform_trim_test.dart: left trim preserves the source-to-timeline offset and fixed right edge": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "waveform_trim_test.dart: malformed waveform responses never reach a painter": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "waveform_trim_test.dart: many free drags never escape source or timeline constraints": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "waveform_trim_test.dart: paused and cancelled waveform work resumes without a permanent failure": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "waveform_trim_test.dart: play and pause retain command order while the waveform decoder drains": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "waveform_trim_test.dart: retired loads are skipped and a new seek follows the active load": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "waveform_trim_test.dart: right trim can extend to remaining source, video bounds and a minimum duration": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "waveform_trim_test.dart: scrub completion cannot overtake its paused begin or final seek": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "waveform_trim_test.dart: shared placements request one source and queued requests remain sequential": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "waveform_trim_test.dart: snap off preserves millisecond trims and zoom exposes short clip handles": {
+      "status": "passed",
+      "log": "piko-redesign-review-tests.log"
+    },
+    "waveform_trim_test.dart: snapping chooses the nearest valid playhead or other edge and can be disabled": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "waveform_trim_test.dart: waveform failure stays editable and retry does not loop": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    },
+    "waveform_trim_test.dart: waveform projection pools every intersecting source bin and keeps data immutable": {
+      "status": "passed",
+      "log": "piko-redesign-tests-final.log"
+    }
+  }
+}

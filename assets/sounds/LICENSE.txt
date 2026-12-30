@@ -1,0 +1,6 @@
+Piko sound-effects library
+==========================
+Every sound in this folder was synthesised from scratch by scripts/make_sound_effects.py
+(filtered noise, oscillators and envelopes). No recordings, samples or third-party audio were used,
+so there is nothing to attribute and no licence restricts use in your videos, including commercial ones.
+Re-run the script to regenerate the WAV files, then encode them to AAC (m4a).

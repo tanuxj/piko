@@ -1,0 +1,647 @@
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../application/editor_controller.dart';
+import '../domain/project.dart';
+import 'key_graph.dart';
+import 'kit.dart';
+import 'theme.dart';
+
+/// Animatable properties of [clip]: transform, opacity and the settings of its effect stack.
+List<AnimProp> animatablePropsFor(TimelineClip clip) {
+  final out = [...animProps];
+  final m = clip.mask;
+  if (m != null) {
+    final neutral = {
+      'mask.x': m.x,
+      'mask.y': m.y,
+      'mask.w': m.w,
+      'mask.h': m.h,
+      'mask.rot': m.rotation,
+      'mask.feather': m.feather,
+    };
+    for (final p in maskAnimProps) {
+      out.add(AnimProp(p.id, p.label, p.min, p.max, neutral[p.id]!, p.unit));
+    }
+  }
+  for (final (i, e) in clip.stack.indexed) {
+    final def = effectDef(e.id);
+    if (def == null) continue;
+    out.add(
+      AnimProp(
+        'fx$i.a',
+        '${def.label} · ${def.amountLabel}',
+        0,
+        1,
+        e.amount,
+        '',
+      ),
+    );
+    if (def.p2Label != null) {
+      out.add(
+        AnimProp('fx$i.b', '${def.label} · ${def.p2Label}', 0, 1, e.p2, ''),
+      );
+    }
+  }
+  return out;
+}
+
+/// Keyframe editing for the selected clip: pick a property, move the playhead, change the value,
+/// and a diamond marks the key. Everything is written through the editor's open transaction.
+class KeyframePanel extends StatefulWidget {
+  const KeyframePanel({
+    super.key,
+    required this.editor,
+    required this.clip,
+    required this.sourceMs,
+    required this.autoKey,
+    required this.onSeekSource,
+  });
+  final EditorController editor;
+  final TimelineClip clip;
+
+  /// Playhead position expressed in the clip's source time.
+  final int sourceMs;
+  final ValueNotifier<bool> autoKey;
+  final ValueChanged<int> onSeekSource;
+  @override
+  State<KeyframePanel> createState() => _KeyframePanelState();
+}
+
+class _KeyframePanelState extends State<KeyframePanel> {
+  String _prop = 'x';
+  int? _sel;
+  PresetGroup _group = PresetGroup.entry;
+  double _intensity = 1;
+  Keyframe? _clipboard;
+
+  ClipAnim get _anim => widget.clip.anim;
+  void _set(ClipAnim a) => widget.editor.updateAnim(widget.clip.id, a);
+
+  double _base(AnimProp p) {
+    final t = widget.clip.transform;
+    final pose = t.motion?.at(widget.sourceMs);
+    return switch (p.id) {
+      'x' => pose?.x ?? t.x,
+      'y' => pose?.y ?? t.y,
+      'scale' => pose?.zoom ?? t.zoom,
+      _ => p.neutral,
+    };
+  }
+
+  double _value(AnimProp p) =>
+      _anim.valueAt(p.id, widget.sourceMs.toDouble(), _base(p));
+
+  @override
+  Widget build(BuildContext context) {
+    final props = animatablePropsFor(widget.clip);
+    final prop = props.firstWhere(
+      (p) => p.id == _prop,
+      orElse: () => props.first,
+    );
+    final keys = _anim.keys(prop.id);
+    final onKey = _anim.indexAt(prop.id, widget.sourceMs);
+    if (onKey != null) _sel = onKey;
+    if (_sel != null && _sel! >= keys.length) _sel = null;
+    final selKey = _sel == null ? null : keys[_sel!];
+    final value = _value(prop);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ChipStrip(
+          children: [
+            for (final p in props)
+              PickChip(
+                label: p.label,
+                selected: p.id == prop.id,
+                icon: _anim.animated(p.id) ? Icons.diamond_outlined : null,
+                onTap: () => setState(() {
+                  _prop = p.id;
+                  _sel = null;
+                }),
+              ),
+          ],
+        ),
+        const SizedBox(height: sp8),
+        KeyGraph(
+          anim: _anim,
+          prop: prop,
+          fallback: _base(prop),
+          inMs: widget.clip.sourceInMs,
+          outMs: widget.clip.sourceOutMs,
+          sourceMs: widget.sourceMs,
+          selected: _sel,
+          format: (v) => _fmt(prop, v),
+          onSeek: widget.onSeekSource,
+          onSelect: (i) => setState(() => _sel = i),
+          onMove: (i, ms, v) {
+            final k = [...keys];
+            k[i] = k[i].copyWith(ms: ms, value: v);
+            _set(_anim.withTrack(prop.id, k));
+            setState(() => _sel = i);
+          },
+          onAdd: (ms, v) {
+            _set(_anim.withKey(prop.id, ms, v));
+            widget.onSeekSource(ms);
+          },
+          onBezier: (i, bz) => _set(
+            _anim.withTrack(prop.id, [...keys]..[i] = keys[i].copyWith(bz: bz)),
+          ),
+        ),
+        LabeledSlider(
+          label: prop.label.length > 12 ? 'Value' : prop.label,
+          value: value.clamp(prop.min, prop.max).toDouble(),
+          min: prop.min,
+          max: prop.max,
+          display: _fmt(prop, value),
+          onChanged: (v) => _writeValue(prop, v),
+        ),
+        KeyStrip(
+          anim: _anim,
+          inMs: widget.clip.sourceInMs,
+          outMs: widget.clip.sourceOutMs,
+          prop: prop.id,
+          sourceMs: widget.sourceMs,
+          selected: _sel,
+          onSeek: widget.onSeekSource,
+          onSelect: (i) => setState(() => _sel = i),
+          onMove: (i, ms) {
+            final k = [...keys];
+            k[i] = k[i].copyWith(ms: ms);
+            k.sort((a, b) => a.ms.compareTo(b.ms));
+            _set(_anim.withTrack(prop.id, k));
+            setState(() => _sel = k.indexWhere((e) => e.ms == ms));
+          },
+        ),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            IconButton(
+              tooltip: 'Previous keyframe',
+              onPressed: keys.any((k) => k.ms < widget.sourceMs - 1)
+                  ? () => _jump(keys, -1)
+                  : null,
+              icon: const Icon(Icons.skip_previous_rounded),
+            ),
+            IconButton.filled(
+              tooltip: onKey == null ? 'Add keyframe' : 'Remove keyframe',
+              onPressed: () => _toggleKey(prop, onKey),
+              style: IconButton.styleFrom(
+                backgroundColor: onKey == null ? pikoSurface : pikoLime,
+                foregroundColor: onKey == null ? pikoLime : pikoBackground,
+              ),
+              icon: Icon(
+                onKey == null ? Icons.diamond_outlined : Icons.diamond_rounded,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Next keyframe',
+              onPressed: keys.any((k) => k.ms > widget.sourceMs + 1)
+                  ? () => _jump(keys, 1)
+                  : null,
+              icon: const Icon(Icons.skip_next_rounded),
+            ),
+            ValueListenableBuilder<bool>(
+              valueListenable: widget.autoKey,
+              builder: (_, on, _) => FilterChip(
+                label: const Text('Auto-key'),
+                selected: on,
+                onSelected: (v) => widget.autoKey.value = v,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Copy keyframe',
+              onPressed: selKey == null
+                  ? null
+                  : () => setState(() => _clipboard = selKey),
+              icon: const Icon(Icons.copy_rounded, size: 20),
+            ),
+            IconButton(
+              tooltip: 'Paste keyframe',
+              onPressed: _clipboard == null
+                  ? null
+                  : () {
+                      final c = _clipboard!;
+                      final v = c.value.clamp(prop.min, prop.max).toDouble();
+                      _set(
+                        _anim.withKey(
+                          prop.id,
+                          widget.sourceMs,
+                          v,
+                          interp: c.interp,
+                        ),
+                      );
+                    },
+              icon: const Icon(Icons.content_paste_rounded, size: 20),
+            ),
+            IconButton(
+              tooltip: 'Delete all keys of ${prop.label}',
+              onPressed: keys.isEmpty
+                  ? null
+                  : () {
+                      setState(() => _sel = null);
+                      _set(_anim.withTrack(prop.id, const []));
+                    },
+              icon: const Icon(Icons.delete_sweep_outlined, size: 20),
+            ),
+          ],
+        ),
+        if (selKey != null) ...[
+          Text(
+            'Keyframe at ${_t(selKey.ms - widget.clip.sourceInMs)} · ${_fmt(prop, selKey.value)} · easing to the next key',
+            style: const TextStyle(color: pikoMuted, fontSize: 12),
+          ),
+          ChipStrip(
+            children: [
+              for (final i in Interp.values)
+                PickChip(
+                  label: i.label,
+                  selected: selKey.interp == i,
+                  onTap: () => _set(
+                    _anim.withTrack(
+                      prop.id,
+                      [...keys]..[_sel!] = selKey.copyWith(interp: i),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (selKey.interp == Interp.bezier)
+            const Text(
+              'Drag the two round handles on the graph to shape the curve.',
+              style: TextStyle(color: pikoMuted, fontSize: 12),
+            )
+          else if (keys.length > 1)
+            Center(child: _CurvePreview(interp: selKey.interp)),
+        ] else
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: sp4),
+            child: Text(
+              'Drag a point on the graph to change its time and value. Press and hold the graph to add a point, tap a point to change its easing.',
+              style: TextStyle(color: pikoFaint, fontSize: 12),
+            ),
+          ),
+        const Divider(height: sp16, color: pikoBorder),
+        ChipStrip(
+          children: [
+            for (final g in PresetGroup.values)
+              PickChip(
+                label: g.label,
+                selected: g == _group,
+                onTap: () => setState(() => _group = g),
+              ),
+          ],
+        ),
+        Wrap(
+          spacing: sp8,
+          children: [
+            for (final p in motionPresets.where((p) => p.group == _group))
+              ActionChip(
+                label: Text(p.label),
+                onPressed: () => widget.editor.applyMotionPreset(
+                  widget.clip.id,
+                  p.id,
+                  intensity: _intensity,
+                ),
+              ),
+          ],
+        ),
+        LabeledSlider(
+          label: 'Intensity',
+          value: _intensity,
+          min: 0,
+          max: 1,
+          display: '${(_intensity * 100).round()}%',
+          onChanged: (v) => setState(() => _intensity = v),
+        ),
+      ],
+    );
+  }
+
+  String _fmt(AnimProp p, double v) => switch (p.id) {
+    'rotation' => '${v.toStringAsFixed(0)}°',
+    'scale' => '${v.toStringAsFixed(2)}×',
+    'opacity' => '${(v * 100).round()}%',
+    _ => v.toStringAsFixed(2),
+  };
+
+  String _t(int ms) => '${(ms / 1000).toStringAsFixed(2)}s';
+
+  void _jump(List<Keyframe> keys, int dir) {
+    final ms = dir < 0
+        ? keys.lastWhere((k) => k.ms < widget.sourceMs - 1).ms
+        : keys.firstWhere((k) => k.ms > widget.sourceMs + 1).ms;
+    widget.onSeekSource(ms);
+  }
+
+  void _toggleKey(AnimProp prop, int? onKey) {
+    if (onKey != null) {
+      final k = [..._anim.keys(prop.id)]..removeAt(onKey);
+      setState(() => _sel = null);
+      _set(_anim.withTrack(prop.id, k));
+    } else {
+      _set(
+        _anim.withKey(
+          prop.id,
+          widget.sourceMs,
+          _value(prop).clamp(prop.min, prop.max).toDouble(),
+        ),
+      );
+    }
+  }
+
+  void _writeValue(AnimProp prop, double v) {
+    final animated = _anim.animated(prop.id);
+    final staticProp = prop.id == 'x' || prop.id == 'y' || prop.id == 'scale';
+    if (animated || widget.autoKey.value || !staticProp) {
+      _set(_anim.withKey(prop.id, widget.sourceMs, v));
+    } else {
+      final t = widget.clip.transform;
+      widget.editor.updateTransform(widget.clip.id, switch (prop.id) {
+        'x' => t.copyWith(x: v.clamp(-1.0, 1.0).toDouble()),
+        'y' => t.copyWith(y: v.clamp(-1.0, 1.0).toDouble()),
+        _ => t.copyWith(zoom: v.clamp(.5, 3.0).toDouble()),
+      });
+    }
+  }
+}
+
+/// A strip covering the clip's source range with diamonds for the selected property and dots for the others.
+/// Diamond strip over a source-time window. Used for clip keyframes and audio automation.
+class KeyStrip extends StatelessWidget {
+  const KeyStrip({
+    super.key,
+    required this.anim,
+    required this.inMs,
+    required this.outMs,
+    required this.prop,
+    required this.sourceMs,
+    required this.selected,
+    required this.onSeek,
+    required this.onSelect,
+    required this.onMove,
+  });
+  final ClipAnim anim;
+  final int inMs, outMs;
+  final String prop;
+  final int sourceMs;
+  final int? selected;
+  final ValueChanged<int> onSeek;
+  final ValueChanged<int?> onSelect;
+  final void Function(int index, int ms) onMove;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final w = c.maxWidth;
+      final range = max(1, outMs - inMs);
+      double xOf(int ms) => (ms - inMs) / range * w;
+      int msOf(double x) => (inMs + (x / w).clamp(0.0, 1.0) * range).round();
+      final keys = anim.keys(prop);
+      int? nearest(double x) {
+        int? best;
+        var d = 22.0;
+        for (var i = 0; i < keys.length; i++) {
+          final dd = (xOf(keys[i].ms) - x).abs();
+          if (dd < d) {
+            d = dd;
+            best = i;
+          }
+        }
+        return best;
+      }
+
+      int? dragging;
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (d) {
+          final i = nearest(d.localPosition.dx);
+          if (i != null) {
+            onSelect(i);
+            onSeek(keys[i].ms);
+          } else {
+            onSelect(null);
+            onSeek(msOf(d.localPosition.dx));
+          }
+        },
+        onHorizontalDragStart: (d) => dragging = nearest(d.localPosition.dx),
+        onHorizontalDragUpdate: (d) {
+          final i = dragging;
+          if (i == null) {
+            onSeek(msOf(d.localPosition.dx));
+            return;
+          }
+          final lo = i == 0 ? inMs : keys[i - 1].ms + 20;
+          final hi = i == keys.length - 1 ? outMs : keys[i + 1].ms - 20;
+          onMove(i, msOf(d.localPosition.dx).clamp(lo, max(lo, hi)));
+        },
+        child: CustomPaint(
+          size: Size(w, 44),
+          painter: _StripPainter(anim, prop, sourceMs, selected, inMs, range),
+        ),
+      );
+    },
+  );
+}
+
+class _StripPainter extends CustomPainter {
+  _StripPainter(
+    this.anim,
+    this.prop,
+    this.sourceMs,
+    this.selected,
+    this.start,
+    this.range,
+  );
+  final ClipAnim anim;
+  final String prop;
+  final int sourceMs, start, range;
+  final int? selected;
+
+  void diamond(Canvas canvas, Offset c, double r, Paint paint) {
+    canvas.drawPath(
+      Path()
+        ..moveTo(c.dx, c.dy - r)
+        ..lineTo(c.dx + r, c.dy)
+        ..lineTo(c.dx, c.dy + r)
+        ..lineTo(c.dx - r, c.dy)
+        ..close(),
+      paint,
+    );
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final mid = size.height / 2;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, mid - 10, size.width, 20),
+        const Radius.circular(6),
+      ),
+      Paint()..color = pikoElevated,
+    );
+    double xOf(int ms) => (ms - start) / range * size.width;
+    for (final e in anim.tracks.entries) {
+      if (e.key == prop) continue;
+      for (final k in e.value) {
+        canvas.drawCircle(
+          Offset(xOf(k.ms), mid),
+          2.5,
+          Paint()..color = pikoFaint,
+        );
+      }
+    }
+    final keys = anim.keys(prop);
+    for (final (i, k) in keys.indexed) {
+      final isSel = i == selected;
+      final c = Offset(xOf(k.ms), mid);
+      diamond(
+        canvas,
+        c,
+        isSel ? 10 : 8,
+        Paint()..color = isSel ? pikoLime : pikoText,
+      );
+      diamond(
+        canvas,
+        c,
+        isSel ? 10 : 8,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = pikoBackground
+          ..strokeWidth = 1.5,
+      );
+    }
+    final px = xOf(sourceMs.clamp(start, start + range));
+    canvas.drawLine(
+      Offset(px, 2),
+      Offset(px, size.height - 2),
+      Paint()
+        ..color = pikoText
+        ..strokeWidth = 2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_StripPainter o) =>
+      o.anim != anim ||
+      o.prop != prop ||
+      o.sourceMs != sourceMs ||
+      o.selected != selected;
+}
+
+/// Small plot of an easing curve.
+class _CurvePreview extends StatelessWidget {
+  const _CurvePreview({required this.interp});
+  final Interp interp;
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: const Size(120, 72),
+    painter: _CurvePainter(interp, null, const []),
+  );
+}
+
+class _CurvePainter extends CustomPainter {
+  _CurvePainter(this.interp, this.bz, this.handles);
+  final Interp interp;
+  final List<double>? bz;
+  final List<Offset> handles;
+  static const lo = -.4, hi = 1.4;
+
+  Offset at(Size s, double t, double v) =>
+      Offset(t * s.width, s.height - (v - lo) / (hi - lo) * s.height);
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & s, const Radius.circular(8)),
+      Paint()..color = pikoElevated,
+    );
+    final guide = Paint()..color = pikoBorder;
+    canvas.drawLine(at(s, 0, 0), at(s, 1, 0), guide);
+    canvas.drawLine(at(s, 0, 1), at(s, 1, 1), guide);
+    final path = Path();
+    for (var i = 0; i <= 80; i++) {
+      final t = i / 80;
+      final p = at(s, t, easeValue(interp, bz, t));
+      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = pikoLime,
+    );
+    if (bz != null) {
+      final p0 = at(s, 0, 0), p1 = at(s, 1, 1);
+      final h1 = at(s, bz![0], bz![1]), h2 = at(s, bz![2], bz![3]);
+      final line = Paint()
+        ..color = pikoMuted
+        ..strokeWidth = 1.5;
+      canvas.drawLine(p0, h1, line);
+      canvas.drawLine(p1, h2, line);
+      for (final h in [h1, h2]) {
+        canvas.drawCircle(h, 7, Paint()..color = pikoText);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CurvePainter o) => o.interp != interp || o.bz != bz;
+}
+
+/// Drag the two handles to shape a custom cubic Bézier easing.
+class BezierEditor extends StatelessWidget {
+  const BezierEditor({
+    super.key,
+    required this.handles,
+    required this.onChanged,
+  });
+  final List<double> handles;
+  final ValueChanged<List<double>> onChanged;
+  static const _size = Size(160, 140);
+
+  Offset _pos(int i) {
+    final x = handles[i * 2], y = handles[i * 2 + 1];
+    return Offset(
+      x * _size.width,
+      _size.height -
+          (y - _CurvePainter.lo) /
+              (_CurvePainter.hi - _CurvePainter.lo) *
+              _size.height,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    var active = -1;
+    return GestureDetector(
+      onPanStart: (d) {
+        final d0 = (_pos(0) - d.localPosition).distance,
+            d1 = (_pos(1) - d.localPosition).distance;
+        active = min(d0, d1) < 30 ? (d0 <= d1 ? 0 : 1) : -1;
+      },
+      onPanUpdate: (d) {
+        if (active < 0) return;
+        final x = (d.localPosition.dx / _size.width).clamp(0.0, 1.0).toDouble();
+        final y =
+            (_CurvePainter.lo +
+                    (1 - d.localPosition.dy / _size.height) *
+                        (_CurvePainter.hi - _CurvePainter.lo))
+                .clamp(_CurvePainter.lo, _CurvePainter.hi)
+                .toDouble();
+        final next = [...handles];
+        next[active * 2] = double.parse(x.toStringAsFixed(3));
+        next[active * 2 + 1] = double.parse(y.toStringAsFixed(3));
+        onChanged(next);
+      },
+      onPanEnd: (_) => active = -1,
+      child: CustomPaint(
+        size: _size,
+        painter: _CurvePainter(Interp.bezier, handles, const []),
+      ),
+    );
+  }
+}

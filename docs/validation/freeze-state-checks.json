@@ -1,0 +1,20 @@
+{
+  "cancelPreservesProject": true,
+  "cancelCreatesNoImage": true,
+  "insertionPreservesMix": true,
+  "resumesAtSourceMs": 1700,
+  "undoHoldMs": 2000,
+  "undoInsertRemovesImageRecord": true,
+  "redoHoldMs": 3000,
+  "oneRevisionPerEdit": true,
+  "redoReusesExactImage": true,
+  "reinstallKeepsExactProjects": true,
+  "reopenReusesPng": true,
+  "reopenedTitlePixels": 207,
+  "reopenedMarkerBounds": [
+    318,
+    179,
+    374,
+    272
+  ]
+}

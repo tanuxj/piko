@@ -1,0 +1,4 @@
+Bundled title fonts. All are free to use and embed:
+SIL Open Font License 1.1 - Abril Fatface, Anton, Bangers, Bebas Neue, Bungee, Lilita One, Lobster, Monoton, Pacifico, Righteous, Rubik Mono One, Sacramento, Shrikhand (https://openfontlicense.org)
+Apache License 2.0 - Permanent Marker (https://www.apache.org/licenses/LICENSE-2.0)
+Sources: https://github.com/google/fonts

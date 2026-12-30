@@ -1,0 +1,58 @@
+{
+  "cancelPreservesProject": true,
+  "resetStaged": true,
+  "applyPreservesSourcesAndMix": true,
+  "oneRevision": true,
+  "undoSpeed": 1,
+  "redoSpeed": 0.5,
+  "exactProjectAfterRestart": true,
+  "previewSeeks": [
+    {
+      "name": "fast",
+      "targetMs": 10500,
+      "readout": [
+        "00:10.4 / 00:12"
+      ]
+    },
+    {
+      "name": "twice",
+      "targetMs": 11200,
+      "readout": [
+        "00:11.2 / 00:12"
+      ]
+    }
+  ],
+  "backwardSeekToFast": true,
+  "previewPixelChecks": [
+    {
+      "image": "speed-preview-fast.png",
+      "backgroundRgb": [
+        35,
+        105,
+        46
+      ],
+      "yellowTitlePixels": 170,
+      "markerCenterX": 406.0
+    },
+    {
+      "image": "speed-preview-twice.png",
+      "backgroundRgb": [
+        32,
+        47,
+        61
+      ],
+      "yellowTitlePixels": 0,
+      "markerCenterX": 296.0
+    },
+    {
+      "image": "speed-reopened.png",
+      "backgroundRgb": [
+        35,
+        105,
+        46
+      ],
+      "yellowTitlePixels": 170,
+      "markerCenterX": 406.0
+    }
+  ]
+}

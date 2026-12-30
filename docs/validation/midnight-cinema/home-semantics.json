@@ -1,0 +1,110 @@
+[
+  {
+    "label": "piko",
+    "bounds": "[105,128][186,194]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "STUDIO",
+    "bounds": "[200,150][276,172]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Brand kit",
+    "bounds": "[615,119][699,203]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Made for your next idea.",
+    "bounds": "[35,252][685,313]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Your footage. Your point of view.",
+    "bounds": "[35,327][685,359]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "New project",
+    "bounds": "[35,401][685,520]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Explore templates",
+    "bounds": "[35,541][685,625]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Your projects",
+    "bounds": "[35,677][517,726]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Sort projects",
+    "bounds": "[517,660][601,744]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Show project list",
+    "bounds": "[601,660][685,744]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "00:11\nMidnight Cinema Review\n16:9 \u00b7 Today",
+    "bounds": "[35,884][348,1213]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Project actions for Midnight Cinema Review",
+    "bounds": "[264,1129][348,1213]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "00:23\nCinematic Travel Film\n4:5 \u00b7 2 days ago",
+    "bounds": "[372,884][685,1213]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Project actions for Cinematic Travel Film",
+    "bounds": "[601,1129][685,1213]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "00:04\nTtttt\n1:1 \u00b7 2 days ago",
+    "bounds": "[35,1248][348,1516]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Project actions for Ttttt",
+    "bounds": "[264,1493][348,1516]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "00:01\nTy\n16:9 \u00b7 3 days ago",
+    "bounds": "[372,1248][685,1516]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Project actions for Ty",
+    "bounds": "[601,1493][685,1516]",
+    "enabled": "true",
+    "selected": "false"
+  }
+]

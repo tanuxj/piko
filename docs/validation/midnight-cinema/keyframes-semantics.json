@@ -1,0 +1,266 @@
+[
+  {
+    "label": "Back to projects",
+    "bounds": "[0,56][84,140]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Midnight Cinema Review\nSaved",
+    "bounds": "[84,59][478,137]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "1080p",
+    "bounds": "[478,56][566,140]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Export",
+    "bounds": "[580,56][699,140]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Drag or pinch to set a keyframe at the playhead",
+    "bounds": "[149,188][571,214]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "00:00.0",
+    "bounds": "[28,617][103,646]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "/ 00:11",
+    "bounds": "[28,646][86,671]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Previous frame",
+    "bounds": "[234,602][318,686]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Play timeline",
+    "bounds": "[318,602][402,686]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Next frame",
+    "bounds": "[402,602][486,686]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "16:9",
+    "bounds": "[559,602][629,686]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Full screen preview",
+    "bounds": "[629,602][713,686]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Undo",
+    "bounds": "[0,691][84,773]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Redo",
+    "bounds": "[84,691][168,773]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Turn snapping off",
+    "bounds": "[468,691][552,773]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom out timeline",
+    "bounds": "[552,691][636,773]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Zoom in timeline",
+    "bounds": "[636,691][720,773]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Add marker at playhead",
+    "bounds": "[0,781][56,807]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "V1",
+    "bounds": "[0,815][56,906]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "A1",
+    "bounds": "[0,906][56,969]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "7.5s",
+    "bounds": "[56,815][720,906]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Trim start of clip 1",
+    "bounds": "[56,815][88,906]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Music clip 1\nSource audio waveform",
+    "bounds": "[56,911][720,969]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Cancel Keyframes",
+    "bounds": "[0,971][84,1055]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Keyframes",
+    "bounds": "[84,995][486,1031]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Reset",
+    "bounds": "[486,971][587,1055]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Done",
+    "bounds": "[594,971][706,1055]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Position X\nPosition X",
+    "bounds": "[28,1055][189,1139]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "Position Y\nPosition Y",
+    "bounds": "[203,1055][364,1139]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Scale\nScale",
+    "bounds": "[378,1055][488,1139]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Rotation\nRotation",
+    "bounds": "[502,1055][645,1139]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Opacity\nOpacity",
+    "bounds": "[659,1055][692,1139]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Position X",
+    "bounds": "[28,1179][161,1211]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Position X",
+    "bounds": "[161,1156][608,1233]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "50%",
+    "bounds": "[343,1153][427,1237]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "0.00",
+    "bounds": "[608,1153][692,1237]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Previous keyframe",
+    "bounds": "[28,1314][112,1398]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Add keyframe",
+    "bounds": "[112,1314][196,1398]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Next keyframe",
+    "bounds": "[196,1314][280,1398]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Auto-key",
+    "bounds": "[280,1314][431,1398]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Copy keyframe",
+    "bounds": "[431,1314][515,1398]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Paste keyframe",
+    "bounds": "[515,1314][599,1398]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Delete all keys of Position X",
+    "bounds": "[599,1314][683,1398]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Move the playhead, change the value, and a diamond marks the keyframe. Tap a diamond to change its easing.",
+    "bounds": "[28,1405][692,1464]",
+    "enabled": "true",
+    "selected": "false"
+  }
+]

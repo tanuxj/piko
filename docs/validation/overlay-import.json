@@ -1,0 +1,26 @@
+{
+  "overlay": {
+    "assetId": "6635f3052c02f-16be4c44",
+    "sourceInMs": 0,
+    "sourceOutMs": 4021,
+    "startMs": 1000,
+    "x": 0.61,
+    "y": 0.61,
+    "width": 0.35,
+    "opacity": 1.0,
+    "volume": 0.0
+  },
+  "asset": {
+    "id": "6635f3052c02f-16be4c44",
+    "name": "piko-overlay-import.mp4",
+    "path": "/data/user/0/app.piko.piko/app_flutter/piko/projects/pip-qa-20261224/media/6635f3052c02f-16be4c44.mp4",
+    "durationMs": 4021,
+    "width": 640,
+    "height": 360,
+    "thumbnailPath": "/data/user/0/app.piko.piko/app_flutter/piko/projects/pip-qa-20261224/media/6635f3052c02f-16be4c44.jpg",
+    "kind": "video"
+  },
+  "mainTracksPreserved": true,
+  "undoRestored": true,
+  "redoRestored": true
+}

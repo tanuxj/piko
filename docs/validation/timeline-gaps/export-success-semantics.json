@@ -1,0 +1,32 @@
+[
+  {
+    "label": "One story, ready to go.",
+    "bounds": "[112,682][608,733]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Your 1280 \u00d7 720 MP4 was saved to Movies/Piko/Timeline Drag QA-1798608390198.mp4. Open it in your gallery or share it now.",
+    "bounds": "[112,761][608,855]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Done",
+    "bounds": "[265,897][360,981]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Share video",
+    "bounds": "[374,897][608,981]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Dismiss",
+    "bounds": "[0,0][720,1600]",
+    "enabled": "true",
+    "selected": "false"
+  }
+]

@@ -1,0 +1,128 @@
+[
+  {
+    "label": "Back to projects",
+    "bounds": "[0,75][84,159]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Midnight Cinema Review\nSaved",
+    "bounds": "[84,78][1358,156]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "1080p",
+    "bounds": "[1358,75][1446,159]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "Export",
+    "bounds": "[1460,75][1579,159]",
+    "enabled": "false",
+    "selected": "false"
+  },
+  {
+    "label": "00:06.4",
+    "bounds": "[28,468][103,498]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "/ 00:11",
+    "bounds": "[28,498][86,523]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Previous frame",
+    "bounds": "[376,454][460,538]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Play timeline",
+    "bounds": "[460,454][544,538]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Next frame",
+    "bounds": "[544,454][628,538]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "16:9",
+    "bounds": "[842,454][912,538]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Full screen preview",
+    "bounds": "[912,454][996,538]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Cancel Clip tools",
+    "bounds": "[1005,168][1089,252]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Clip tools",
+    "bounds": "[1089,191][1467,228]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Done",
+    "bounds": "[1474,168][1586,252]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Mask",
+    "bounds": "[1033,252][1572,336]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "All",
+    "bounds": "[1033,336][1117,420]",
+    "enabled": "true",
+    "selected": "true"
+  },
+  {
+    "label": "Edit",
+    "bounds": "[1152,336][1236,420]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Motion",
+    "bounds": "[1271,336][1355,420]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Color",
+    "bounds": "[1390,336][1474,420]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Effects",
+    "bounds": "[1509,336][1572,420]",
+    "enabled": "true",
+    "selected": "false"
+  },
+  {
+    "label": "Mask",
+    "bounds": "[1033,441][1296,525]",
+    "enabled": "true",
+    "selected": "false"
+  }
+]

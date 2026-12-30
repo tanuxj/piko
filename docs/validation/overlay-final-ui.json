@@ -1,0 +1,35 @@
+{
+  "reopenedOverlayMatches": true,
+  "projectCount": 18,
+  "before": {
+    "assetId": "6635f3052c02f-16be4c44",
+    "sourceInMs": 0,
+    "sourceOutMs": 4021,
+    "startMs": 1000,
+    "x": 0.61,
+    "y": 0.61,
+    "width": 0.35,
+    "opacity": 1.0,
+    "volume": 0.0
+  },
+  "resized": {
+    "assetId": "6635f3052c02f-16be4c44",
+    "sourceInMs": 0,
+    "sourceOutMs": 4021,
+    "startMs": 1000,
+    "x": 0.61,
+    "y": 0.61,
+    "width": 0.197016155621496,
+    "opacity": 1.0,
+    "volume": 0.0
+  },
+  "dragPixels": [
+    -100,
+    -80
+  ],
+  "expectedWidth": 0.19701615562149685,
+  "observedWidth": 0.197016155621496,
+  "widthError": 8.604228440844963e-16,
+  "undoRestored": true,
+  "mainTracksPreserved": true
+}

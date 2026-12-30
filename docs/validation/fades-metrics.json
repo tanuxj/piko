@@ -1,0 +1,85 @@
+{
+  "decodedAudioSeconds": 4.9560208333333335,
+  "sampleRate": 48000,
+  "maximumMusicGainError": 0.00904806490214799,
+  "maximumVoiceGainError": 0.013007093697647187,
+  "measurements": [
+    {
+      "seconds": 0.25,
+      "musicGain": 0.0,
+      "expectedMusic": 0.0,
+      "voiceGain": 0.0,
+      "expectedVoice": 0.0
+    },
+    {
+      "seconds": 0.75,
+      "musicGain": 0.1598406159844294,
+      "expectedMusic": 0.16666666666666666,
+      "voiceGain": 0.0002827119407866768,
+      "expectedVoice": 0.0
+    },
+    {
+      "seconds": 1.25,
+      "musicGain": 0.490951935097852,
+      "expectedMusic": 0.5,
+      "voiceGain": 0.0003347210669342232,
+      "expectedVoice": 0.0
+    },
+    {
+      "seconds": 1.75,
+      "musicGain": 0.8242901294846795,
+      "expectedMusic": 0.8333333333333334,
+      "voiceGain": 0.15645253583066582,
+      "expectedVoice": 0.16666666666666666
+    },
+    {
+      "seconds": 2.15,
+      "musicGain": 0.9988127104114206,
+      "expectedMusic": 1.0,
+      "voiceGain": 0.4282155614453014,
+      "expectedVoice": 0.4333333333333333
+    },
+    {
+      "seconds": 2.65,
+      "musicGain": 0.9910627473709324,
+      "expectedMusic": 1.0,
+      "voiceGain": 0.7536595729690194,
+      "expectedVoice": 0.7666666666666666
+    },
+    {
+      "seconds": 3.15,
+      "musicGain": 0.9296389285275152,
+      "expectedMusic": 0.925,
+      "voiceGain": 0.9061782116227555,
+      "expectedVoice": 0.9
+    },
+    {
+      "seconds": 3.65,
+      "musicGain": 0.6685670617879677,
+      "expectedMusic": 0.675,
+      "voiceGain": 0.5646889001194944,
+      "expectedVoice": 0.5666666666666668
+    },
+    {
+      "seconds": 4.15,
+      "musicGain": 0.4303655390210286,
+      "expectedMusic": 0.4249999999999998,
+      "voiceGain": 0.24016776702180725,
+      "expectedVoice": 0.2333333333333331
+    },
+    {
+      "seconds": 4.65,
+      "musicGain": 0.1758765540602622,
+      "expectedMusic": 0.17499999999999982,
+      "voiceGain": 0.00027900782457808193,
+      "expectedVoice": 0.0
+    },
+    {
+      "seconds": 4.9,
+      "musicGain": 0.05448930959079832,
+      "expectedMusic": 0.04999999999999982,
+      "voiceGain": 0.00022297338289838822,
+      "expectedVoice": 0.0
+    }
+  ]
+}

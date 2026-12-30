@@ -1,0 +1,14 @@
+{
+  "leadingGapMs": 997,
+  "middleGapMs": 2413,
+  "audioUnchangedByVideoMove": true,
+  "videoUnchangedByAudioMove": true,
+  "audioMoveUndoRedo": true,
+  "finalMusicStarts": [
+    0,
+    5207
+  ],
+  "previewPlayedAcrossMiddleGap": true,
+  "playbackReachedSeconds": 14.9,
+  "placementsSurviveReopen": true
+}

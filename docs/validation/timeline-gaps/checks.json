@@ -1,0 +1,21 @@
+{
+  "flutterFullSuitePassed": 362,
+  "androidJvm": {
+    "tests": 230,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "analysis": "No issues found",
+  "debugBuild": "successful",
+  "apkSha256": "7e3bbb4a27642ae37fd98b0fe980dade68b9403d4961354ef31280160501dc59",
+  "apkBytes": 129300799,
+  "projectSchema": 17,
+  "logs": [
+    "piko-gaps-tests-verified.log",
+    "piko-gaps-analysis-verified.log",
+    "piko-gaps-build.log",
+    "piko-gaps-build-verified.log",
+    "piko-gaps-build-preview-fix.log"
+  ]
+}

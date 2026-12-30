@@ -1,0 +1,247 @@
+import 'motion.dart';
+import 'title_style.dart';
+export 'clip_fx.dart';
+export 'clip_grade.dart';
+export 'effect_stack.dart';
+export 'keyframes.dart';
+export 'motion_presets.dart';
+export 'motion.dart';
+export 'title_style.dart';
+
+/// Static adjustments to source footage; all zeros preserve its color.
+class ClipColor {
+  const ClipColor({
+    this.exposure = 0,
+    this.contrast = 0,
+    this.saturation = 0,
+    this.warmth = 0,
+  });
+  final double exposure, contrast, saturation, warmth;
+
+  void validate() {
+    if (!exposure.isFinite ||
+        exposure < -2 ||
+        exposure > 2 ||
+        [
+          contrast,
+          saturation,
+          warmth,
+        ].any((v) => !v.isFinite || v < -1 || v > 1)) {
+      throw const FormatException('Invalid clip color adjustments.');
+    }
+  }
+
+  ClipColor copyWith({
+    double? exposure,
+    double? contrast,
+    double? saturation,
+    double? warmth,
+  }) => ClipColor(
+    exposure: exposure ?? this.exposure,
+    contrast: contrast ?? this.contrast,
+    saturation: saturation ?? this.saturation,
+    warmth: warmth ?? this.warmth,
+  );
+  Map<String, Object?> toJson() => {
+    'exposure': exposure,
+    'contrast': contrast,
+    'saturation': saturation,
+    'warmth': warmth,
+  };
+  factory ClipColor.fromJson(Map<String, dynamic> json) => ClipColor(
+    exposure: (json['exposure'] as num).toDouble(),
+    contrast: (json['contrast'] as num).toDouble(),
+    saturation: (json['saturation'] as num).toDouble(),
+    warmth: (json['warmth'] as num).toDouble(),
+  );
+}
+
+class ClipTransform {
+  const ClipTransform({
+    this.rotation = 0,
+    this.zoom = 1,
+    this.x = 0,
+    this.y = 0,
+    this.left = 0,
+    this.right = 0,
+    this.top = 0,
+    this.bottom = 0,
+    this.flipHorizontal = false,
+    this.motion,
+  });
+  final int rotation;
+  final double zoom, x, y, left, right, top, bottom;
+  final bool flipHorizontal;
+  final ClipMotion? motion;
+  MotionPose poseAt(int sourceMs) =>
+      motion?.at(sourceMs) ?? MotionPose(zoom: zoom, x: x, y: y);
+
+  void validate([int? sourceDurationMs]) {
+    if (![0, 90, 180, 270].contains(rotation) ||
+        !zoom.isFinite ||
+        zoom < .5 ||
+        zoom > 3 ||
+        [x, y].any((v) => !v.isFinite || v < -1 || v > 1) ||
+        [
+          left,
+          right,
+          top,
+          bottom,
+        ].any((v) => !v.isFinite || v < 0 || v > .45)) {
+      throw const FormatException('Invalid clip transform.');
+    }
+    motion?.validate(sourceDurationMs);
+  }
+
+  ClipTransform copyWith({
+    int? rotation,
+    double? zoom,
+    double? x,
+    double? y,
+    double? left,
+    double? right,
+    double? top,
+    double? bottom,
+    bool? flipHorizontal,
+    ClipMotion? motion,
+    bool removeMotion = false,
+  }) => ClipTransform(
+    rotation: rotation ?? this.rotation,
+    zoom: zoom ?? this.zoom,
+    x: x ?? this.x,
+    y: y ?? this.y,
+    left: left ?? this.left,
+    right: right ?? this.right,
+    top: top ?? this.top,
+    bottom: bottom ?? this.bottom,
+    flipHorizontal: flipHorizontal ?? this.flipHorizontal,
+    motion: removeMotion ? null : motion ?? this.motion,
+  );
+
+  Map<String, Object?> toJson() => {
+    'rotation': rotation,
+    'zoom': zoom,
+    'x': x,
+    'y': y,
+    'left': left,
+    'right': right,
+    'top': top,
+    'bottom': bottom,
+    'flipHorizontal': flipHorizontal,
+    'motion': motion?.toJson(),
+  };
+  factory ClipTransform.fromJson(Map<String, dynamic> json) => ClipTransform(
+    rotation: json['rotation'] as int,
+    zoom: (json['zoom'] as num).toDouble(),
+    x: (json['x'] as num).toDouble(),
+    y: (json['y'] as num).toDouble(),
+    left: (json['left'] as num).toDouble(),
+    right: (json['right'] as num).toDouble(),
+    top: (json['top'] as num).toDouble(),
+    bottom: (json['bottom'] as num).toDouble(),
+    flipHorizontal: json['flipHorizontal'] as bool,
+    motion: json['motion'] == null
+        ? null
+        : ClipMotion.fromJson(Map<String, dynamic>.from(json['motion'] as Map)),
+  );
+}
+
+enum TitleColor {
+  white('White', 0xFFFFFFFF),
+  yellow('Yellow', 0xFFFFDA69),
+  black('Black', 0xFF101010);
+
+  const TitleColor(this.label, this.argb);
+  final String label;
+  final int argb;
+}
+
+/// Source times make title timing reversible across trims, splits and moves.
+class ClipTitle {
+  const ClipTitle({
+    required this.text,
+    required this.sourceInMs,
+    required this.sourceOutMs,
+    this.size = 54,
+    this.x = 0,
+    this.y = .7,
+    this.color = TitleColor.white,
+    this.bold = true,
+    this.background = true,
+    this.look = const TitleLook(),
+  });
+  final String text;
+  final int sourceInMs, sourceOutMs;
+  final double size, x, y;
+  final TitleColor color;
+  final bool bold, background;
+  final TitleLook look;
+
+  void validate(int sourceDurationMs) {
+    if (text.trim().isEmpty ||
+        text.length > 120 ||
+        text.split('\n').length > 3 ||
+        sourceInMs < 0 ||
+        sourceOutMs <= sourceInMs ||
+        sourceOutMs > sourceDurationMs ||
+        !size.isFinite ||
+        size < 24 ||
+        size > 108 ||
+        [x, y].any((v) => !v.isFinite || v < -1 || v > 1)) {
+      throw const FormatException('Invalid title text, timing, or style.');
+    }
+    look.validate();
+  }
+
+  ClipTitle copyWith({
+    String? text,
+    int? sourceInMs,
+    int? sourceOutMs,
+    double? size,
+    double? x,
+    double? y,
+    TitleColor? color,
+    bool? bold,
+    bool? background,
+    TitleLook? look,
+  }) => ClipTitle(
+    text: text ?? this.text,
+    sourceInMs: sourceInMs ?? this.sourceInMs,
+    sourceOutMs: sourceOutMs ?? this.sourceOutMs,
+    size: size ?? this.size,
+    x: x ?? this.x,
+    y: y ?? this.y,
+    color: color ?? this.color,
+    bold: bold ?? this.bold,
+    background: background ?? this.background,
+    look: look ?? this.look,
+  );
+  Map<String, Object?> toJson() => {
+    'text': text,
+    'sourceInMs': sourceInMs,
+    'sourceOutMs': sourceOutMs,
+    'size': size,
+    'x': x,
+    'y': y,
+    'color': color.name,
+    'bold': bold,
+    'background': background,
+    'look': look.toJson(),
+  };
+  factory ClipTitle.fromJson(Map<String, dynamic> json) => ClipTitle(
+    text: json['text'] as String,
+    sourceInMs: json['sourceInMs'] as int,
+    sourceOutMs: json['sourceOutMs'] as int,
+    size: (json['size'] as num).toDouble(),
+    x: (json['x'] as num).toDouble(),
+    y: (json['y'] as num).toDouble(),
+    color: TitleColor.values.byName(json['color'] as String),
+    bold: json['bold'] as bool,
+    background: json['background'] as bool,
+    look: TitleLook.fromJson(
+      json['look'] == null
+          ? null
+          : Map<String, dynamic>.from(json['look'] as Map),
+    ),
+  );
+}

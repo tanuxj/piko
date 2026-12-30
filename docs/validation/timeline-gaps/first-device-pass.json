@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 17,
+  "id": "timeline-gaps-qa-20261229",
+  "name": "Timeline Drag QA",
+  "frame": "landscape",
+  "createdAt": "2026-12-20T06:50:56.136219Z",
+  "updatedAt": "2026-12-29T17:32:58.430417Z",
+  "assets": [
+    {
+      "id": "6630b2b7136b1-86b3e60",
+      "name": "1000000018.mp4",
+      "path": "/data/user/0/app.piko.piko/app_flutter/piko/projects/timeline-gaps-qa-20261229/media/6630b2b7136b1-86b3e60.mp4",
+      "durationMs": 4037,
+      "width": 1280,
+      "height": 720,
+      "thumbnailPath": "/data/user/0/app.piko.piko/app_flutter/piko/projects/timeline-gaps-qa-20261229/media/6630b2b7136b1-86b3e60.jpg",
+      "kind": "video"
+    },
+    {
+      "id": "6630b2b7e93f8-73d0fa76",
+      "name": "1000000019.mp4",
+      "path": "/data/user/0/app.piko.piko/app_flutter/piko/projects/timeline-gaps-qa-20261229/media/6630b2b7e93f8-73d0fa76.mp4",
+      "durationMs": 7541,
+      "width": 1280,
+      "height": 720,
+      "thumbnailPath": "/data/user/0/app.piko.piko/app_flutter/piko/projects/timeline-gaps-qa-20261229/media/6630b2b7e93f8-73d0fa76.jpg",
+      "kind": "video"
+    },
+    {
+      "id": "6630b2de91dec-1b346c2c",
+      "name": "piko-audio-test.wav",
+      "path": "/data/user/0/app.piko.piko/app_flutter/piko/projects/timeline-gaps-qa-20261229/media/6630b2de91dec-1b346c2c.wav",
+      "durationMs": 12000,
+      "width": 0,
+      "height": 0,
+      "thumbnailPath": null,
+      "kind": "audio"
+    },
+    {
+      "id": "6630c6eeeb110-3a963a0c",
+      "name": "Voice take.m4a",
+      "path": "/data/user/0/app.piko.piko/app_flutter/piko/projects/timeline-gaps-qa-20261229/media/6630c6eeeb110-3a963a0c.m4a",
+      "durationMs": 4373,
+      "width": 0,
+      "height": 0,
+      "thumbnailPath": null,
+      "kind": "audio"
+    },
+    {
+      "id": "663c85c0ba022-3fd6795e",
+      "name": "1000000085.mp4",
+      "path": "/data/user/0/app.piko.piko/app_flutter/piko/projects/timeline-gaps-qa-20261229/media/663c85c0ba022-3fd6795e.mp4",
+      "durationMs": 3700,
+      "width": 1080,
+      "height": 1350,
+      "thumbnailPath": "/data/user/0/app.piko.piko/app_flutter/piko/projects/timeline-gaps-qa-20261229/media/663c85c0ba022-3fd6795e.jpg",
+      "kind": "video"
+    }
+  ],
+  "clips": [
+    {
+      "id": "6630b2b8155e5-423f44a9",
+      "assetId": "6630b2b7e93f8-73d0fa76",
+      "sourceInMs": 0,
+      "sourceOutMs": 7541,
+      "gapBeforeMs": 997,
+      "transform": {
+        "rotation": 0,
+        "zoom": 1.2,
+        "x": 0.15,
+        "y": 0.0,
+        "left": 0.0,
+        "right": 0.0,
+        "top": 0.0,
+        "bottom": 0.0,
+        "flipHorizontal": false,
+        "motion": {
+          "sourceInMs": 0,
+          "sourceOutMs": 7541,
+          "start": {
+            "zoom": 1.2,
+            "x": 0.15,
+            "y": 0.0
+          },
+          "end": {
+            "zoom": 1.2,
+            "x": -0.15,
+            "y": 0.0
+          }
+        }
+      },
+      "color": {
+        "exposure": 0.0,
+        "contrast": 0.0,
+        "saturation": 0.0,
+        "warmth": 0.0
+      },
+      "title": null,
+      "speed": 1.0
+    },
+    {
+      "id": "6630b2b8155a2-656c9fda",
+      "assetId": "6630b2b7136b1-86b3e60",
+      "sourceInMs": 0,
+      "sourceOutMs": 4037,
+      "gapBeforeMs": 1986,
+      "transform": {
+        "rotation": 0,
+        "zoom": 1.0,
+        "x": 0.0,
+        "y": 0.0,
+        "left": 0.0,
+        "right": 0.0,
+        "top": 0.0,
+        "bottom": 0.0,
+        "flipHorizontal": false,
+        "motion": null
+      },
+      "color": {
+        "exposure": 0.0,
+        "contrast": 0.0,
+        "saturation": 0.0,
+        "warmth": 0.0
+      },
+      "title": null,
+      "speed": 1.0
+    }
+  ],
+  "transitions": [],
+  "audioClips": [
+    {
+      "id": "drag-audio-a",
+      "assetId": "6630b2de91dec-1b346c2c",
+      "sourceInMs": 0,
+      "sourceOutMs": 2000,
+      "startMs": 0,
+      "volume": 0.7,
+      "fadeInMs": 0,
+      "fadeOutMs": 0,
+      "envelope": null
+    },
+    {
+      "id": "drag-audio-b",
+      "assetId": "6630b2de91dec-1b346c2c",
+      "sourceInMs": 2000,
+      "sourceOutMs": 4000,
+      "startMs": 4000,
+      "volume": 0.7,
+      "fadeInMs": 0,
+      "fadeOutMs": 0,
+      "envelope": null
+    }
+  ],
+  "voiceClips": [],
+  "originalAudioVolume": 0.0,
+  "ducking": {
+    "enabled": false,
+    "strength": "medium"
+  },
+  "overlays": [],
+  "captions": {
+    "style": {
+      "size": 44.0,
+      "color": "white",
+      "bold": true,
+      "background": true,
+      "y": 0.78
+    },
+    "captions": []
+  }
+}
