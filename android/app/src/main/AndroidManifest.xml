@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Only used to download an offline language pack when the user asks for auto captions. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="Piko"
         android:allowBackup="false"

@@ -7,6 +7,7 @@ import '../domain/export_options.dart';
 import '../domain/freeze_frame.dart';
 import '../domain/scopes.dart';
 import '../domain/sound_library.dart';
+import '../application/auto_captions.dart' show SpeechResult;
 import 'sound_files.dart';
 import 'waveforms.dart';
 
@@ -343,6 +344,77 @@ class NativeMedia {
     );
   }
 
+  // --- Offline speech recognition for auto captions ---
+
+  Future<List<SpeechModelInfo>> speechModels() async {
+    final list = await _channel.invokeListMethod<Map>('speechModels') ?? [];
+    return [
+      for (final m in list)
+        SpeechModelInfo(
+          id: m['id'] as String,
+          label: m['label'] as String,
+          bytes: (m['bytes'] as num).toInt(),
+          installed: m['installed'] as bool,
+        ),
+    ];
+  }
+
+  /// Downloads a language pack once; [onProgress] gets 0..1. Throws [SpeechCancelled] when cancelled.
+  Future<void> downloadSpeechModel(
+    String id, {
+    required void Function(double progress) onProgress,
+  }) async {
+    final sub = events
+        .where((e) => e['type'] == 'speechModel' && e['id'] == id)
+        .listen((e) => onProgress((e['progress'] as num).toDouble()));
+    try {
+      await _channel.invokeMethod<void>('downloadSpeechModel', {'id': id});
+    } on PlatformException catch (e) {
+      if (e.code == 'CANCELLED') throw const SpeechCancelled();
+      rethrow;
+    } finally {
+      await sub.cancel();
+    }
+  }
+
+  Future<void> deleteSpeechModel(String id) =>
+      _channel.invokeMethod<void>('deleteSpeechModel', {'id': id});
+
+  Future<void> cancelSpeech() => _channel.invokeMethod<void>('cancelSpeech');
+
+  /// Listens to the part of [path] between [startMs] and [endMs]. A file with no sound gives an empty result.
+  Future<SpeechResult> transcribe(
+    String path,
+    int startMs,
+    int endMs, {
+    required String languageId,
+    required void Function(double progress) onProgress,
+  }) async {
+    final sub = events
+        .where((e) => e['type'] == 'speech')
+        .listen((e) => onProgress((e['progress'] as num).toDouble()));
+    try {
+      final r = await _channel.invokeMapMethod<String, dynamic>('transcribe', {
+        'id': languageId,
+        'path': path,
+        'startMs': startMs,
+        'endMs': endMs,
+      });
+      if (r == null) return const SpeechResult(0, []);
+      return SpeechResult(((r['offsetUs'] as num) / 1000).round(), [
+        for (final s in r['results'] as List) s as String,
+      ]);
+    } on PlatformException catch (e) {
+      if (e.code == 'CANCELLED') throw const SpeechCancelled();
+      if ((e.message ?? '').contains('no sound')) {
+        return const SpeechResult(0, []);
+      }
+      rethrow;
+    } finally {
+      await sub.cancel();
+    }
+  }
+
   /// Copies the whole audio track of [source] into a new project-owned M4A without re-encoding it.
   Future<MediaAsset> extractAudio({
     required MediaAsset source,
@@ -507,4 +579,22 @@ class NativeMedia {
 
   Future<void> share(String uri, {bool audio = false}) =>
       _channel.invokeMethod('share', {'uri': uri, if (audio) 'audio': true});
+}
+
+/// A language pack for offline captions.
+class SpeechModelInfo {
+  const SpeechModelInfo({
+    required this.id,
+    required this.label,
+    required this.bytes,
+    required this.installed,
+  });
+  final String id, label;
+  final int bytes;
+  final bool installed;
+  String get sizeLabel => '${(bytes / 1048576).round()} MB';
+}
+
+class SpeechCancelled implements Exception {
+  const SpeechCancelled();
 }

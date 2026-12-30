@@ -61,4 +61,6 @@ dependencies {
     implementation("androidx.media3:media3-effect:$media3Version")
     implementation("androidx.media3:media3-exoplayer:$media3Version")
     implementation("androidx.media3:media3-ui:$media3Version")
+    // Offline speech recognition for auto captions (Apache 2.0). Models are downloaded on request.
+    implementation("com.alphacephei:vosk-android:0.3.47")
 }

@@ -15,6 +15,7 @@ import '../media/waveforms.dart';
 import '../domain/export_options.dart';
 import '../domain/freeze_frame.dart';
 import 'theme.dart';
+import 'auto_captions_sheet.dart';
 import 'captions_sheet.dart';
 import 'silence_sheet.dart';
 import '../domain/silence.dart';
@@ -913,10 +914,25 @@ class _EditorScreenState extends State<EditorScreen>
         editor: _editor,
         playheadMs: _positionMs,
         onImportSrt: _importSrt,
+        onAutoCaptions: _media.supported ? _autoCaptions : null,
         onSeek: (ms) {
           setState(() => _positionMs = ms.clamp(0, _editor.project.durationMs));
           _run(() => _media.seek(_positionMs));
         },
+      ),
+    );
+  }
+
+  Future<void> _autoCaptions() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      isDismissible: false,
+      builder: (_) => AutoCaptionsSheet(
+        editor: _editor,
+        engine: NativeSpeechEngine(_media),
       ),
     );
   }

@@ -13,11 +13,15 @@ class CaptionsSheet extends StatelessWidget {
     required this.playheadMs,
     required this.onImportSrt,
     required this.onSeek,
+    this.onAutoCaptions,
   });
   final EditorController editor;
   final int playheadMs;
   final Future<void> Function() onImportSrt;
   final ValueChanged<int> onSeek;
+
+  /// Opens the auto-caption sheet; null hides the button (no speech engine on this platform).
+  final VoidCallback? onAutoCaptions;
 
   String _t(int ms) => '${(ms / 1000).toStringAsFixed(1)}s';
 
@@ -176,7 +180,17 @@ class CaptionsSheet extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 4,
                     children: [
-                      FilledButton.icon(
+                      if (onAutoCaptions != null)
+                        FilledButton.icon(
+                          key: const Key('auto-captions'),
+                          onPressed: onAutoCaptions,
+                          icon: const Icon(
+                            Icons.auto_awesome_rounded,
+                            size: 18,
+                          ),
+                          label: const Text('Auto captions'),
+                        ),
+                      FilledButton.tonalIcon(
                         onPressed: () => _edit(context, null),
                         icon: const Icon(Icons.add, size: 18),
                         label: Text('Add at ${_t(playheadMs)}'),

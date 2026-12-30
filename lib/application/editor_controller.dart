@@ -12,6 +12,8 @@ import '../domain/clip_cut.dart';
 import '../domain/video_placement.dart';
 import '../domain/freeze_frame.dart';
 import '../domain/silence.dart';
+import '../domain/transcript.dart';
+import 'auto_captions.dart';
 import '../domain/beats.dart';
 import '../ai/edit_plan.dart';
 
@@ -1549,6 +1551,20 @@ class EditorController extends ChangeNotifier {
         if (c.id != id) c,
     ]),
   );
+
+  /// Adds caption lines made by speech recognition as one undo step; returns how many were added.
+  int addGeneratedCaptions(List<CaptionLine> lines, {required bool replace}) {
+    final next = captionTrackFromLines(
+      project.captions,
+      lines,
+      project.durationMs,
+      newId,
+      replace: replace,
+    );
+    final before = replace ? 0 : project.captions.captions.length;
+    _setCaptions(next);
+    return next.captions.length - before;
+  }
 
   void clearCaptions() => _setCaptions(project.captions.replace(const []));
 

@@ -66,6 +66,9 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
     private val exportThread = HandlerThread("PikoExport").apply { start() }
     private val exportHandler = Handler(exportThread.looper)
     private val worker = Executors.newSingleThreadExecutor()
+    /** Speech work is long, so it gets its own thread and never queues behind waveforms or reversing. */
+    private val speechWorker = Executors.newSingleThreadExecutor()
+    private val speechCancel = java.util.concurrent.atomic.AtomicBoolean(false)
     private val waveforms=WaveformService(activity.cacheDir)
     private var sink: EventChannel.EventSink? = null
     private var player: CompositionPlayer? = null
@@ -216,6 +219,58 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
                         } catch (error: Exception) {
                             target.delete()
                             handler.post { if (!disposed) result.error("EXTRACT_ERROR", error.message ?: "Audio extraction failed.", null) }
+                        }
+                    }
+                }
+                "speechModels" -> {
+                    val root = activity.filesDir
+                    result.success(SpeechModels.all.map {
+                        mapOf("id" to it.id, "label" to it.label, "bytes" to it.bytes, "installed" to SpeechModels.installed(root, it))
+                    })
+                }
+                "deleteSpeechModel" -> {
+                    SpeechModels.delete(activity.filesDir, SpeechModels.find(requireNotNull(call.argument<String>("id"))))
+                    result.success(null)
+                }
+                "cancelSpeech" -> { speechCancel.set(true); result.success(null) }
+                "downloadSpeechModel" -> {
+                    val model = SpeechModels.find(requireNotNull(call.argument<String>("id")))
+                    speechCancel.set(false)
+                    speechWorker.execute {
+                        try {
+                            SpeechModels.download(activity.filesDir, model, speechCancel) { p ->
+                                handler.post { emit(mapOf("type" to "speechModel", "id" to model.id, "progress" to p.toDouble())) }
+                            }
+                            handler.post { if (!disposed) result.success(null) }
+                        } catch (error: SpeechDecoder.CancelledException) {
+                            handler.post { if (!disposed) result.error("CANCELLED", "Cancelled.", null) }
+                        } catch (error: Exception) {
+                            handler.post { if (!disposed) result.error("SPEECH_ERROR", error.message ?: "The language pack could not be downloaded.", null) }
+                        }
+                    }
+                }
+                "transcribe" -> {
+                    check(exportResult == null) { "Finish export before making captions." }
+                    val model = SpeechModels.find(requireNotNull(call.argument<String>("id")))
+                    check(SpeechModels.installed(activity.filesDir, model)) { "Download the ${model.label} language pack first." }
+                    val source = ownedFile(requireNotNull(call.argument<String>("path")))
+                    val startMs = requireNotNull(call.argument<Number>("startMs")).toLong()
+                    val endMs = requireNotNull(call.argument<Number>("endMs")).toLong()
+                    require(startMs >= 0 && endMs > startMs) { "Choose a part of the clip to listen to." }
+                    speechCancel.set(false)
+                    speechWorker.execute {
+                        try {
+                            val transcript = SpeechTranscriber.transcribe(
+                                SpeechModels.dir(activity.filesDir, model), source,
+                                startMs * 1000, endMs * 1000, speechCancel,
+                            ) { p -> handler.post { emit(mapOf("type" to "speech", "progress" to p.toDouble())) } }
+                            handler.post {
+                                if (!disposed) result.success(mapOf("offsetUs" to transcript.offsetUs, "results" to transcript.results))
+                            }
+                        } catch (error: SpeechDecoder.CancelledException) {
+                            handler.post { if (!disposed) result.error("CANCELLED", "Cancelled.", null) }
+                        } catch (error: Throwable) {
+                            handler.post { if (!disposed) result.error("SPEECH_ERROR", error.message ?: "The speech could not be recognised.", null) }
                         }
                     }
                 }
@@ -940,6 +995,8 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
             try { cancelExport() }
             finally {
                 worker.shutdown()
+                speechCancel.set(true)
+                speechWorker.shutdown()
                 exportThread.quitSafely()
             }
         }

@@ -316,3 +316,14 @@ The Keyframes tool (and Audio automation: volume/pan) now has a DaVinci-style va
 - The old diamond strip, prev/next/add/remove buttons, auto-key, copy/paste and easing chips are still there.
 - Tests: `test/key_graph_test.dart` (7: view fit, tap, drag, clamping, hold-to-add, handle drag, no scroll while dragging). Flutter total 443. Checked on the emulator with real touch input (add points, drag one, preview follows). Not run on the phone.
 - Not built: multi-select / box select, zoom and pan of the graph, showing several properties on one graph, per-point handle tangents for non-Bezier eases.
+
+## Built: Auto captions / speech-to-text (2026-12-30)
+
+Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen to (video sound, voiceover, music/audio tracks), optionally drop filler words ("um", "uh"; English), and Piko writes the words as caption lines. Replace the current captions or only fill the gaps between them. One undo step.
+
+- Engine: offline Vosk (`com.alphacephei:vosk-android:0.3.47`, Apache 2.0), small models. **Recognition runs on the phone; no audio leaves it.** 14 languages (English US/India, Hindi, Spanish, French, German, Portuguese, Italian, Russian, Turkish, Dutch, Japanese, Korean, Chinese), 31-87 MB each.
+- Language packs are downloaded once, on a tap, from alphacephei.com, checked against a pinned MD5 and unpacked into app storage (`filesDir/stt/<id>`). This adds the **INTERNET permission** (used only for that download).
+- Pipeline: `SpeechDecoder` streams the used part of a clip (MediaCodec) -> `SpeechResampler` (any rate/channels -> 16 kHz mono) -> `SpeechTranscriber` (Vosk, word timestamps) -> raw JSON to Dart -> `parseSpeechResults` -> `groupWords` (new line on a pause, at ~34 characters or 3.5 s; avoids ending a line on "a/the/to"; sentence case) -> `mergeLines` -> captions. Source time maps to the timeline through the clip's start and speed (`captionJobs`).
+- Tests: Kotlin 12 new (resampler, model registry/unzip safety), Dart 20 (`auto_captions_test.dart`: parsing, grouping, mapping with speed, generation, cancel, gap-filling, undo, the sheet with a fake engine). Totals: Flutter 463, Kotlin 277.
+- Checked on the emulator in the real app: downloaded the English pack in the app (progress, MD5, unpack), generated captions from a 12.8 s clip with synthesised speech. 7 lines came out; word starts matched the audio onsets within ~0.1 s ("Welcome" 1.9 vs 1.96, "Today" 4.0 vs 4.02, "Thanks" 11.0 vs 11.02). The small model misheard "effects and" as "affects vex and".
+- Limits: the small models are noticeably less accurate than cloud ones (accents, noise, music under speech); no punctuation or speaker labels; no translation / bilingual captions; line-level timing only (no karaoke word highlight yet; word times are available in the recogniser output); the whole clip is not split if two sources speak over each other (the later line is trimmed). Not run on the real phone.
