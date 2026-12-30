@@ -46,6 +46,7 @@ class NativeMedia {
           'sourceDurationMs': project.assetOfOverlay(layer).durationMs,
           'sourceWidth': project.assetOfOverlay(layer).width,
           'sourceHeight': project.assetOfOverlay(layer).height,
+          'kind': project.assetOfOverlay(layer).kind.name,
         },
     ],
     for (final voice in [false, true])
@@ -155,6 +156,35 @@ class NativeMedia {
     projectDirectory: projectDirectory,
     kind: MediaKind.video,
   );
+
+  /// Imports a photo or PNG. It is held like a still: ten seconds at most, shown for less on the timeline.
+  Future<MediaAsset> importPhoto({
+    required String sourcePath,
+    required String name,
+    required Directory projectDirectory,
+  }) => importMedia(
+    sourcePath: sourcePath,
+    name: name,
+    projectDirectory: projectDirectory,
+    kind: MediaKind.image,
+  );
+
+  /// Picks the right import for a file chosen from the gallery, by its name.
+  Future<MediaAsset> importVisual({
+    required String sourcePath,
+    required String name,
+    required Directory projectDirectory,
+  }) => isPhotoName(name)
+      ? importPhoto(
+          sourcePath: sourcePath,
+          name: name,
+          projectDirectory: projectDirectory,
+        )
+      : importVideo(
+          sourcePath: sourcePath,
+          name: name,
+          projectDirectory: projectDirectory,
+        );
 
   Future<MediaAsset> importMedia({
     required String sourcePath,
@@ -345,6 +375,70 @@ class NativeMedia {
       projectDirectory: projectDirectory,
       kind: MediaKind.audio,
     );
+  }
+
+  // --- The phone's text-to-speech voices ("AI voiceover") ---
+
+  Future<List<TtsVoice>> ttsVoices() async {
+    final list = await _channel.invokeListMethod<Map>('ttsVoices') ?? [];
+    return [
+      for (final v in list)
+        TtsVoice(
+          name: v['name'] as String,
+          tag: v['tag'] as String,
+          label: v['label'] as String,
+          offline: v['offline'] as bool,
+          quality: (v['quality'] as num).toInt(),
+        ),
+    ];
+  }
+
+  /// Speaks [text] aloud as a preview. Completes when it has finished or been stopped.
+  Future<void> ttsSpeak(
+    String text, {
+    String? voice,
+    double rate = 1,
+    double pitch = 1,
+  }) => _channel.invokeMethod<void>('ttsSpeak', {
+    'text': text,
+    'voice': voice,
+    'rate': rate,
+    'pitch': pitch,
+  });
+
+  Future<void> ttsStop() => _channel.invokeMethod<void>('ttsStop');
+
+  /// Turns [text] into a project-owned audio asset spoken by [voice].
+  Future<MediaAsset> synthesizeVoice({
+    required String text,
+    required String name,
+    required Directory projectDirectory,
+    String? voice,
+    double rate = 1,
+    double pitch = 1,
+  }) async {
+    final scratch = await Directory('${projectDirectory.path}/tmp')
+        .create(recursive: true);
+    final target = File('${scratch.path}/${newId()}.wav');
+    try {
+      await _ordered<void>(() async {
+        await _channel.invokeMethod<void>('ttsSynthesize', {
+          'text': text,
+          'voice': voice,
+          'rate': rate,
+          'pitch': pitch,
+          'targetPath': target.path,
+        });
+      });
+      return await importMedia(
+        sourcePath: target.path,
+        name: name,
+        projectDirectory: projectDirectory,
+        kind: MediaKind.audio,
+      );
+    } finally {
+      if (await target.exists()) await target.delete();
+    }
   }
 
   // --- Offline speech recognition for auto captions ---
@@ -600,4 +694,35 @@ class SpeechModelInfo {
 
 class SpeechCancelled implements Exception {
   const SpeechCancelled();
+}
+
+/// A voice the phone can speak with.
+class TtsVoice {
+  const TtsVoice({
+    required this.name,
+    required this.tag,
+    required this.label,
+    required this.offline,
+    required this.quality,
+  });
+  final String name, tag, label;
+
+  /// Works without internet.
+  final bool offline;
+  final int quality;
+}
+
+/// Whether a gallery file is a picture (by extension): JPG, PNG, WebP, HEIC or BMP.
+bool isPhotoName(String name) {
+  final dot = name.lastIndexOf('.');
+  if (dot < 0) return false;
+  return const {
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+    'heic',
+    'heif',
+    'bmp',
+  }.contains(name.substring(dot + 1).toLowerCase());
 }

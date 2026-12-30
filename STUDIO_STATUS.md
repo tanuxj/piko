@@ -346,3 +346,22 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
 - Tests: `test/stickers_test.dart` (13), `StickerPlanTest` (8). Totals: 488 Flutter, 293 Kotlin, all passing.
 - Checked on the emulator: add, drag, turn 93 degrees; outline and drawn heart agree.
 - Not done: stickers are not drawn on the timeline (edit them from the panel); no image/PNG stickers (overlays are video only); export of stickers not inspected frame by frame.
+
+## Built: Text to speech (2026-12-31)
+- Audio menu → "Text to speech": script, voice list, speed and pitch, Listen, and Add to timeline (renders a WAV with Android `TextToSpeech` and imports it as an audio asset). `SpeechSynth.kt`, `text_to_speech_sheet.dart`.
+- **Not verified:** real speech. The emulator has no TTS engine, so only the "no voices installed" path was checked. Voice quality depends on the phone's engine.
+
+## Limit: blend modes (2026-12-31)
+- Not buildable. Media3 `media3-effect` 1.11.1 has no blend classes, so Multiply/Screen/etc. would need Media3's compositor replaced. Opacity and masks work as before.
+
+## Built: 19 more fonts + 8 text templates (2026-12-31)
+- 33 bundled fonts in total (all OFL/Apache, listed in `assets/fonts/LICENSES.txt`). New templates: retro, comic, ice, fire, film, sticker, bubble, bold.
+- Checked on the emulator: the Font tab lists them and Bungee Shade renders. Not looked at on the phone.
+
+## Built: Bilingual captions (2026-12-31)
+- Each caption can have a second line (translation) in its own colour, imported from a second SRT or typed per caption. Matching is by best time overlap. Preview and export draw it below the caption (above it when there is no room).
+- Not built: automatic translation (needs an online or ML Kit model). Import a translated SRT instead.
+
+## Built: Photos and image overlays (2026-12-31)
+- Media and Overlay now accept photos (JPG, PNG, WebP, HEIC, BMP; not GIF). A photo is a virtual 10 s still, added at 4 s and lengthened up to 10 s. PNG transparency is kept, so a PNG works as a logo or sticker layer. EXIF turn is applied. Photo layers hide the Sound tool; audio-only export skips rows of photos.
+- Tests: `photos_test.dart` (5), Kotlin overlay `kind` test. Emulator: a half-transparent PNG imported as an overlay, appeared on V2 for 4 s and showed in the preview. **Not checked:** export of a photo overlay frame by frame, HEIC on a phone.

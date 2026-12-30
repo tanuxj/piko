@@ -696,8 +696,10 @@ class PikoProject {
     }
     for (final layer in overlays) {
       final asset = assetMap[layer.assetId];
-      if (asset == null || asset.kind != MediaKind.video) {
-        throw const FormatException('An overlay needs a video asset.');
+      if (asset == null || asset.kind == MediaKind.audio) {
+        throw const FormatException(
+          'An overlay needs a video or picture asset.',
+        );
       }
       layer.validate(
         durationMs: asset.durationMs,

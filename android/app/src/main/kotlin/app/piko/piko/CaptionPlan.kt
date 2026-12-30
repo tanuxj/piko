@@ -69,6 +69,71 @@ object CaptionPlan {
     }
 
     /**
+     * The second line of bilingual captions: one spec per caption that has a translation, in the translation colour,
+     * a little smaller, placed under the caption (above it when the caption sits at the bottom edge).
+     * [canvasWidth]/[canvasHeight] are the rendered canvas in pixels and [scale] the text scale (see PreviewCanvas).
+     */
+    fun readTranslations(value: Any?, videoDurationUs: Long, canvasWidth: Int, canvasHeight: Int, scale: Float): List<TitleSpec> {
+        if (value == null) return emptyList()
+        @Suppress("UNCHECKED_CAST")
+        val track = value as? Map<String, Any?> ?: throw IllegalArgumentException("Invalid captions.")
+        @Suppress("UNCHECKED_CAST")
+        val style = track["style"] as? Map<String, Any?> ?: throw IllegalArgumentException("Invalid caption style.")
+        @Suppress("UNCHECKED_CAST")
+        val cues = track["captions"] as? List<Map<String, Any?>> ?: throw IllegalArgumentException("Invalid captions.")
+        val size = (style["size"] as Number).toFloat()
+        val y = (style["y"] as Number).toFloat()
+        val bold = style["bold"] as Boolean
+        val background = style["background"] as Boolean
+        val mode = style["mode"] as? String ?: "line"
+        require(mode in MODES) { "Invalid caption effect." }
+        val colour = ((style["translationColor"] as? Number)?.toLong() ?: DEFAULT_HIGHLIGHT)
+        val baseLook = TitleLook.fromMap(style["look"])
+        val look = (if (mode == "line") baseLook else baseLook.copy(animIn = "none", animOut = "none")).copy(colorArgb = colour)
+        val secondSize = (size * 0.78f).coerceAtLeast(24f)
+        var previousEnd = 0L
+        val specs = mutableListOf<TitleSpec>()
+        for (cue in cues.sortedBy { (it["startMs"] as Number).toLong() }) {
+            val text = (cue["translation"] as? String)?.takeIf { it.isNotBlank() } ?: continue
+            val startMs = (cue["startMs"] as Number).toLong()
+            val endMs = (cue["endMs"] as Number).toLong()
+            require(startMs >= 0 && endMs - startMs >= 100 && text.length <= 120) { "Invalid caption translation." }
+            require(startMs * 1000 >= previousEnd) { "Captions must not overlap." }
+            previousEnd = endMs * 1000
+            val a = startMs * 1000
+            val b = minOf(endMs * 1000, videoDurationUs)
+            if (b <= a) continue
+            val first = cue["text"] as String
+            val ty = secondLineY(y, size * scale, linesOf(first, size * scale, canvasWidth), secondSize * scale,
+                linesOf(text, secondSize * scale, canvasWidth), canvasHeight)
+            specs.add(TitleSpec(TitleWindow(a, b), text, secondSize, 0f, ty, "white", bold, background, look))
+        }
+        return specs
+    }
+
+    /** How many lines [text] takes: its own line breaks plus an estimate of wrapping at 88% of the width. */
+    fun linesOf(text: String, sizePx: Float, canvasWidth: Int): Int {
+        val perLine = ((canvasWidth * 0.88f) / (sizePx * 0.5f)).toInt().coerceAtLeast(4)
+        return text.split('\n').sumOf { ((it.length + perLine - 1) / perLine).coerceAtLeast(1) }.coerceIn(1, 6)
+    }
+
+    /**
+     * Title positions hug the frame edge (see PikoTitleOverlay), so a vertical position [y] puts the centre of a text
+     * of height h at y * (0.45 H - h / 2) pixels from the middle. This finds the position that puts the second line
+     * just below the first, or just above it when there is no room below.
+     */
+    fun secondLineY(y: Float, sizePx: Float, lines: Int, secondPx: Float, secondLines: Int, canvasHeight: Int): Float {
+        val h1 = lines * sizePx * 1.3f
+        val h2 = secondLines * secondPx * 1.3f
+        val gap = sizePx * 0.08f
+        val half = 0.45f * canvasHeight
+        val centre = y * (half - h1 / 2)
+        val below = (centre + (h1 + h2) / 2 + gap) / (half - h2 / 2)
+        if (below <= 0.95f) return below.coerceIn(-0.95f, 0.95f)
+        return ((centre - (h1 + h2) / 2 - gap) / (half - h2 / 2)).coerceIn(-0.95f, 0.95f)
+    }
+
+    /**
      * The words of a caption with their start times: the recognised ones when the caption has them,
      * otherwise the text spread over the caption in proportion to word length.
      */

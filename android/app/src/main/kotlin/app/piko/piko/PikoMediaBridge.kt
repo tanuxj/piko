@@ -68,6 +68,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
     private val worker = Executors.newSingleThreadExecutor()
     /** Speech work is long, so it gets its own thread and never queues behind waveforms or reversing. */
     private val speechWorker = Executors.newSingleThreadExecutor()
+    private val synth = SpeechSynth(activity)
     private val speechCancel = java.util.concurrent.atomic.AtomicBoolean(false)
     private val waveforms=WaveformService(activity.cacheDir)
     private var sink: EventChannel.EventSink? = null
@@ -220,6 +221,30 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
                             target.delete()
                             handler.post { if (!disposed) result.error("EXTRACT_ERROR", error.message ?: "Audio extraction failed.", null) }
                         }
+                    }
+                }
+                "ttsVoices" -> {
+                    synth.voices { list ->
+                        if (disposed) return@voices
+                        if (list == null) result.error("TTS_ERROR", "This phone has no text-to-speech engine installed.", null)
+                        else result.success(list.map { mapOf("name" to it.name, "tag" to it.tag, "label" to it.label, "offline" to it.offline, "quality" to it.quality) })
+                    }
+                }
+                "ttsSpeak" -> {
+                    synth.speak(requireNotNull(call.argument<String>("text")), call.argument<String>("voice"),
+                        (call.argument<Number>("rate") ?: 1.0).toFloat(), (call.argument<Number>("pitch") ?: 1.0).toFloat()) { error ->
+                        if (!disposed) { if (error == null) result.success(null) else result.error("TTS_ERROR", error.message ?: "The voice could not speak.", null) }
+                    }
+                }
+                "ttsStop" -> { synth.stop(); result.success(null) }
+                "ttsSynthesize" -> {
+                    check(exportResult == null) { "Finish export before making a voice." }
+                    val target = ownedFile(requireNotNull(call.argument<String>("targetPath")))
+                    synth.synthesize(requireNotNull(call.argument<String>("text")), call.argument<String>("voice"),
+                        (call.argument<Number>("rate") ?: 1.0).toFloat(), (call.argument<Number>("pitch") ?: 1.0).toFloat(), target) { error ->
+                        if (disposed) { target.delete(); return@synthesize }
+                        if (error == null && target.isFile && target.length() > 44) result.success(null)
+                        else { target.delete(); result.error("TTS_ERROR", error?.message ?: "The voice produced no sound.", null) }
                     }
                 }
                 "speechModels" -> {
@@ -472,6 +497,17 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
         val file = ownedFile(requireNotNull(call.argument<String>("path")))
         val thumbnail = ownedFile(requireNotNull(call.argument<String>("thumbnailPath")))
         val audioOnly = call.argument<String>("kind") == "audio"
+        if (call.argument<String>("kind") == "image") {
+            worker.execute {
+                try {
+                    val details = PhotoProbe.read(file, thumbnail)
+                    handler.post { if (!disposed) result.success(details) }
+                } catch (error: Exception) {
+                    handler.post { if (!disposed) result.error("UNSUPPORTED_MEDIA", error.message ?: "This picture could not be read.", null) }
+                }
+            }
+            return
+        }
         worker.execute {
             try {
                 val metadata = MediaMetadataRetriever()
@@ -561,7 +597,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
                 }
             }
             val mediaBuilder = MediaItem.Builder().setUri(Uri.fromFile(file))
-            if (source.image) mediaBuilder.setImageDurationMs(source.selectedDurationMs).setMimeType("image/png")
+            if (source.image) mediaBuilder.setImageDurationMs(source.selectedDurationMs).setMimeType(PhotoProbe.mimeFor(file))
             else mediaBuilder.setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
                 .setStartPositionMs(sourceIn).setEndPositionMs(sourceOut).build())
             val media = mediaBuilder.build()
@@ -620,12 +656,27 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
         }.filterNotNull().toMutableList()
         val overlayRows = OverlayPlan.rows(overlays)
         for ((position, row) in overlayRows.withIndex()) {
+            // A row of nothing but photos has no sound, and a sequence of nothing but gaps is rejected.
+            if (audioOnly && row.all { it.image }) continue
             val sequence = EditedMediaItemSequence.Builder(laneTracks)
             var cursor = 0L
             for (layer in row) {
                 val file = ownedFile(layer.path)
                 require(file.isFile) { "An overlay video is missing. Reimport it before continuing." }
                 if (layer.startUs > cursor) sequence.addGap(layer.startUs - cursor)
+                if (layer.image) {
+                    // A photo or PNG sticker: shown for exactly the time the layer is visible, with no sound.
+                    if (audioOnly) { cursor = layer.endUs; continue }
+                    val still = MediaItem.Builder().setUri(Uri.fromFile(file)).setImageDurationMs(layer.visibleUs / 1000)
+                        .setMimeType(PhotoProbe.mimeFor(file)).build()
+                    sequence.addItem(EditedMediaItem.Builder(still).setDurationUs(layer.visibleUs).setFrameRate(30)
+                        .setRemoveAudio(true)
+                        .setEffects(Effects(emptyList(),
+                            Compositing.effects(layer.mask, layer.key, PropTracks.NONE, ClipClock(0, 0, ClipSpeed.NORMAL), premultiply = false) +
+                                listOf<Effect>(Presentation.createForHeight(height)))).build())
+                    cursor = layer.endUs
+                    continue
+                }
                 val media = MediaItem.Builder().setUri(Uri.fromFile(file))
                     .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
                         .setStartPositionUs(layer.sourceInMs*1000)
@@ -642,7 +693,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
             }
             if (cursor < timing.durationUs) sequence.addGap(timing.durationUs - cursor)
             // Topmost layer first: the first input is drawn over the later ones.
-            sequences.add(position, sequence.build())
+            sequences.add(minOf(position, sequences.size), sequence.build())
         }
         for (track in listOf("audioClips", "voiceClips")) {
             val sounds = audioTracks.getValue(track)
@@ -683,6 +734,8 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
         if (titles.isNotEmpty()) finalEffects.add(OverlayEffect(listOf(PikoTitleOverlay(titles, width, height, canvas.scale))))
         val captions = CaptionPlan.read(call.argument<Any?>("captions"), timing.durationUs)
         if (captions.isNotEmpty()) finalEffects.add(OverlayEffect(listOf(PikoTitleOverlay(captions, width, height, canvas.scale))))
+        val secondLines = CaptionPlan.readTranslations(call.argument<Any?>("captions"), timing.durationUs, width, height, canvas.scale)
+        if (secondLines.isNotEmpty()) finalEffects.add(OverlayEffect(listOf(PikoTitleOverlay(secondLines, width, height, canvas.scale))))
         val stickerRows = StickerPlan.read(call.argument<Any?>("stickers"), timing.durationUs)
         if (stickerRows.isNotEmpty()) finalEffects.add(OverlayEffect(stickerRows.map { PikoTitleOverlay(it, width, height, canvas.scale) }))
         if (!exporting) finalEffects.add(ScopeTap())
@@ -999,6 +1052,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
                 worker.shutdown()
                 speechCancel.set(true)
                 speechWorker.shutdown()
+                handler.post { synth.shutdown() }
                 exportThread.quitSafely()
             }
         }

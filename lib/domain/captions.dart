@@ -31,6 +31,7 @@ class Caption {
     required this.endMs,
     required this.text,
     this.words,
+    this.translation,
   });
   static const maxTextLength = 120;
   static const maxWords = 60;
@@ -38,6 +39,9 @@ class Caption {
   /// When each word is spoken (from speech recognition). Null for typed captions: word effects then
   /// spread the words evenly. It always has exactly one entry per word of [text].
   final List<CaptionWord>? words;
+
+  /// A second line shown under the caption (a translation for bilingual captions). Null when there is none.
+  final String? translation;
   static const minDurationMs = 100;
   final String id, text;
   final int startMs, endMs;
@@ -51,6 +55,13 @@ class Caption {
         startMs < 0 ||
         durationMs < minDurationMs) {
       throw const FormatException('Invalid caption text or timing.');
+    }
+    final tr = translation;
+    if (tr != null &&
+        (tr.trim().isEmpty ||
+            tr.length > maxTextLength ||
+            tr.split('\n').length > 3)) {
+      throw const FormatException('Invalid caption translation.');
     }
     final w = words;
     if (w != null) {
@@ -83,6 +94,8 @@ class Caption {
     int? endMs,
     List<CaptionWord>? words,
     bool clearWords = false,
+    String? translation,
+    bool clearTranslation = false,
   }) {
     final nextStart = startMs ?? this.startMs, nextEnd = endMs ?? this.endMs;
     var nextWords = clearWords ? null : words ?? this.words;
@@ -107,6 +120,7 @@ class Caption {
       startMs: nextStart,
       endMs: nextEnd,
       words: nextWords,
+      translation: clearTranslation ? null : translation ?? this.translation,
     );
   }
 
@@ -135,6 +149,7 @@ class Caption {
     'endMs': endMs,
     'text': text,
     if (words != null) 'words': words!.map((w) => w.toJson()).toList(),
+    if (translation != null) 'translation': translation,
   };
   factory Caption.fromJson(Map<String, dynamic> json) => Caption(
     id: json['id'] as String,
@@ -142,6 +157,7 @@ class Caption {
     endMs: json['endMs'] as int,
     text: json['text'] as String,
     words: (json['words'] as List?)?.map(CaptionWord.fromJson).toList(),
+    translation: json['translation'] as String?,
   );
 }
 
@@ -169,8 +185,10 @@ class CaptionStyle {
     this.highlightArgb = defaultHighlight,
     this.look = const TitleLook(),
     this.preset,
+    this.translationArgb = defaultTranslation,
   });
   static const defaultHighlight = 0xFFFFDA69;
+  static const defaultTranslation = 0xFFFFDA69;
   final double size, y;
   final TitleColor color;
   final bool bold, background;
@@ -186,6 +204,9 @@ class CaptionStyle {
   /// The preset this started from, for the picker only.
   final String? preset;
 
+  /// Colour of the second (translation) line.
+  final int translationArgb;
+
   void validate() {
     if (!size.isFinite ||
         size < 24 ||
@@ -194,7 +215,9 @@ class CaptionStyle {
         y < -1 ||
         y > 1 ||
         highlightArgb < 0 ||
-        highlightArgb > 0xFFFFFFFF) {
+        highlightArgb > 0xFFFFFFFF ||
+        translationArgb < 0 ||
+        translationArgb > 0xFFFFFFFF) {
       throw const FormatException('Invalid caption style.');
     }
     look.validate();
@@ -211,6 +234,7 @@ class CaptionStyle {
     TitleLook? look,
     String? preset,
     bool clearPreset = false,
+    int? translationArgb,
   }) => CaptionStyle(
     size: size ?? this.size,
     color: color ?? this.color,
@@ -221,6 +245,7 @@ class CaptionStyle {
     highlightArgb: highlightArgb ?? this.highlightArgb,
     look: look ?? this.look,
     preset: clearPreset ? null : preset ?? this.preset,
+    translationArgb: translationArgb ?? this.translationArgb,
   );
   Map<String, Object?> toJson() => {
     'size': size,
@@ -233,6 +258,8 @@ class CaptionStyle {
     if (highlightArgb != defaultHighlight) 'highlight': highlightArgb,
     if (!look.isDefault) 'look': look.toJson(),
     if (preset != null) 'preset': preset,
+    if (translationArgb != defaultTranslation)
+      'translationColor': translationArgb,
   };
   factory CaptionStyle.fromJson(Map<String, dynamic> json) => CaptionStyle(
     size: (json['size'] as num).toDouble(),
@@ -248,6 +275,8 @@ class CaptionStyle {
           : Map<String, dynamic>.from(json['look'] as Map),
     ),
     preset: json['preset'] as String?,
+    translationArgb:
+        (json['translationColor'] as num?)?.toInt() ?? defaultTranslation,
   );
 }
 
@@ -265,6 +294,7 @@ class CaptionTrack {
   final List<Caption> captions;
   final CaptionStyle style;
   bool get isEmpty => captions.isEmpty;
+  bool get hasTranslations => captions.any((c) => c.translation != null);
 
   void validate() {
     if (captions.length > maxCount) {
@@ -339,6 +369,42 @@ class SrtImport {
   const SrtImport(this.captions, this.skipped);
   final List<Caption> captions;
   final int skipped;
+}
+
+/// Puts each cue of a second-language file under the caption it overlaps most.
+/// A cue must cover at least a third of the shorter of the two. Returns the new captions and how many were matched.
+({List<Caption> captions, int matched}) attachTranslations(
+  List<Caption> captions,
+  List<Caption> cues,
+) {
+  var matched = 0;
+  final used = <String>{};
+  final out = <Caption>[];
+  for (final c in captions) {
+    Caption? best;
+    var bestOverlap = 0;
+    for (final cue in cues) {
+      if (used.contains(cue.id)) continue;
+      final overlap =
+          (c.endMs < cue.endMs ? c.endMs : cue.endMs) -
+          (c.startMs > cue.startMs ? c.startMs : cue.startMs);
+      if (overlap > bestOverlap) {
+        best = cue;
+        bestOverlap = overlap;
+      }
+    }
+    final shorter = c.durationMs < (best?.durationMs ?? 0)
+        ? c.durationMs
+        : (best?.durationMs ?? 0);
+    if (best != null && bestOverlap * 3 >= shorter) {
+      used.add(best.id);
+      matched++;
+      out.add(c.copyWith(translation: best.text));
+    } else {
+      out.add(c);
+    }
+  }
+  return (captions: out, matched: matched);
 }
 
 class Srt {

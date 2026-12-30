@@ -137,6 +137,9 @@ class EditorController extends ChangeNotifier {
     }
   }
 
+  /// How long a photo is shown when first added.
+  static const photoDefaultMs = 4000;
+
   void addAssets(List<MediaAsset> assets) {
     if (assets.isEmpty) return;
     final clips = assets
@@ -145,7 +148,9 @@ class EditorController extends ChangeNotifier {
             id: newId(),
             assetId: asset.id,
             sourceInMs: 0,
-            sourceOutMs: asset.durationMs,
+            sourceOutMs: asset.kind == MediaKind.image
+                ? min(asset.durationMs, photoDefaultMs)
+                : asset.durationMs,
           ),
         )
         .toList();
@@ -182,10 +187,16 @@ class EditorController extends ChangeNotifier {
 
   /// Adds [asset] as a video layer on the first track with room at [startMs].
   VideoOverlay addOverlay(MediaAsset asset, int startMs, {int? track}) {
-    if (asset.kind != MediaKind.video) throw ArgumentError('Choose a video.');
+    if (asset.kind == MediaKind.audio) {
+      throw ArgumentError('Choose a video or a picture.');
+    }
     if (project.assets.any((a) => a.id == asset.id)) {
       throw ArgumentError('Asset identity already exists.');
     }
+    // A picture is shown for a few seconds by default; its length can be changed afterwards.
+    final shown = asset.kind == MediaKind.image
+        ? min(asset.durationMs, photoDefaultMs)
+        : asset.durationMs;
     if (project.overlays.length >= maxOverlays) {
       throw ArgumentError(
         'This project already has $maxOverlays video layers.',
@@ -203,7 +214,7 @@ class EditorController extends ChangeNotifier {
       spansPerTrack: _overlaySpansByTrack(),
       limit: maxOverlayTracks,
       desired: at,
-      durationMs: asset.durationMs,
+      durationMs: shown,
       maxStart: project.durationMs > 0 ? project.durationMs - 1 : 0,
       preferTrack: track ?? 0,
     );
@@ -217,7 +228,7 @@ class EditorController extends ChangeNotifier {
       track: slot.track,
       assetId: asset.id,
       sourceInMs: 0,
-      sourceOutMs: asset.durationMs,
+      sourceOutMs: shown,
       width: width,
       x: 1 - width - .04,
       y: 1 - width * aspect / sourceAspect - .04,
@@ -1614,7 +1625,14 @@ class EditorController extends ChangeNotifier {
   }
 
   /// Returns false (changing nothing) when the edit is invalid or overlaps.
-  bool updateCaption(String id, {String? text, int? startMs, int? endMs}) {
+  bool updateCaption(
+    String id, {
+    String? text,
+    int? startMs,
+    int? endMs,
+    String? translation,
+    bool clearTranslation = false,
+  }) {
     final list = project.captions.captions;
     final index = list.indexWhere((c) => c.id == id);
     if (index < 0) return false;
@@ -1624,6 +1642,8 @@ class EditorController extends ChangeNotifier {
           text: text,
           startMs: startMs,
           endMs: endMs,
+          translation: translation,
+          clearTranslation: clearTranslation,
         );
       _setCaptions(project.captions.replace(next));
       return true;
@@ -1670,6 +1690,26 @@ class EditorController extends ChangeNotifier {
     _setCaptions(project.captions.replace(result.captions));
     return result.skipped;
   }
+
+  /// Reads a second-language SRT and puts each cue under the caption it overlaps. Returns how many captions got one.
+  int importTranslationSrt(String source) {
+    final cues = Srt.parse(
+      source,
+      durationMs: project.durationMs,
+      newId: newId,
+    ).captions;
+    final result = attachTranslations(project.captions.captions, cues);
+    if (result.matched == 0) return 0;
+    _setCaptions(project.captions.replace(result.captions));
+    return result.matched;
+  }
+
+  void clearTranslations() => _setCaptions(
+    project.captions.replace([
+      for (final c in project.captions.captions)
+        c.translation == null ? c : c.copyWith(clearTranslation: true),
+    ]),
+  );
 
   String exportSrt() => Srt.write(project.captions.captions);
 

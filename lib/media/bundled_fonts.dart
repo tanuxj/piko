@@ -35,6 +35,45 @@ const bundledFonts = <BundledFont>[
     'Rubik Mono',
     'assets/fonts/RubikMonoOne-Regular.ttf',
   ),
+  BundledFont('bowlby', 'Bowlby', 'assets/fonts/BowlbyOne-Regular.ttf'),
+  BundledFont('luckiest', 'Luckiest', 'assets/fonts/LuckiestGuy-Regular.ttf'),
+  BundledFont('pixel', 'Pixel', 'assets/fonts/PressStart2P-Regular.ttf'),
+  BundledFont(
+    'typewriter',
+    'Typewriter',
+    'assets/fonts/SpecialElite-Regular.ttf',
+  ),
+  BundledFont('satisfy', 'Satisfy', 'assets/fonts/Satisfy-Regular.ttf'),
+  BundledFont('vibes', 'Great Vibes', 'assets/fonts/GreatVibes-Regular.ttf'),
+  BundledFont('blackops', 'Black Ops', 'assets/fonts/BlackOpsOne-Regular.ttf'),
+  BundledFont('creepster', 'Creepster', 'assets/fonts/Creepster-Regular.ttf'),
+  BundledFont('russo', 'Russo', 'assets/fonts/RussoOne-Regular.ttf'),
+  BundledFont(
+    'archivo',
+    'Archivo Black',
+    'assets/fonts/ArchivoBlack-Regular.ttf',
+  ),
+  BundledFont('chewy', 'Chewy', 'assets/fonts/Chewy-Regular.ttf'),
+  BundledFont('kaushan', 'Kaushan', 'assets/fonts/KaushanScript-Regular.ttf'),
+  BundledFont('rocksalt', 'Rock Salt', 'assets/fonts/RockSalt-Regular.ttf'),
+  BundledFont('fugaz', 'Fugaz', 'assets/fonts/FugazOne-Regular.ttf'),
+  BundledFont(
+    'staatliches',
+    'Staatliches',
+    'assets/fonts/Staatliches-Regular.ttf',
+  ),
+  BundledFont('alfa', 'Alfa Slab', 'assets/fonts/AlfaSlabOne-Regular.ttf'),
+  BundledFont('titan', 'Titan', 'assets/fonts/TitanOne-Regular.ttf'),
+  BundledFont(
+    'yellowtail',
+    'Yellowtail',
+    'assets/fonts/Yellowtail-Regular.ttf',
+  ),
+  BundledFont(
+    'bungeeshade',
+    'Bungee Shade',
+    'assets/fonts/BungeeShade-Regular.ttf',
+  ),
 ];
 
 /// Where a bundled font lives once installed.

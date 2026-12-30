@@ -1,4 +1,4 @@
 Bundled title fonts. All are free to use and embed:
-SIL Open Font License 1.1 - Abril Fatface, Anton, Bangers, Bebas Neue, Bungee, Lilita One, Lobster, Monoton, Pacifico, Righteous, Rubik Mono One, Sacramento, Shrikhand (https://openfontlicense.org)
-Apache License 2.0 - Permanent Marker (https://www.apache.org/licenses/LICENSE-2.0)
+SIL Open Font License 1.1 - Abril Fatface, Anton, Bangers, Bebas Neue, Bungee, Lilita One, Lobster, Monoton, Pacifico, Righteous, Rubik Mono One, Sacramento, Shrikhand, Bowlby One, Press Start 2P, Great Vibes, Black Ops One, Creepster, Russo One, Archivo Black, Kaushan Script, Fugaz One, Staatliches, Alfa Slab One, Titan One, Bungee Shade (https://openfontlicense.org)
+Apache License 2.0 - Permanent Marker, Luckiest Guy, Special Elite, Satisfy, Chewy, Rock Salt, Yellowtail (https://www.apache.org/licenses/LICENSE-2.0)
 Sources: https://github.com/google/fonts

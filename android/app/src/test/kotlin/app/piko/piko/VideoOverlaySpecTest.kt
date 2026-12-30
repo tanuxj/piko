@@ -36,4 +36,12 @@ class VideoOverlaySpecTest {
             assertThrows(IllegalArgumentException::class.java) { VideoOverlaySpec.read(fixture()+bad,1920,1080,8000000) }
         }
     }
+    @Test fun aPictureLayerIsMarkedAndKeepsItsTiming() {
+        val photo=VideoOverlaySpec.read(fixture()+mapOf("kind" to "image","sourceDurationMs" to 10000,"sourceInMs" to 0,"sourceOutMs" to 4000),1920,1080,8000000)!!
+        assertEquals(true,photo.image)
+        assertEquals(4_000_000L,photo.visibleUs)
+        assertEquals(false,VideoOverlaySpec.read(fixture(),1920,1080,8000000)!!.image)
+        assertEquals(false,VideoOverlaySpec.read(fixture()+("kind" to "video"),1920,1080,8000000)!!.image)
+        assertThrows(IllegalArgumentException::class.java) { VideoOverlaySpec.read(fixture()+("kind" to "audio"),1920,1080,8000000) }
+    }
 }

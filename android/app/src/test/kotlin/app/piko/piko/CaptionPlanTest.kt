@@ -107,3 +107,63 @@ class CaptionPlanTest {
         CaptionPlan.read(track("sparkle"), 10_000_000)
     }
 }
+
+class CaptionTranslationTest {
+    private fun track(translation: String?, y: Double = .78, mode: String? = null, colour: Long? = null): Map<String, Any?> = mapOf(
+        "style" to buildMap<String, Any?> {
+            put("size", 44.0); put("color", "white"); put("bold", true); put("background", false); put("y", y)
+            if (mode != null) put("mode", mode)
+            if (colour != null) put("translationColor", colour)
+        },
+        "captions" to listOf(
+            buildMap<String, Any?> {
+                put("id", "a"); put("startMs", 1000); put("endMs", 3000); put("text", "hello world")
+                if (translation != null) put("translation", translation)
+            },
+            mapOf("id" to "b", "startMs" to 4000, "endMs" to 5000, "text" to "no translation here"),
+        ),
+    )
+
+    @Test fun onlyCaptionsWithASecondLineProduceSpecs() {
+        assertTrue(CaptionPlan.readTranslations(track(null), 10_000_000L, 1080, 1920, 1f).isEmpty())
+        val specs = CaptionPlan.readTranslations(track("hola mundo"), 10_000_000L, 1080, 1920, 1f)
+        assertEquals(1, specs.size)
+        assertEquals("hola mundo", specs[0].text)
+        assertEquals(1_000_000L, specs[0].window.startUs)
+        assertEquals(3_000_000L, specs[0].window.endUs)
+        assertEquals(0xFFFFDA69L, specs[0].look.colorArgb)
+        assertTrue(specs[0].size < 44f)
+    }
+
+    @Test fun colourAndPastTheEnd() {
+        val specs = CaptionPlan.readTranslations(track("hola", colour = 0xFF7CFF6BL), 10_000_000L, 1080, 1920, 1f)
+        assertEquals(0xFF7CFF6BL, specs.single().look.colorArgb)
+        assertTrue(CaptionPlan.readTranslations(track("hola"), 500_000L, 1080, 1920, 1f).isEmpty())
+    }
+
+    @Test fun wordEffectsDoNotAnimateTheSecondLine() {
+        val specs = CaptionPlan.readTranslations(track("hola", mode = "karaoke"), 10_000_000L, 1080, 1920, 1f)
+        assertEquals("none", specs.single().look.animIn)
+    }
+
+    @Test fun theSecondLineSitsBelowAndAboveWhenThereIsNoRoom() {
+        val below = CaptionPlan.secondLineY(0f, 44f, 1, 34f, 1, 1920)
+        assertTrue("below centre text should be lower: $below", below > 0f)
+        // Caption close to the bottom edge: the second line goes above it.
+        val above = CaptionPlan.secondLineY(.9f, 44f, 1, 34f, 1, 1920)
+        assertTrue("near the bottom it goes above: $above", above < .9f)
+        // Higher in the frame: below the caption, never on top of it.
+        val high = CaptionPlan.secondLineY(-.5f, 44f, 1, 34f, 1, 1920)
+        assertTrue(high > -.5f)
+        for (y in listOf(-.9f, -.4f, 0f, .4f, .78f, .9f)) {
+            val ty = CaptionPlan.secondLineY(y, 44f, 2, 34f, 2, 1920)
+            assertTrue(ty in -0.95f..0.95f)
+        }
+    }
+
+    @Test fun wrappingEstimate() {
+        assertEquals(1, CaptionPlan.linesOf("short", 44f, 1080))
+        assertEquals(2, CaptionPlan.linesOf("a\nb", 44f, 1080))
+        assertTrue(CaptionPlan.linesOf("x".repeat(100), 44f, 1080) > 1)
+    }
+}

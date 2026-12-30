@@ -17,6 +17,7 @@ import '../domain/freeze_frame.dart';
 import 'theme.dart';
 import 'auto_captions_sheet.dart';
 import 'sticker_guide.dart';
+import 'text_to_speech_sheet.dart';
 import 'sticker_panel.dart';
 import 'captions_sheet.dart';
 import 'silence_sheet.dart';
@@ -460,7 +461,7 @@ class _EditorScreenState extends State<EditorScreen>
     final failures = <String>[];
     try {
       if (_nativeReady) await _media.pause();
-      final files = await FilePicker.pickFiles(type: FileType.video);
+      final files = await FilePicker.pickFiles(type: FileType.media);
       if (files.isEmpty) return;
       for (final file in files) {
         try {
@@ -468,7 +469,7 @@ class _EditorScreenState extends State<EditorScreen>
             throw StateError('This file is not available on the device.');
           }
           imported.add(
-            await _media.importVideo(
+            await _media.importVisual(
               sourcePath: file.path!,
               name: file.name,
               projectDirectory: widget.repository.directoryFor(
@@ -512,13 +513,13 @@ class _EditorScreenState extends State<EditorScreen>
     setState(() => _importing = true);
     try {
       await _media.pause();
-      final files = await FilePicker.pickFiles(type: FileType.video);
+      final files = await FilePicker.pickFiles(type: FileType.media);
       if (files.isEmpty || !mounted) return;
       final file = files.first;
       if (file.path == null) {
         throw StateError('This file is not available on the device.');
       }
-      final asset = await _media.importVideo(
+      final asset = await _media.importVisual(
         sourcePath: file.path!,
         name: file.name,
         projectDirectory: widget.repository.directoryFor(_editor.project.id),
@@ -679,6 +680,39 @@ class _EditorScreenState extends State<EditorScreen>
       await _addVoiceFile(files.single.path!, files.single.name, start);
     } catch (error) {
       if (mounted) showMessage(context, 'Voice import failed: $error');
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
+  }
+
+  /// Opens the text-to-speech sheet, then makes the voice and places it as a voiceover at the playhead.
+  Future<void> _textToSpeech() async {
+    final start = _positionMs;
+    await _run(_media.pause);
+    if (!mounted) return;
+    final request = await showModalBottomSheet<VoiceRequest>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => TextToSpeechSheet(engine: NativeVoiceEngine(_media)),
+    );
+    if (request == null || !mounted) return;
+    setState(() => _importing = true);
+    try {
+      final asset = await _media.synthesizeVoice(
+        text: request.text,
+        name: 'AI voice ${_editor.project.voiceClips.length + 1}.wav',
+        projectDirectory: widget.repository.directoryFor(_editor.project.id),
+        voice: request.voice,
+        rate: request.rate,
+        pitch: request.pitch,
+      );
+      if (!mounted) return;
+      _editor.addVoice(asset, start);
+      await _editor.flush();
+    } catch (error) {
+      if (mounted) showMessage(context, 'Could not make the voice: $error');
     } finally {
       if (mounted) setState(() => _importing = false);
     }
@@ -923,6 +957,7 @@ class _EditorScreenState extends State<EditorScreen>
         playheadMs: _positionMs,
         onImportSrt: _importSrt,
         onAutoCaptions: _media.supported ? _autoCaptions : null,
+        onImportTranslation: () => _importSrt(translation: true),
         onSeek: (ms) {
           setState(() => _positionMs = ms.clamp(0, _editor.project.durationMs));
           _run(() => _media.seek(_positionMs));
@@ -945,7 +980,7 @@ class _EditorScreenState extends State<EditorScreen>
     );
   }
 
-  Future<void> _importSrt() async {
+  Future<void> _importSrt({bool translation = false}) async {
     try {
       final files = await FilePicker.pickFiles(type: FileType.any);
       if (files.isEmpty || !mounted) return;
@@ -954,6 +989,17 @@ class _EditorScreenState extends State<EditorScreen>
       final file = File(path);
       if (await file.length() > 2 * 1024 * 1024) {
         throw StateError('Subtitle files over 2 MB are not supported.');
+      }
+      if (translation) {
+        final matched = _editor.importTranslationSrt(await file.readAsString());
+        if (!mounted) return;
+        showMessage(
+          context,
+          matched == 0
+              ? 'No cue in that file lines up with a caption.'
+              : 'Added a second line to $matched captions.',
+        );
+        return;
       }
       final skipped = _editor.importSrt(await file.readAsString(), offsetMs: 0);
       if (!mounted) return;
@@ -3226,13 +3272,18 @@ class _EditorScreenState extends State<EditorScreen>
                 ? () => _openTool(Tool.overlay, overlayTab: 2)
                 : null,
           ),
-          DockButton(
-            icon: Icons.volume_up_outlined,
-            label: 'Sound',
-            onTap: canEdit
-                ? () => _openTool(Tool.overlay, overlayTab: 3)
-                : null,
-          ),
+          // A picture has no sound to adjust.
+          if (project
+                  .assetOfOverlay(project.overlayById(_selOverlayId ?? '')!)
+                  .kind !=
+              MediaKind.image)
+            DockButton(
+              icon: Icons.volume_up_outlined,
+              label: 'Sound',
+              onTap: canEdit
+                  ? () => _openTool(Tool.overlay, overlayTab: 3)
+                  : null,
+            ),
           DockButton(
             icon: Icons.content_cut_rounded,
             label: 'Split',
@@ -3820,6 +3871,13 @@ class _EditorScreenState extends State<EditorScreen>
               tile(Icons.file_open_outlined, 'Import voice', _importVoice),
               const SizedBox(width: sp8),
               tile(Icons.mic_rounded, 'Record voice', _recordVoice),
+              const SizedBox(width: sp8),
+              if (_media.supported)
+                tile(
+                  Icons.record_voice_over_outlined,
+                  'Text to speech',
+                  _textToSpeech,
+                ),
               const SizedBox(width: sp8),
               tile(
                 Icons.equalizer_rounded,

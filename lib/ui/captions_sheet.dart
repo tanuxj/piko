@@ -15,6 +15,7 @@ class CaptionsSheet extends StatelessWidget {
     required this.onImportSrt,
     required this.onSeek,
     this.onAutoCaptions,
+    this.onImportTranslation,
   });
   final EditorController editor;
   final int playheadMs;
@@ -23,6 +24,9 @@ class CaptionsSheet extends StatelessWidget {
 
   /// Opens the auto-caption sheet; null hides the button (no speech engine on this platform).
   final VoidCallback? onAutoCaptions;
+
+  /// Reads a second-language SRT as translations; null hides the button.
+  final Future<void> Function()? onImportTranslation;
 
   String _t(int ms) => '${(ms / 1000).toStringAsFixed(1)}s';
 
@@ -33,6 +37,9 @@ class CaptionsSheet extends StatelessWidget {
     );
     final end = TextEditingController(
       text: ((existing?.endMs ?? playheadMs + 2000) / 1000).toStringAsFixed(1),
+    );
+    final translation = TextEditingController(
+      text: existing?.translation ?? '',
     );
     String? error;
     await showDialog<void>(
@@ -50,6 +57,16 @@ class CaptionsSheet extends StatelessWidget {
                   maxLines: 3,
                   maxLength: Caption.maxTextLength,
                   decoration: const InputDecoration(labelText: 'Caption text'),
+                ),
+                TextField(
+                  key: const Key('caption-translation'),
+                  controller: translation,
+                  maxLines: 3,
+                  maxLength: Caption.maxTextLength,
+                  decoration: const InputDecoration(
+                    labelText: 'Second line (translation, optional)',
+                    counterText: '',
+                  ),
                 ),
                 Row(
                   children: [
@@ -103,19 +120,28 @@ class CaptionsSheet extends StatelessWidget {
                   return;
                 }
                 final startMs = (s * 1000).round(), endMs = (e * 1000).round();
-                final ok = existing == null
-                    ? editor.addCaption(
-                            text.text.trim(),
-                            startMs,
-                            endMs: endMs,
-                          ) !=
-                          null
-                    : editor.updateCaption(
-                        existing.id,
-                        text: text.text.trim(),
-                        startMs: startMs,
-                        endMs: endMs,
-                      );
+                final second = translation.text.trim();
+                var ok = false;
+                if (existing == null) {
+                  final made = editor.addCaption(
+                    text.text.trim(),
+                    startMs,
+                    endMs: endMs,
+                  );
+                  ok = made != null;
+                  if (made != null && second.isNotEmpty) {
+                    editor.updateCaption(made.id, translation: second);
+                  }
+                } else {
+                  ok = editor.updateCaption(
+                    existing.id,
+                    text: text.text.trim(),
+                    startMs: startMs,
+                    endMs: endMs,
+                    translation: second.isEmpty ? null : second,
+                    clearTranslation: second.isEmpty,
+                  );
+                }
                 if (!ok) {
                   setState(
                     () => error = 'That time overlaps another caption, runs past the video, or is shorter than 0.1 s.',
@@ -130,9 +156,8 @@ class CaptionsSheet extends StatelessWidget {
         ),
       ),
     );
-    text.dispose();
-    start.dispose();
-    end.dispose();
+    // The controllers are not disposed here: the dialog is still animating out and would read
+    // them after disposal. They hold nothing but text and are collected with the dialog.
   }
 
   @override
@@ -201,6 +226,19 @@ class CaptionsSheet extends StatelessWidget {
                         icon: const Icon(Icons.subtitles_outlined, size: 18),
                         label: const Text('Import SRT'),
                       ),
+                      if (!track.isEmpty && onImportTranslation != null)
+                        OutlinedButton.icon(
+                          key: const Key('import-translation'),
+                          onPressed: onImportTranslation,
+                          icon: const Icon(Icons.translate_rounded, size: 18),
+                          label: const Text('Import translation'),
+                        ),
+                      if (track.hasTranslations)
+                        TextButton(
+                          key: const Key('clear-translations'),
+                          onPressed: editor.clearTranslations,
+                          child: const Text('Remove translations'),
+                        ),
                       if (!track.isEmpty)
                         OutlinedButton.icon(
                           onPressed: () async {
@@ -241,7 +279,12 @@ class CaptionsSheet extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        subtitle: Text('${_t(c.startMs)} – ${_t(c.endMs)}'),
+                        subtitle: Text(
+                          '${_t(c.startMs)} – ${_t(c.endMs)}'
+                          '${c.translation == null ? '' : '\n${c.translation}'}',
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         onTap: () => _edit(context, c),
                         leading: IconButton(
                           tooltip: 'Jump to caption',
@@ -255,6 +298,56 @@ class CaptionsSheet extends StatelessWidget {
                         ),
                       ),
                   const Divider(height: 32),
+                  if (track.hasTranslations) ...[
+                    const Text(
+                      'Second line colour',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      key: const Key('translation-colors'),
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final (name, argb) in const [
+                          ('Yellow', 0xFFFFDA69),
+                          ('White', 0xFFFFFFFF),
+                          ('Mint', 0xFF7CFF6B),
+                          ('Sky', 0xFF7AD0FF),
+                          ('Pink', 0xFFFF8AD0),
+                          ('Orange', 0xFFFF9F43),
+                        ])
+                          Semantics(
+                            button: true,
+                            selected: style.translationArgb == argb,
+                            label: '$name second line',
+                            child: GestureDetector(
+                              key: Key('translation-color-$name'),
+                              onTap: () => editor.updateCaptionStyle(
+                                style.copyWith(translationArgb: argb),
+                              ),
+                              child: Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  color: Color(argb),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: style.translationArgb == argb
+                                        ? pikoText
+                                        : pikoBorder,
+                                    width: style.translationArgb == argb
+                                        ? 3
+                                        : 1,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const Divider(height: 32),
+                  ],
                   CaptionStylePicker(editor: editor),
                   const Divider(height: 32),
                   const Text(

@@ -9,7 +9,9 @@ data class VideoOverlaySpec(val path: String, val sourceInMs: Long, val sourceOu
     val width: Float, val height: Float, val opacity: Float, val volume: Float,
     val visibleUs: Long, val animation: OverlayAnimation = OverlayAnimation(),
     val mask: ClipMask? = null, val key: ChromaKey? = null,
-    val id: String = "overlay", val track: Int = 0) {
+    val id: String = "overlay", val track: Int = 0,
+    /** A photo or PNG: shown for [visibleUs] with no sound, instead of playing a video. */
+    val image: Boolean = false) {
     val startUs get() = startMs * 1000
     val endUs get() = startUs + visibleUs
     fun pose(timeUs: Long, positioning: Boolean = false): OverlayPose = animation.sample(timeUs, startUs, visibleUs,
@@ -44,7 +46,8 @@ data class VideoOverlaySpec(val path: String, val sourceInMs: Long, val sourceOu
                 min((sourceOut-sourceIn)*1000, max(0, durationUs-start*1000)), OverlayAnimation.read(value["animation"]),
                 ClipMask.fromMap(value["mask"]), ChromaKey.fromMap(value["key"]),
                 (value["id"] as? String)?.takeIf { it.isNotEmpty() } ?: "overlay",
-                (value["track"] as? Number)?.toInt()?.also { require(it in 0 until OverlayPlan.MAX_TRACKS) { "Invalid overlay track." } } ?: 0)
+                (value["track"] as? Number)?.toInt()?.also { require(it in 0 until OverlayPlan.MAX_TRACKS) { "Invalid overlay track." } } ?: 0,
+                image = when (value["kind"] as? String ?: "video") { "image" -> true; "video" -> false; else -> throw IllegalArgumentException("Invalid overlay source.") })
         }
     }
 }
