@@ -364,4 +364,4 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
 
 ## Built: Photos and image overlays (2026-12-31)
 - Media and Overlay now accept photos (JPG, PNG, WebP, HEIC, BMP; not GIF). A photo is a virtual 10 s still, added at 4 s and lengthened up to 10 s. PNG transparency is kept, so a PNG works as a logo or sticker layer. EXIF turn is applied. Photo layers hide the Sound tool; audio-only export skips rows of photos.
-- Tests: `photos_test.dart` (5), Kotlin overlay `kind` test. Emulator: a half-transparent PNG imported as an overlay, appeared on V2 for 4 s and showed in the preview. **Not checked:** export of a photo overlay frame by frame, HEIC on a phone.
+- Tests: `photos_test.dart` (5), Kotlin overlay `kind` test. Emulator: a half-transparent PNG imported as an overlay, appeared on V2 for 4 s and showed in the preview. Export also checked on the emulator (720p MP4, frames at 1 s and 6 s: the photo layer is drawn with its transparency and is gone after its 4 s; the bilingual caption's second line is in the export too). **Not checked:** HEIC, and any of this on the phone.
