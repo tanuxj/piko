@@ -16,6 +16,8 @@ import '../domain/export_options.dart';
 import '../domain/freeze_frame.dart';
 import 'theme.dart';
 import 'auto_captions_sheet.dart';
+import 'sticker_guide.dart';
+import 'sticker_panel.dart';
 import 'captions_sheet.dart';
 import 'silence_sheet.dart';
 import '../domain/silence.dart';
@@ -75,6 +77,7 @@ enum Tool {
   audioMenu,
   record,
   tools,
+  stickers,
 }
 
 class EditorScreen extends StatefulWidget {
@@ -115,6 +118,7 @@ class _EditorScreenState extends State<EditorScreen>
   /// notifier: only the timecode, the playhead and panels that show it listen,
   /// and the rest of the screen is not rebuilt for every tick.
   final _positionNotifier = ValueNotifier<int>(0);
+  final _stickerSel = ValueNotifier<String?>(null);
   int get _positionMs => _positionNotifier.value;
   set _positionMs(int value) => _positionNotifier.value = value;
   bool _safeZones = false;
@@ -175,6 +179,9 @@ class _EditorScreenState extends State<EditorScreen>
     _waveforms.addListener(_onWaveforms);
     _editor = EditorController(widget.project, widget.repository)
       ..addListener(_onEdit);
+    _stickerSel.addListener(() {
+      if (mounted) setState(() {});
+    });
     _checkMissing();
     if (_media.supported) {
       _subscription = _media.events.listen(
@@ -411,6 +418,7 @@ class _EditorScreenState extends State<EditorScreen>
   void dispose() {
     _waveforms.removeListener(_onWaveforms);
     _waveforms.dispose();
+    _stickerSel.dispose();
     _scrubber.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _subscription?.cancel();
@@ -2567,9 +2575,13 @@ class _EditorScreenState extends State<EditorScreen>
       Tool.transform => 'Drag to move · pinch to scale',
       Tool.keyframes => 'Drag or pinch to set a keyframe at the playhead',
       Tool.text => 'Drag the text to place it',
+      Tool.stickers => null,
       _ => null,
     };
     final positioned = project.overlayById(_selOverlayId ?? '');
+    final stickerOnStage = project.stickers
+        .where((s) => s.id == _stickerSel.value)
+        .firstOrNull;
     final overlayGuide =
         _positionOverlay &&
         ready &&
@@ -2672,6 +2684,18 @@ class _EditorScreenState extends State<EditorScreen>
                       onApply: (v) {
                         _editor.updateOverlay(v);
                         _gestureEnd();
+                      },
+                    ),
+                  if (tool == Tool.stickers && stickerOnStage != null)
+                    StickerGuide(
+                      key: ValueKey('guide-${stickerOnStage.id}'),
+                      sticker: stickerOnStage,
+                      frameHeight: project.frame.height,
+                      onBegin: _gestureBegin,
+                      onApply: (v) {
+                        _editor.updateSticker(v);
+                        _gestureEnd();
+                        _flushReload();
                       },
                     ),
                   if (mode != CanvasMode.none)
@@ -3315,6 +3339,14 @@ class _EditorScreenState extends State<EditorScreen>
             onTap: canEdit ? _captions : null,
           ),
           DockButton(
+            icon: Icons.emoji_emotions_outlined,
+            label: 'Stickers',
+            selected: project.stickers.isNotEmpty,
+            onTap: canEdit && project.clips.isNotEmpty
+                ? () => _openTool(Tool.stickers)
+                : null,
+          ),
+          DockButton(
             icon: Icons.layers_rounded,
             label: 'Adjust layer',
             selected: project.adjustments.isNotEmpty,
@@ -3667,6 +3699,14 @@ class _EditorScreenState extends State<EditorScreen>
         );
         reset = () =>
             editor.trim(clip.id, 0, project.assetFor(clip).durationMs);
+      case Tool.stickers:
+        title = 'Stickers';
+        child = StickerPanel(
+          editor: editor,
+          selection: _stickerSel,
+          position: _positionNotifier,
+          onSeek: _seekTo,
+        );
       case Tool.canvas:
         title = 'Canvas';
         child = _canvasPanel(project);

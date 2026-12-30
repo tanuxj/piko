@@ -1500,6 +1500,93 @@ class EditorController extends ChangeNotifier {
     );
   }
 
+  // --- Stickers: emoji, symbols and word labels on the picture. ---
+
+  /// Adds a sticker at [startMs] for [durationMs] and returns it, or null when the project is full.
+  Sticker? addSticker(
+    String glyph,
+    int startMs, {
+    int durationMs = 3000,
+    bool tint = false,
+    bool label = false,
+  }) {
+    if (project.stickers.length >= Sticker.maxStickers) return null;
+    final end = project.durationMs;
+    if (end <= 0) return null;
+    final start = startMs.clamp(0, max(0, end - Sticker.minDurationMs)).toInt();
+    final stop = min(end, start + durationMs);
+    if (stop - start < Sticker.minDurationMs) return null;
+    // A new sticker lands a little off-centre so a second one does not hide the first.
+    final n = project.stickers.length;
+    final sticker = Sticker(
+      id: newId(),
+      glyph: glyph,
+      startMs: start,
+      endMs: stop,
+      x: ((n % 5) - 2) * .12,
+      y: ((n % 3) - 1) * .12,
+      size: label ? 180 : 260,
+      label: label,
+    );
+    sticker.validate();
+    _commit(project.copyWith(stickers: [...project.stickers, sticker]));
+    return sticker;
+  }
+
+  /// Replaces a sticker. Returns false (changing nothing) when it is unknown or invalid.
+  bool updateSticker(Sticker next) {
+    final i = project.stickers.indexWhere((s) => s.id == next.id);
+    if (i < 0) return false;
+    if (project.stickers[i] == next) return true;
+    try {
+      next.validate();
+    } on FormatException {
+      return false;
+    }
+    if (next.endMs > project.durationMs && project.durationMs > 0) return false;
+    _commit(
+      project.copyWith(
+        stickers: [
+          for (final s in project.stickers) s.id == next.id ? next : s,
+        ],
+      ),
+    );
+    return true;
+  }
+
+  void removeSticker(String id) {
+    if (!project.stickers.any((s) => s.id == id)) return;
+    _commit(
+      project.copyWith(
+        stickers: [
+          for (final s in project.stickers)
+            if (s.id != id) s,
+        ],
+      ),
+    );
+  }
+
+  Sticker? duplicateSticker(String id) {
+    final i = project.stickers.indexWhere((s) => s.id == id);
+    if (i < 0 || project.stickers.length >= Sticker.maxStickers) return null;
+    final s = project.stickers[i];
+    final copy = Sticker(
+      id: newId(),
+      glyph: s.glyph,
+      startMs: s.startMs,
+      endMs: s.endMs,
+      x: (s.x + .15).clamp(-1, 1).toDouble(),
+      y: (s.y + .1).clamp(-1, 1).toDouble(),
+      size: s.size,
+      rotation: s.rotation,
+      colorArgb: s.colorArgb,
+      anim: s.anim,
+      label: s.label,
+    );
+    _commit(project.copyWith(stickers: [...project.stickers, copy]));
+    return copy;
+  }
+
   // --- Captions: one project-level track, each change is one undo step. ---
   void _setCaptions(CaptionTrack next) {
     if (mapEquals(project.captions.toJson(), next.toJson())) return;

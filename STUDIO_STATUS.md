@@ -337,3 +337,12 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
 - Tests: `test/caption_styles_test.dart` (12), `CaptionPlanTest` (11). Totals: 475 Flutter, 284 Kotlin, all passing.
 - Checked on the emulator: Creator look on the auto captions, words light up in time, spacing even.
 - Not done: a gradient fill breaks across coloured pieces; translation/bilingual captions.
+
+## Built: Stickers (2026-12-31)
+- Dock → **Stickers**. Add tab: 10 shelves (Faces, Hearts, Hands, Party, Nature, Food, Travel, Signs, Shapes, Arrows, Words) of emoji, symbols and word labels (WOW!, NEW, SALE...). Edit tab: pick a sticker, then Size, Turn, Starts, Length, entrance animation (None/Pop/Bounce/Fade/Rise), colour (symbols and words only), Duplicate, Delete. Done/Cancel = one undo step.
+- On the preview: drag to move, pinch to resize, twist to turn (outline shows while editing; applied on release).
+- Model: `Sticker` in `lib/domain/stickers.dart`, `PikoProject.stickers` (max 30, JSON key only when non-empty, schema stays 17, old projects load unchanged). Controller: `addSticker/updateSticker/removeSticker/duplicateSticker`.
+- Native: `StickerPlan.kt` turns stickers into title specs (centred, rotated, up to size 600) and deals overlapping ones into rows, one text layer per row, so any number can show at once. Same effect chain for preview and export. Emoji come from the phone's own emoji font.
+- Tests: `test/stickers_test.dart` (13), `StickerPlanTest` (8). Totals: 488 Flutter, 293 Kotlin, all passing.
+- Checked on the emulator: add, drag, turn 93 degrees; outline and drawn heart agree.
+- Not done: stickers are not drawn on the timeline (edit them from the panel); no image/PNG stickers (overlays are video only); export of stickers not inspected frame by frame.

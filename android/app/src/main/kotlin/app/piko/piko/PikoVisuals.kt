@@ -108,7 +108,9 @@ object PikoVisuals {
 
 data class TitleSpec(val window: TitleWindow, val text: String, val size: Float,
     val x: Float, val y: Float, val color: String, val bold: Boolean, val background: Boolean,
-    val look: TitleLook = TitleLook.DEFAULT, val marks: List<WordMark> = emptyList())
+    val look: TitleLook = TitleLook.DEFAULT, val marks: List<WordMark> = emptyList(), val rotation: Float = 0f,
+    /** True for stickers: x and y are the centre of the item (-1..1 across the frame), not an edge-hugging anchor. */
+    val centered: Boolean = false)
 
 /** Words [from] until [to] (indexes of the whitespace-separated words) drawn in [argb]; alpha 0 hides them. */
 data class WordMark(val from: Int, val to: Int, val argb: Int)
@@ -214,7 +216,7 @@ class PikoTitleOverlay(private val specs: List<TitleSpec>, width: Int, height: I
 
     private val bases = specs.map { spec ->
         require(spec.text.isNotBlank() && spec.text.length <= 120 && spec.text.lines().size <= 3)
-        require(spec.size.isFinite() && spec.size in 24f..108f)
+        require(spec.size.isFinite() && spec.size in 24f..600f && spec.rotation.isFinite() && spec.rotation in -180f..180f)
         require(listOf(spec.x, spec.y).all { it.isFinite() && it in -1f..1f })
         val look = spec.look
         val typeface = typefaceFor(look, spec.bold)
@@ -350,15 +352,19 @@ class PikoTitleOverlay(private val specs: List<TitleSpec>, width: Int, height: I
         if (spec.look.plain) return plainSettings[index]
         val pose = poseAt(index, presentationTimeUs)
         return StaticOverlaySettings.Builder()
-            .setBackgroundFrameAnchor((spec.x * 0.9f + pose.dx * 2f).coerceIn(-1f, 1f), (-spec.y * 0.9f - pose.dy * 2f).coerceIn(-1f, 1f))
-            .setOverlayFrameAnchor(spec.x, -spec.y)
+            .setBackgroundFrameAnchor((anchorX(spec) + pose.dx * 2f).coerceIn(-1f, 1f), (anchorY(spec) - pose.dy * 2f).coerceIn(-1f, 1f))
+            .setOverlayFrameAnchor(if (spec.centered) 0f else spec.x, if (spec.centered) 0f else -spec.y)
             .setScale(pose.scale, pose.scale)
+            .setRotationDegrees(-spec.rotation)
             .setAlphaScale(pose.alpha.coerceIn(0f, 1f)).build()
     }
 
+    private fun anchorX(spec: TitleSpec) = if (spec.centered) spec.x else spec.x * 0.9f
+    private fun anchorY(spec: TitleSpec) = if (spec.centered) -spec.y else -spec.y * 0.9f
+
     private val plainSettings = specs.map {
-        StaticOverlaySettings.Builder().setBackgroundFrameAnchor(it.x * 0.9f, -it.y * 0.9f)
-            .setOverlayFrameAnchor(it.x, -it.y).build()
+        StaticOverlaySettings.Builder().setBackgroundFrameAnchor(anchorX(it), anchorY(it))
+            .setOverlayFrameAnchor(if (it.centered) 0f else it.x, if (it.centered) 0f else -it.y).setRotationDegrees(-it.rotation).build()
     }
     private val hidden = StaticOverlaySettings.Builder().setAlphaScale(0f).build()
 

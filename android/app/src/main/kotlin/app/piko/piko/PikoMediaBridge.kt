@@ -683,6 +683,8 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
         if (titles.isNotEmpty()) finalEffects.add(OverlayEffect(listOf(PikoTitleOverlay(titles, width, height, canvas.scale))))
         val captions = CaptionPlan.read(call.argument<Any?>("captions"), timing.durationUs)
         if (captions.isNotEmpty()) finalEffects.add(OverlayEffect(listOf(PikoTitleOverlay(captions, width, height, canvas.scale))))
+        val stickerRows = StickerPlan.read(call.argument<Any?>("stickers"), timing.durationUs)
+        if (stickerRows.isNotEmpty()) finalEffects.add(OverlayEffect(stickerRows.map { PikoTitleOverlay(it, width, height, canvas.scale) }))
         if (!exporting) finalEffects.add(ScopeTap())
         val masterChain = AudioChain.fromMap(call.argument<Any?>("masterAudio"))
         val builder = Composition.Builder(sequences).setEffects(Effects(

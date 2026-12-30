@@ -10,7 +10,9 @@ import 'clip_composite.dart';
 import 'brand_kit.dart';
 import 'captions.dart';
 import 'markers.dart';
+import 'stickers.dart';
 export 'markers.dart';
+export 'stickers.dart';
 export 'adjustment.dart';
 import 'video_overlay.dart';
 export 'video_overlay.dart';
@@ -496,8 +498,10 @@ class PikoProject {
     this.logo,
     List<TimelineMarker> markers = const [],
     List<AdjustmentLayer> adjustments = const [],
+    List<Sticker> stickers = const [],
   }) : captions = captions ?? CaptionTrack(),
        adjustments = List.unmodifiable(adjustments),
+       stickers = List.unmodifiable(stickers),
        markers = List.unmodifiable(Markers.sorted(markers)),
        overlays = List.unmodifiable(overlays ?? [?overlay]),
        audioClips = List.unmodifiable(audioClips ?? [?audio]),
@@ -528,6 +532,7 @@ class PikoProject {
 
   /// Time-ranged looks that sit over every clip (and the overlay), under titles and the logo.
   final List<AdjustmentLayer> adjustments;
+  final List<Sticker> stickers;
   final DateTime createdAt;
   final DateTime updatedAt;
   final List<MediaAsset> assets;
@@ -712,6 +717,7 @@ class PikoProject {
         adjustments.map((a) => a.id).toSet().length != adjustments.length) {
       throw const FormatException('Too many or duplicate adjustment layers.');
     }
+    validateStickers(stickers);
     for (final a in adjustments) {
       a.validate();
     }
@@ -795,6 +801,7 @@ class PikoProject {
     bool removeLogo = false,
     List<TimelineMarker>? markers,
     List<AdjustmentLayer>? adjustments,
+    List<Sticker>? stickers,
   }) => PikoProject(
     id: id,
     name: name ?? this.name,
@@ -834,6 +841,7 @@ class PikoProject {
     logo: removeLogo ? null : logo ?? this.logo,
     markers: markers ?? this.markers,
     adjustments: adjustments ?? this.adjustments,
+    stickers: stickers ?? this.stickers,
   );
 
   Map<String, Object?> toJson() => {
@@ -857,6 +865,8 @@ class PikoProject {
     if (markers.isNotEmpty) 'markers': markers.map((m) => m.toJson()).toList(),
     if (adjustments.isNotEmpty)
       'adjustments': adjustments.map((a) => a.toJson()).toList(),
+    if (stickers.isNotEmpty)
+      'stickers': stickers.map((s) => s.toJson()).toList(),
   };
 
   factory PikoProject.fromJson(Map<String, dynamic> json) {
@@ -946,6 +956,13 @@ class PikoProject {
                   (a) => AdjustmentLayer.fromJson(
                     Map<String, dynamic>.from(a as Map),
                   ),
+                )
+                .toList(),
+      stickers: json['stickers'] == null
+          ? const []
+          : (json['stickers'] as List)
+                .map(
+                  (v) => Sticker.fromJson(Map<String, dynamic>.from(v as Map)),
                 )
                 .toList(),
       markers: json['markers'] == null

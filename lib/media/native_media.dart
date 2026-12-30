@@ -58,6 +58,9 @@ class NativeMedia {
           },
       ],
     'captions': project.captions.isEmpty ? null : project.captions.toJson(),
+    'stickers': project.stickers.isEmpty
+        ? null
+        : [for (final s in project.stickers) s.toJson()],
     'adjustments': project.adjustments.isEmpty
         ? null
         : [for (final a in project.adjustments) a.toJson()],
