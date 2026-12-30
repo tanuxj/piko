@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../application/editor_controller.dart';
 import '../domain/project.dart';
+import 'caption_style_picker.dart';
 import 'theme.dart';
 
 /// Live caption editor: every action is one undoable edit on the controller.
@@ -253,6 +254,8 @@ class CaptionsSheet extends StatelessWidget {
                           onPressed: () => editor.removeCaption(c.id),
                         ),
                       ),
+                  const Divider(height: 32),
+                  CaptionStylePicker(editor: editor),
                   const Divider(height: 32),
                   const Text(
                     'Style',

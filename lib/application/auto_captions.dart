@@ -168,7 +168,22 @@ CaptionTrack captionTrackFromLines(
     if (covered || end - start < Caption.minDurationMs || text.trim().isEmpty) {
       continue;
     }
-    next.add(Caption(id: newId(), startMs: start, endMs: end, text: text));
+    // Word times only survive when the line is kept whole.
+    final words = line.words;
+    final whole =
+        words != null &&
+        text == line.text &&
+        start == line.startMs &&
+        end == line.endMs;
+    next.add(
+      Caption(
+        id: newId(),
+        startMs: start,
+        endMs: end,
+        text: text,
+        words: whole ? words : null,
+      ),
+    );
     newEnd = end;
   }
   return CaptionTrack(captions: next, style: existing.style);

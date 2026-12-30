@@ -1,5 +1,28 @@
 import 'visual_edits.dart';
 
+/// One spoken word of a caption, on the project timeline.
+class CaptionWord {
+  const CaptionWord(this.text, this.startMs, this.endMs);
+  final String text;
+  final int startMs, endMs;
+
+  Object toJson() => [text, startMs, endMs];
+  factory CaptionWord.fromJson(Object? j) {
+    if (j is! List || j.length != 3) {
+      throw const FormatException('Invalid caption word.');
+    }
+    return CaptionWord(j[0] as String, j[1] as int, j[2] as int);
+  }
+  @override
+  bool operator ==(Object other) =>
+      other is CaptionWord &&
+      other.text == text &&
+      other.startMs == startMs &&
+      other.endMs == endMs;
+  @override
+  int get hashCode => Object.hash(text, startMs, endMs);
+}
+
 /// One timed line of text on the project timeline (not tied to a clip).
 class Caption {
   const Caption({
@@ -7,8 +30,14 @@ class Caption {
     required this.startMs,
     required this.endMs,
     required this.text,
+    this.words,
   });
   static const maxTextLength = 120;
+  static const maxWords = 60;
+
+  /// When each word is spoken (from speech recognition). Null for typed captions: word effects then
+  /// spread the words evenly. It always has exactly one entry per word of [text].
+  final List<CaptionWord>? words;
   static const minDurationMs = 100;
   final String id, text;
   final int startMs, endMs;
@@ -23,26 +52,109 @@ class Caption {
         durationMs < minDurationMs) {
       throw const FormatException('Invalid caption text or timing.');
     }
+    final w = words;
+    if (w != null) {
+      var previous = startMs;
+      if (w.isEmpty ||
+          w.length > maxWords ||
+          w.length != wordsOf(text).length) {
+        throw const FormatException('Caption words do not match its text.');
+      }
+      for (final word in w) {
+        if (word.text.trim().isEmpty ||
+            word.startMs < previous ||
+            word.endMs < word.startMs ||
+            word.endMs > endMs) {
+          throw const FormatException('Invalid caption word timing.');
+        }
+        previous = word.startMs;
+      }
+    }
   }
 
-  Caption copyWith({String? text, int? startMs, int? endMs}) => Caption(
-    id: id,
-    text: text ?? this.text,
-    startMs: startMs ?? this.startMs,
-    endMs: endMs ?? this.endMs,
-  );
+  /// The words of a caption text, split on any whitespace.
+  static List<String> wordsOf(String text) =>
+      text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+
+  /// New text drops the recognised word times (they no longer fit); new timing moves them with the caption.
+  Caption copyWith({
+    String? text,
+    int? startMs,
+    int? endMs,
+    List<CaptionWord>? words,
+    bool clearWords = false,
+  }) {
+    final nextStart = startMs ?? this.startMs, nextEnd = endMs ?? this.endMs;
+    var nextWords = clearWords ? null : words ?? this.words;
+    if (words == null && nextWords != null) {
+      if (text != null && text != this.text) {
+        nextWords = null;
+      } else if (nextStart != this.startMs || nextEnd != this.endMs) {
+        final scale = (nextEnd - nextStart) / durationMs;
+        int at(int t) => (nextStart + (t - this.startMs) * scale).round().clamp(
+          nextStart,
+          nextEnd,
+        );
+        nextWords = [
+          for (final w in nextWords)
+            CaptionWord(w.text, at(w.startMs), at(w.endMs)),
+        ];
+      }
+    }
+    return Caption(
+      id: id,
+      text: text ?? this.text,
+      startMs: nextStart,
+      endMs: nextEnd,
+      words: nextWords,
+    );
+  }
+
+  /// The word timings used by word effects: the recognised ones, or the text spread over the caption
+  /// in proportion to word length.
+  List<CaptionWord> get timedWords {
+    final w = words;
+    if (w != null) return w;
+    final list = wordsOf(text);
+    final total = list.fold<int>(0, (n, e) => n + e.length + 1);
+    var at = 0;
+    return [
+      for (final e in list)
+        () {
+          final start = startMs + (durationMs * at / total).round();
+          at += e.length + 1;
+          final end = startMs + (durationMs * (at - 1) / total).round();
+          return CaptionWord(e, start, end.clamp(start, endMs));
+        }(),
+    ];
+  }
+
   Map<String, Object?> toJson() => {
     'id': id,
     'startMs': startMs,
     'endMs': endMs,
     'text': text,
+    if (words != null) 'words': words!.map((w) => w.toJson()).toList(),
   };
   factory Caption.fromJson(Map<String, dynamic> json) => Caption(
     id: json['id'] as String,
     startMs: json['startMs'] as int,
     endMs: json['endMs'] as int,
     text: json['text'] as String,
+    words: (json['words'] as List?)?.map(CaptionWord.fromJson).toList(),
   );
+}
+
+/// How a caption is shown over its time on screen.
+enum CaptionMode {
+  line('Whole line'),
+  karaoke('Karaoke'),
+  spotlight('Spotlight'),
+  build('Build up'),
+  pop('Word pop');
+
+  const CaptionMode(this.label);
+  final String label;
 }
 
 /// One look shared by every caption so the track reads as a single style.
@@ -53,10 +165,26 @@ class CaptionStyle {
     this.bold = true,
     this.background = true,
     this.y = .78,
+    this.mode = CaptionMode.line,
+    this.highlightArgb = defaultHighlight,
+    this.look = const TitleLook(),
+    this.preset,
   });
+  static const defaultHighlight = 0xFFFFDA69;
   final double size, y;
   final TitleColor color;
   final bool bold, background;
+
+  /// Word effect: karaoke fills the words as they are said, spotlight lights the current word,
+  /// build up reveals the line word by word, word pop shows one word at a time.
+  final CaptionMode mode;
+  final int highlightArgb;
+
+  /// Font, outline, glow, shadow, box and so on, shared with the title editor.
+  final TitleLook look;
+
+  /// The preset this started from, for the picker only.
+  final String? preset;
 
   void validate() {
     if (!size.isFinite ||
@@ -64,9 +192,12 @@ class CaptionStyle {
         size > 108 ||
         !y.isFinite ||
         y < -1 ||
-        y > 1) {
+        y > 1 ||
+        highlightArgb < 0 ||
+        highlightArgb > 0xFFFFFFFF) {
       throw const FormatException('Invalid caption style.');
     }
+    look.validate();
   }
 
   CaptionStyle copyWith({
@@ -75,12 +206,21 @@ class CaptionStyle {
     bool? bold,
     bool? background,
     double? y,
+    CaptionMode? mode,
+    int? highlightArgb,
+    TitleLook? look,
+    String? preset,
+    bool clearPreset = false,
   }) => CaptionStyle(
     size: size ?? this.size,
     color: color ?? this.color,
     bold: bold ?? this.bold,
     background: background ?? this.background,
     y: y ?? this.y,
+    mode: mode ?? this.mode,
+    highlightArgb: highlightArgb ?? this.highlightArgb,
+    look: look ?? this.look,
+    preset: clearPreset ? null : preset ?? this.preset,
   );
   Map<String, Object?> toJson() => {
     'size': size,
@@ -88,6 +228,11 @@ class CaptionStyle {
     'bold': bold,
     'background': background,
     'y': y,
+    // Newer fields are written only when used, so older projects stay byte-identical.
+    if (mode != CaptionMode.line) 'mode': mode.name,
+    if (highlightArgb != defaultHighlight) 'highlight': highlightArgb,
+    if (!look.isDefault) 'look': look.toJson(),
+    if (preset != null) 'preset': preset,
   };
   factory CaptionStyle.fromJson(Map<String, dynamic> json) => CaptionStyle(
     size: (json['size'] as num).toDouble(),
@@ -95,6 +240,14 @@ class CaptionStyle {
     bold: json['bold'] as bool,
     background: json['background'] as bool,
     y: (json['y'] as num).toDouble(),
+    mode: CaptionMode.values.asNameMap()[json['mode']] ?? CaptionMode.line,
+    highlightArgb: (json['highlight'] as num?)?.toInt() ?? defaultHighlight,
+    look: TitleLook.fromJson(
+      json['look'] == null
+          ? null
+          : Map<String, dynamic>.from(json['look'] as Map),
+    ),
+    preset: json['preset'] as String?,
   );
 }
 

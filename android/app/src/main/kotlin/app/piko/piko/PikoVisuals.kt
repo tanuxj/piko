@@ -108,7 +108,10 @@ object PikoVisuals {
 
 data class TitleSpec(val window: TitleWindow, val text: String, val size: Float,
     val x: Float, val y: Float, val color: String, val bold: Boolean, val background: Boolean,
-    val look: TitleLook = TitleLook.DEFAULT)
+    val look: TitleLook = TitleLook.DEFAULT, val marks: List<WordMark> = emptyList())
+
+/** Words [from] until [to] (indexes of the whitespace-separated words) drawn in [argb]; alpha 0 hides them. */
+data class WordMark(val from: Int, val to: Int, val argb: Int)
 
 /** Letter spacing that also counts when text is measured and wrapped. */
 private class SpacingSpan(private val em: Float) : MetricAffectingSpan() {
@@ -126,13 +129,15 @@ private class OutlineSpan(
     private val glow: Float = 0f, private val glowColor: Int = 0,
     /** Room around the text for outlines and glow, so the overlay bitmap does not clip them. */
     private val pad: Int = 0,
+    /** Side room: a line split into coloured pieces pads only its outer ends, so the pieces butt together. */
+    private val padLeft: Int = pad, private val padRight: Int = pad,
 ) : ReplacementSpan() {
     override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
         fm?.let { val m = paint.fontMetricsInt; it.ascent = m.ascent - pad; it.descent = m.descent + pad; it.top = m.top - pad; it.bottom = m.bottom + pad }
-        return Math.ceil(paint.measureText(text, start, end).toDouble()).toInt() + 2 * pad
+        return Math.ceil(paint.measureText(text, start, end).toDouble()).toInt() + padLeft + padRight
     }
     override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x0: Float, top0: Int, y: Int, bottom0: Int, paint: Paint) {
-        val x = x0 + pad
+        val x = x0 + padLeft
         val top = top0 + pad
         val bottom = bottom0 - pad
         // The paint handed to a replacement span does not carry the foreground
@@ -204,7 +209,8 @@ class PikoTitleOverlay(private val specs: List<TitleSpec>, width: Int, height: I
     init { require(renderScale.isFinite() && renderScale > 0f && renderScale <= 1f) }
     private val timing = TitleTiming(specs.map { it.window })
 
-    private class Base(val wrapped: String, val sizePx: Int, val lineHeight: Int, val typeface: Typeface, val units: Int, val byWord: Boolean, val lineWidths: FloatArray)
+    private class Base(val wrapped: String, val sizePx: Int, val lineHeight: Int, val typeface: Typeface, val units: Int, val byWord: Boolean, val lineWidths: FloatArray,
+        val wordRanges: List<IntRange>)
 
     private val bases = specs.map { spec ->
         require(spec.text.isNotBlank() && spec.text.length <= 120 && spec.text.lines().size <= 3)
@@ -227,7 +233,8 @@ class PikoTitleOverlay(private val specs: List<TitleSpec>, width: Int, height: I
         // Widths of each full line, so a gradient stays put while the line is being revealed.
         val widths = wrapped.lines().map { paint.measureText(it) }.toFloatArray()
         Base(wrapped, paint.textSize.toInt(), ((paint.fontMetrics.descent - paint.fontMetrics.ascent) * look.lineSpacing).toInt(),
-            typeface, TitleReveal.units(wrapped, byWord), byWord, widths)
+            typeface, TitleReveal.units(wrapped, byWord), byWord, widths,
+            Regex("\\S+").findAll(wrapped).map { it.range }.toList())
     }
 
     private val cache = HashMap<Long, SpannableString>()
@@ -267,6 +274,18 @@ class PikoTitleOverlay(private val specs: List<TitleSpec>, width: Int, height: I
             if (look.lineSpacing != 1f) setSpan(LineHeightSpan.Standard(base.lineHeight), 0, length, flags)
             setSpan(AlignmentSpan.Standard(Layout.Alignment.ALIGN_CENTER), 0, length, flags)
             if (spec.background) setSpan(BackgroundColorSpan(look.boxArgb?.toInt() ?: 0xB8000000.toInt()), 0, length, flags)
+            // Per-word colours (karaoke and friends): later marks win. A transparent mark hides the word.
+            val overrides = ArrayList<Triple<Int, Int, Int>>()
+            for (mark in spec.marks) for (w in mark.from until mark.to) {
+                val r = base.wordRanges.getOrNull(w) ?: continue
+                overrides.add(Triple(r.first, r.last + 1, mark.argb))
+            }
+            for ((a, b, c) in overrides) setSpan(ForegroundColorSpan(c), a, b, flags)
+            fun colourAt(i: Int): Int? {
+                var result: Int? = fill
+                for ((a, b, c) in overrides) if (i in a until b) result = if (Color.alpha(c) == 0) null else c
+                return result
+            }
             if (look.strokeWidth > 0f || look.shadow > 0f || look.hasFinish) {
                 // One span per line (a replacement run cannot contain a line break),
                 // and only over the revealed text: a replacement draws itself regardless of colour spans.
@@ -278,9 +297,21 @@ class PikoTitleOverlay(private val specs: List<TitleSpec>, width: Int, height: I
                     val end = min(lineEnd, visibleEnd)
                     if (end > lineStart) {
                         val gradient = look.gradientArgb?.let { TitleGradient(it.toInt(), look.gradientAngle, base.lineWidths.getOrElse(lineNo) { 0f }) }
-                        setSpan(OutlineSpan(fill, stroke, look.strokeArgb.toInt(), look.shadow, gradient,
-                            look.stroke2Width * (base.sizePx / spec.size.coerceAtLeast(1f)).coerceAtMost(1f), look.stroke2Argb.toInt(),
-                            look.glow, look.glowArgb.toInt(), padFor(look, stroke, spec, base)), lineStart, end, flags)
+                        // Split where the colour changes, so each piece is drawn in its own colour.
+                        var segStart = lineStart
+                        while (segStart < end) {
+                            val colour = colourAt(segStart)
+                            var segEnd = segStart + 1
+                            while (segEnd < end && colourAt(segEnd) == colour) segEnd++
+                            if (colour != null) {
+                                val pad = padFor(look, stroke, spec, base)
+                                setSpan(OutlineSpan(colour, stroke, look.strokeArgb.toInt(), look.shadow, gradient,
+                                    look.stroke2Width * (base.sizePx / spec.size.coerceAtLeast(1f)).coerceAtMost(1f), look.stroke2Argb.toInt(),
+                                    look.glow, look.glowArgb.toInt(), pad,
+                                    if (segStart == lineStart) pad else 0, if (segEnd >= end) pad else 0), segStart, segEnd, flags)
+                            }
+                            segStart = segEnd
+                        }
                     }
                     lineNo++
                     lineStart = lineEnd + 1

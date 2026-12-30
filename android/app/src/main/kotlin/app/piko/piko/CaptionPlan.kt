@@ -1,7 +1,17 @@
 package app.piko.piko
 
-/** Timeline-level captions become title specs, sorted, clipped to the video and never overlapping. */
+/**
+ * Timeline-level captions become title specs, sorted, clipped to the video and never overlapping.
+ * With a word effect (karaoke, spotlight, build up, word pop) one caption becomes one spec per word,
+ * each showing for as long as that word is current.
+ */
 object CaptionPlan {
+    val MODES = setOf("line", "karaoke", "spotlight", "build", "pop")
+    private const val DEFAULT_HIGHLIGHT = 0xFFFFDA69L
+
+    /** One word and when it starts, in timeline ms. */
+    class Word(val text: String, val startMs: Long)
+
     fun read(value: Any?, videoDurationUs: Long): List<TitleSpec> {
         if (value == null) return emptyList()
         @Suppress("UNCHECKED_CAST")
@@ -16,6 +26,12 @@ object CaptionPlan {
         val color = style["color"] as String
         val bold = style["bold"] as Boolean
         val background = style["background"] as Boolean
+        val mode = style["mode"] as? String ?: "line"
+        require(mode in MODES) { "Invalid caption effect." }
+        val highlight = ((style["highlight"] as? Number)?.toLong() ?: DEFAULT_HIGHLIGHT).toInt()
+        val look = TitleLook.fromMap(style["look"])
+        // Each word is its own spec, so an entrance animation would restart on every word.
+        val wordLook = if (mode == "karaoke" || mode == "spotlight" || mode == "build") look.copy(animIn = "none", animOut = "none") else look
         var previousEnd = 0L
         val specs = mutableListOf<TitleSpec>()
         for (cue in cues.sortedBy { (it["startMs"] as Number).toLong() }) {
@@ -25,11 +41,62 @@ object CaptionPlan {
             require(startMs >= 0 && endMs - startMs >= 100 && text.isNotBlank()) { "Invalid caption timing or text." }
             val startUs = startMs * 1000
             require(startUs >= previousEnd) { "Captions must not overlap." }
-            val endUs = minOf(endMs * 1000, videoDurationUs)
             previousEnd = endMs * 1000
-            if (endUs <= startUs) continue // beyond the video: kept in the project, not rendered
-            specs.add(TitleSpec(TitleWindow(startUs, endUs), text, size, 0f, y, color, bold, background))
+            val words = if (mode == "line") emptyList() else wordsOf(cue, text, startMs, endMs)
+            if (mode == "line" || words.size < 2) {
+                val endUs = minOf(endMs * 1000, videoDurationUs)
+                if (endUs <= startUs) continue // beyond the video: kept in the project, not rendered
+                specs.add(TitleSpec(TitleWindow(startUs, endUs), text, size, 0f, y, color, bold, background, look))
+                continue
+            }
+            for ((i, word) in words.withIndex()) {
+                val from = if (i == 0) startMs else word.startMs
+                val to = if (i + 1 < words.size) words[i + 1].startMs else endMs
+                val a = from * 1000
+                val b = minOf(to * 1000, videoDurationUs)
+                if (b <= a) continue
+                val marks = when (mode) {
+                    "karaoke" -> listOf(WordMark(0, i + 1, highlight))
+                    "spotlight" -> listOf(WordMark(i, i + 1, highlight))
+                    "build" -> if (i + 1 < words.size) listOf(WordMark(i + 1, words.size, 0)) else emptyList()
+                    else -> emptyList()
+                }
+                val shown = if (mode == "pop") word.text else text
+                specs.add(TitleSpec(TitleWindow(a, b), shown, size, 0f, y, color, bold, background, wordLook, marks))
+            }
         }
         return specs
+    }
+
+    /**
+     * The words of a caption with their start times: the recognised ones when the caption has them,
+     * otherwise the text spread over the caption in proportion to word length.
+     */
+    fun wordsOf(cue: Map<String, Any?>, text: String, startMs: Long, endMs: Long): List<Word> {
+        val parts = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        @Suppress("UNCHECKED_CAST")
+        val given = cue["words"] as? List<List<Any?>>
+        val raw = if (given != null) {
+            require(given.size == parts.size) { "Caption words do not match its text." }
+            given.mapIndexed { i, w ->
+                require(w.size == 3) { "Invalid caption word." }
+                Word(parts[i], (w[1] as Number).toLong())
+            }
+        } else {
+            val total = parts.sumOf { it.length + 1 }
+            var at = 0
+            parts.map { p ->
+                val start = startMs + (endMs - startMs) * at / total
+                at += p.length + 1
+                Word(p, start)
+            }
+        }
+        // Starts must rise and stay inside the caption.
+        var last = startMs - 1
+        return raw.map { w ->
+            val s = w.startMs.coerceIn(maxOf(startMs, last + 1), maxOf(startMs, endMs - 1))
+            last = s
+            Word(w.text, s)
+        }
     }
 }

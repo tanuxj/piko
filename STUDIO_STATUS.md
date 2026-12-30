@@ -327,3 +327,13 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
 - Tests: Kotlin 12 new (resampler, model registry/unzip safety), Dart 20 (`auto_captions_test.dart`: parsing, grouping, mapping with speed, generation, cancel, gap-filling, undo, the sheet with a fake engine). Totals: Flutter 463, Kotlin 277.
 - Checked on the emulator in the real app: downloaded the English pack in the app (progress, MD5, unpack), generated captions from a 12.8 s clip with synthesised speech. 7 lines came out; word starts matched the audio onsets within ~0.1 s ("Welcome" 1.9 vs 1.96, "Today" 4.0 vs 4.02, "Thanks" 11.0 vs 11.02). The small model misheard "effects and" as "affects vex and".
 - Limits: the small models are noticeably less accurate than cloud ones (accents, noise, music under speech); no punctuation or speaker labels; no translation / bilingual captions; line-level timing only (no karaoke word highlight yet; word times are available in the recogniser output); the whole clip is not split if two sources speak over each other (the later line is trimmed). Not run on the real phone.
+
+## Built: Caption looks + word effects (2026-12-30)
+- 11 caption **looks** (classic, creator, spotlight, pop, build, highlighter, neon, podcast, minimal, documentary, cinematic) in `lib/domain/caption_styles.dart`; a look sets size/colour/box/stroke/glow/mode but keeps the user's chosen height.
+- **Word effects** (`CaptionMode`): karaoke (spoken words light up), spotlight (current word), build (words appear one by one), pop (one word at a time). Plus a highlight colour.
+- Auto captions now keep a time for every word (`Caption.words`, only when a line is kept whole); typed captions spread words by length. Same rule in Dart (`timedWords`) and Kotlin (`CaptionPlan`).
+- Kotlin `CaptionPlan` expands one caption into per-word title windows; `PikoVisuals` colours words (`WordMark`). Coloured pieces pad only the line's outer ends so words stay evenly spaced.
+- Old projects load unchanged (new keys only written when not default).
+- Tests: `test/caption_styles_test.dart` (12), `CaptionPlanTest` (11). Totals: 475 Flutter, 284 Kotlin, all passing.
+- Checked on the emulator: Creator look on the auto captions, words light up in time, spacing even.
+- Not done: a gradient fill breaks across coloured pieces; translation/bilingual captions.

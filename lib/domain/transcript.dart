@@ -23,9 +23,12 @@ class SpokenWord {
 
 /// A caption line before it gets an id: text and timing on the project timeline.
 class CaptionLine {
-  const CaptionLine(this.text, this.startMs, this.endMs);
+  const CaptionLine(this.text, this.startMs, this.endMs, [this.words]);
   final String text;
   final int startMs, endMs;
+
+  /// When each word of [text] is said (same count as its words), or null when unknown.
+  final List<CaptionWord>? words;
   @override
   String toString() => '"$text" $startMs-$endMs';
 }
@@ -162,11 +165,23 @@ List<CaptionLine> groupWords(
     if (end - start < minLineMs) end = start + minLineMs;
     if (nextStart != null && end > nextStart) end = nextStart;
     if (end - start < Caption.minDurationMs) continue;
+    final text = _sentenceCase(l.map((w) => w.text).join(joiner), language);
+    final parts = Caption.wordsOf(text);
     out.add(
       CaptionLine(
-        _sentenceCase(l.map((w) => w.text).join(joiner), language),
+        text,
         start,
         end,
+        joiner.isNotEmpty && parts.length == l.length
+            ? [
+                for (final (i, w) in l.indexed)
+                  CaptionWord(
+                    parts[i],
+                    w.startMs,
+                    w.endMs.clamp(w.startMs, end),
+                  ),
+              ]
+            : null,
       ),
     );
   }
@@ -192,7 +207,9 @@ List<CaptionLine> mergeLines(Iterable<CaptionLine> lines) {
   for (final l in sorted) {
     final start = l.startMs < end ? end : l.startMs;
     if (l.endMs - start < Caption.minDurationMs) continue;
-    out.add(CaptionLine(l.text, start, l.endMs));
+    out.add(
+      CaptionLine(l.text, start, l.endMs, start == l.startMs ? l.words : null),
+    );
     end = l.endMs;
   }
   return out;
