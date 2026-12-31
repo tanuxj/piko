@@ -365,3 +365,10 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
 ## Built: Photos and image overlays (2026-12-31)
 - Media and Overlay now accept photos (JPG, PNG, WebP, HEIC, BMP; not GIF). A photo is a virtual 10 s still, added at 4 s and lengthened up to 10 s. PNG transparency is kept, so a PNG works as a logo or sticker layer. EXIF turn is applied. Photo layers hide the Sound tool; audio-only export skips rows of photos.
 - Tests: `photos_test.dart` (5), Kotlin overlay `kind` test. Emulator: a half-transparent PNG imported as an overlay, appeared on V2 for 4 s and showed in the preview. Export also checked on the emulator (720p MP4, frames at 1 s and 6 s: the photo layer is drawn with its transparency and is gone after its 4 s; the bilingual caption's second line is in the export too). **Not checked:** HEIC, and any of this on the phone.
+
+## Built: sticker timeline row + picture button + photo Ken Burns check (2026-12-31)
+- Stickers now have a row on the timeline (smiley icon), one tile per sticker, packed into lanes so overlapping stickers sit one above the other. Tapping a tile opens the Stickers panel on that sticker and moves the playhead onto it. Tiles are read-only: trim and move are done in the panel.
+- Stickers panel has "Your picture or PNG", which uses the same photo import as Overlay.
+- Ken Burns (Motion → Camera) already worked by source time, so it applies to photo clips; `photos_test.dart` pins that.
+- Checked on the emulator: row, lanes, tile tap → Edit mode, picture button visible. The picture button's file picker itself is the same path as the photo overlay check above.
+- Reminder (existing behaviour, not new): edits made inside an open tool panel are written when you tap Done, so killing the app with a panel open loses that panel's edits.

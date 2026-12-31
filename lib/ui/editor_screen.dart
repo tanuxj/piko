@@ -2353,6 +2353,22 @@ class _EditorScreenState extends State<EditorScreen>
                               _select(TimelineSelection.text, id: id);
                             },
                             onSelectOverlay: _selectOverlay,
+                            selectedStickerId: _tool == Tool.stickers
+                                ? _stickerSel.value
+                                : null,
+                            onSelectSticker: (id) {
+                              final s = _editor.project.stickers
+                                  .where((s) => s.id == id)
+                                  .firstOrNull;
+                              if (s == null) return;
+                              if (_tool != Tool.stickers) {
+                                _openTool(Tool.stickers);
+                              }
+                              // Clear first so picking the already-selected sticker still opens its controls.
+                              _stickerSel.value = null;
+                              _stickerSel.value = id;
+                              _seekTo(min(s.startMs + 600, s.endMs - 1));
+                            },
                             onSelectSound: (voice, id) => _select(
                               TimelineSelection.sound,
                               id: id,
@@ -3757,6 +3773,7 @@ class _EditorScreenState extends State<EditorScreen>
           selection: _stickerSel,
           position: _positionNotifier,
           onSeek: _seekTo,
+          onPickPicture: _importing ? null : _importOverlay,
         );
       case Tool.canvas:
         title = 'Canvas';

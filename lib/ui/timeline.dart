@@ -18,7 +18,22 @@ enum TimelineSelection { none, clip, text, overlay, sound, transition }
 
 enum DragPhase { start, update, end }
 
-enum _RowKind { overlay, text, video, sound }
+enum _RowKind { overlay, sticker, text, video, sound }
+
+/// Stickers packed into lanes so two at the same moment sit one above the other.
+List<List<Sticker>> stickerLanes(List<Sticker> stickers) {
+  final lanes = <List<Sticker>>[];
+  final ordered = [...stickers]..sort((a, b) => a.startMs.compareTo(b.startMs));
+  for (final s in ordered) {
+    final lane = lanes.where((l) => l.last.endMs <= s.startMs).firstOrNull;
+    if (lane != null) {
+      lane.add(s);
+    } else {
+      lanes.add([s]);
+    }
+  }
+  return lanes;
+}
 
 /// One horizontal band of the timeline: a video layer track, the main video,
 /// the text strip, or a music/voice track. A ghost row is the empty "new track"
@@ -115,8 +130,14 @@ class ProjectTimeline extends StatefulWidget {
     this.onMarkers,
     this.viewport,
     this.onMoveVideo,
+    this.onSelectSticker,
+    this.selectedStickerId,
   });
   final TimelineViewportController? viewport;
+
+  /// Tap a sticker tile on its row (null leaves the row read-only).
+  final ValueChanged<String>? onSelectSticker;
+  final String? selectedStickerId;
   final void Function(String id, int startMs)? onMoveVideo;
 
   /// Tap the ruler flag: add (or remove) a marker at the playhead. Long press opens the list.
@@ -218,6 +239,7 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
   static const _rulerH = 24.0;
   static const _videoH = 52.0;
   static const _textH = 26.0;
+  static const _stickerLaneH = 24.0;
   static const _overlayH = 36.0;
   static const _audioH = 42.0;
   static const _gutter = 32.0;
@@ -377,6 +399,15 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
           ghost: t >= overlays,
           label: 'V${t + 2}',
           tooltip: 'Overlay',
+        ),
+      );
+    }
+    if (p.stickers.isNotEmpty) {
+      rows.add(
+        _Row(
+          _RowKind.sticker,
+          stickerLanes(p.stickers).length * _stickerLaneH,
+          tooltip: 'Stickers',
         ),
       );
     }
@@ -923,6 +954,12 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
               ? const Icon(Icons.add_rounded, size: 14, color: pikoLime)
               : r.kind == _RowKind.text
               ? const Icon(Icons.title_rounded, size: 15, color: pikoFaint)
+              : r.kind == _RowKind.sticker
+              ? const Icon(
+                  Icons.emoji_emotions_outlined,
+                  size: 15,
+                  color: pikoFaint,
+                )
               : Text(
                   r.label,
                   style: TextStyle(
@@ -1073,6 +1110,8 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
                                                   r,
                                                   width,
                                                 ),
+                                                _RowKind.sticker =>
+                                                  _stickerTrack(project, width),
                                                 _RowKind.text => _textTrack(
                                                   project,
                                                   width,
@@ -1576,6 +1615,53 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
   );
 
   // -------------------------------------------------------------- text ----
+
+  Widget _stickerTrack(PikoProject project, double width) {
+    final lanes = stickerLanes(project.stickers);
+    return SizedBox(
+      key: const ValueKey('sticker-row'),
+      height: lanes.length * _stickerLaneH,
+      width: width,
+      child: Stack(
+        children: [
+          for (var l = 0; l < lanes.length; l++)
+            for (final s in lanes[l])
+              Positioned(
+                left: _x(s.startMs),
+                top: l * _stickerLaneH + 2,
+                height: _stickerLaneH - 4,
+                width: max(28.0, _x(s.endMs - s.startMs)),
+                child: GestureDetector(
+                  key: ValueKey('sticker-tile-${s.id}'),
+                  onTap: widget.enabled && widget.onSelectSticker != null
+                      ? () => widget.onSelectSticker!(s.id)
+                      : null,
+                  child: Container(
+                    alignment: Alignment.centerLeft,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: pikoOverlayTrack.withValues(alpha: .55),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: s.id == widget.selectedStickerId
+                            ? pikoLime
+                            : Colors.transparent,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Text(
+                      s.glyph,
+                      maxLines: 1,
+                      overflow: TextOverflow.clip,
+                      style: const TextStyle(fontSize: 12, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
 
   Widget _textTrack(PikoProject project, double width) => SizedBox(
     height: _textH,

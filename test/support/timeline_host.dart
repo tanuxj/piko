@@ -30,6 +30,8 @@ Widget timelineHost(
   void Function(String, int)? onMoveVideo,
   void Function(String, int, int)? onMoveVideoToOverlay,
   void Function(String, int)? onMoveOverlayToVideo,
+  ValueChanged<String>? onSelectSticker,
+  String? selectedStickerId,
 }) => MaterialApp(
   home: Scaffold(
     body: SizedBox(
@@ -48,6 +50,8 @@ Widget timelineHost(
         onSelectClip: onSelectClip ?? (_) {},
         onSelectText: (_) {},
         onSelectOverlay: onSelectOverlay ?? (_) {},
+        onSelectSticker: onSelectSticker,
+        selectedStickerId: selectedStickerId,
         onSelectSound: onSelectSound ?? (_, _) {},
         onSelectTransition: onSelectTransition ?? (_) {},
         onDeselect: onDeselect ?? () {},

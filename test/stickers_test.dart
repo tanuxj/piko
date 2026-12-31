@@ -176,7 +176,11 @@ void main() {
     Future<
       (EditorController, ValueNotifier<String?>, ValueNotifier<int>, List<int>)
     >
-    open(WidgetTester tester, {double width = 400}) async {
+    open(
+      WidgetTester tester, {
+      double width = 400,
+      VoidCallback? onPickPicture,
+    }) async {
       tester.view.physicalSize = const Size(900, 3200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -201,6 +205,7 @@ void main() {
                     selection: sel,
                     position: pos,
                     onSeek: seeks.add,
+                    onPickPicture: onPickPicture,
                   ),
                 ),
               ),
@@ -210,6 +215,17 @@ void main() {
       );
       return (editor, sel, pos, seeks);
     }
+
+    testWidgets('the picture button appears only when a picker is wired', (
+      tester,
+    ) async {
+      await open(tester);
+      expect(find.byKey(const ValueKey('sticker-from-gallery')), findsNothing);
+      var opened = 0;
+      await open(tester, onPickPicture: () => opened++);
+      await tester.tap(find.byKey(const ValueKey('sticker-from-gallery')));
+      expect(opened, 1);
+    });
 
     testWidgets('tap adds at the playhead and selects it; controls edit it', (
       tester,

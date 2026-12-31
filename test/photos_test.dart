@@ -84,4 +84,23 @@ void main() {
       expect(() => editor.addOverlay(sound, 0), throwsArgumentError);
     });
   });
+
+  test('Ken Burns on a photo clip stays inside the four seconds shown', () {
+    final editor = make();
+    editor.addAssets([photo('p1')]);
+    final clip = editor.project.clips.last;
+    editor.applyMotionPreset(clip.id, 'kenBurns');
+    final anim = editor.project.clips.last.anim;
+    expect(anim.animated('scale'), isTrue);
+    for (final track in anim.tracks.values) {
+      expect(track.first.ms, clip.sourceInMs);
+      expect(track.last.ms, clip.sourceOutMs);
+    }
+    editor.project.validate();
+    // Lengthening the photo afterwards keeps the move valid.
+    expect(
+      anim.valueAt('scale', clip.sourceOutMs.toDouble(), 1),
+      closeTo(1.3, .001),
+    );
+  });
 }

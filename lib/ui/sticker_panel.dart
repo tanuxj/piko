@@ -35,8 +35,12 @@ class StickerPanel extends StatefulWidget {
     required this.selection,
     required this.position,
     required this.onSeek,
+    this.onPickPicture,
   });
   final EditorController editor;
+
+  /// Opens the gallery to use a photo or PNG as a sticker layer (null hides the button).
+  final VoidCallback? onPickPicture;
 
   /// The sticker being edited; the preview shows its outline.
   final ValueNotifier<String?> selection;
@@ -54,6 +58,26 @@ class _StickerPanelState extends State<StickerPanel> {
   var _editing = false;
 
   EditorController get editor => widget.editor;
+
+  @override
+  void initState() {
+    super.initState();
+    _editing = widget.selection.value != null;
+    widget.selection.addListener(_selectionChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.selection.removeListener(_selectionChanged);
+    super.dispose();
+  }
+
+  // A sticker picked on the timeline opens its controls.
+  void _selectionChanged() {
+    if (widget.selection.value != null && !_editing && mounted) {
+      setState(() => _editing = true);
+    }
+  }
 
   void _add(String glyph) {
     final s = editor.addSticker(
@@ -109,6 +133,18 @@ class _StickerPanelState extends State<StickerPanel> {
           ),
           const SizedBox(height: sp8),
           if (!_editing) ...[
+            if (widget.onPickPicture != null) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('sticker-from-gallery'),
+                  onPressed: widget.onPickPicture,
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: const Text('Your picture or PNG'),
+                ),
+              ),
+              const SizedBox(height: sp8),
+            ],
             ChipStrip(
               key: const ValueKey('sticker-shelves'),
               children: [
