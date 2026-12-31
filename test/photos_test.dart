@@ -5,6 +5,8 @@ import 'package:piko/application/editor_controller.dart';
 import 'package:piko/data/project_repository.dart';
 import 'package:piko/domain/project.dart';
 import 'package:piko/media/native_media.dart';
+import 'package:piko/ui/slideshow_sheet.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'project_test.dart' show fixtureProject;
 
@@ -102,5 +104,123 @@ void main() {
       anim.valueAt('scale', clip.sourceOutMs.toDouble(), 1),
       closeTo(1.3, .001),
     );
+  });
+
+  group('slideshow', () {
+    EditorController withPhotos(int n) {
+      final editor = make();
+      editor.addAssets([for (var i = 0; i < n; i++) photo('s$i')]);
+      return editor;
+    }
+
+    test('nothing to do with fewer than two neighbouring photos', () {
+      final editor = make();
+      expect(editor.slideshowPhotoCount, 0);
+      expect(editor.applySlideshow(), 0);
+      editor.addAssets([photo('one')]);
+      // The fixture's video, then one photo: still no run of two.
+      expect(editor.slideshowPhotoCount, 0);
+      expect(editor.applySlideshow(), 0);
+      expect(editor.project.transitions, isEmpty);
+    });
+
+    test('joins each pair, moves every photo, and undoes in one step', () {
+      final editor = withPhotos(3);
+      final before = editor.project;
+      expect(editor.slideshowPhotoCount, 3);
+      final n = editor.applySlideshow(
+        kind: TransitionKind.push,
+        transitionMs: 800,
+      );
+      expect(n, 3);
+      final project = editor.project;
+      final photos = project.clips.sublist(project.clips.length - 3);
+      expect(project.transitions.length, 2);
+      expect(project.transitions.map((t) => t.kind).toSet(), {
+        TransitionKind.push,
+      });
+      expect(project.transitions.map((t) => t.fromClipId), [
+        photos[0].id,
+        photos[1].id,
+      ]);
+      for (final clip in photos) {
+        expect(clip.anim.animated('scale'), isTrue);
+      }
+      project.validate();
+      // The moves differ from photo to photo.
+      expect(photos[0].anim == photos[1].anim, isFalse);
+      editor.undo();
+      final restored = editor.project.toJson(), original = before.toJson();
+      expect(restored['clips'], original['clips']);
+      expect(restored['transitions'], original['transitions']);
+    });
+
+    test('moves can be left off, a length of zero adds no transitions', () {
+      final editor = withPhotos(2);
+      editor.applySlideshow(moves: false, transitionMs: 0);
+      expect(editor.project.transitions, isEmpty);
+      expect(editor.project.clips.every((c) => c.anim.isEmpty), isTrue);
+    });
+
+    test('running it again replaces the old joins instead of stacking', () {
+      final editor = withPhotos(2);
+      editor.applySlideshow(kind: TransitionKind.dissolve);
+      editor.applySlideshow(kind: TransitionKind.zoom, transitionMs: 400);
+      final t = editor.project.transitions.single;
+      expect(t.kind, TransitionKind.zoom);
+      expect(t.durationMs, 400);
+      editor.project.validate();
+    });
+
+    test('a too-long transition is refused', () {
+      final editor = withPhotos(2);
+      expect(
+        () => editor.applySlideshow(transitionMs: 5000),
+        throwsArgumentError,
+      );
+    });
+
+    test('a video between two photos breaks them into separate runs', () {
+      final editor = make();
+      editor.addAssets([photo('a'), photo('b')]);
+      expect(editor.slideshowPhotoCount, 2);
+      // Move the fixture's video between the two photos.
+      editor.moveClipTo(editor.project.clips.first.id, 1);
+      expect(editor.slideshowPhotoCount, 0);
+      expect(editor.applySlideshow(), 0);
+    });
+  });
+
+  testWidgets('the slideshow sheet returns the chosen style, speed and moves', (
+    tester,
+  ) async {
+    SlideshowRequest? got;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => got = await showModalBottomSheet(
+                context: context,
+                builder: (_) => const SlideshowSheet(photos: 3),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('3 photos'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('slideshow-style-zoom')));
+    await tester.tap(find.byKey(const ValueKey('slideshow-length-1200')));
+    await tester.tap(find.byKey(const ValueKey('slideshow-moves')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('slideshow-apply')));
+    await tester.pumpAndSettle();
+    expect(got?.kind, TransitionKind.zoom);
+    expect(got?.transitionMs, 1200);
+    expect(got?.moves, isFalse);
   });
 }

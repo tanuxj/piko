@@ -45,6 +45,7 @@ import 'grade_panel.dart';
 import 'keyframe_panel.dart';
 import 'markers_sheet.dart';
 import 'adjustment_sheet.dart';
+import 'slideshow_sheet.dart';
 import 'relink_sheet.dart';
 import '../domain/relink.dart';
 import '../media/photo_import.dart';
@@ -484,6 +485,18 @@ class _EditorScreenState extends State<EditorScreen>
       if (!mounted) return;
       _editor.addAssets(imported);
       await _editor.flush();
+      if (mounted &&
+          imported.where((a) => a.kind == MediaKind.image).length >= 2) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Several photos added.'),
+            action: SnackBarAction(
+              label: 'Make a slideshow',
+              onPressed: _slideshow,
+            ),
+          ),
+        );
+      }
       if (mounted && failures.isNotEmpty) {
         await showDialog<void>(
           context: context,
@@ -503,6 +516,36 @@ class _EditorScreenState extends State<EditorScreen>
       if (mounted) showMessage(context, 'Import could not finish: $error');
     } finally {
       if (mounted) setState(() => _importing = false);
+    }
+  }
+
+  /// Asks how the photos should be joined, then applies it as one undo step.
+  Future<void> _slideshow() async {
+    final photos = _editor.slideshowPhotoCount;
+    if (photos == 0) {
+      showMessage(context, 'Put two or more photos next to each other first.');
+      return;
+    }
+    await _run(_media.pause);
+    if (!mounted) return;
+    final request = await showModalBottomSheet<SlideshowRequest>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => SlideshowSheet(photos: photos),
+    );
+    if (request == null || !mounted) return;
+    try {
+      final n = _editor.applySlideshow(
+        kind: request.kind,
+        transitionMs: request.transitionMs,
+        moves: request.moves,
+      );
+      await _editor.flush();
+      if (mounted) showMessage(context, 'Slideshow made from $n photos.');
+    } catch (error) {
+      if (mounted) showMessage(context, 'Could not make the slideshow: $error');
     }
   }
 
@@ -3136,6 +3179,12 @@ class _EditorScreenState extends State<EditorScreen>
           label: selected.muted ? 'Restore sound' : 'Extract audio',
           selected: selected.muted,
           onTap: canEdit ? _extractAudio : null,
+        ),
+      if (!video && _editor.slideshowPhotoCount > 0)
+        DockButton(
+          icon: Icons.slideshow_rounded,
+          label: 'Slideshow',
+          onTap: canEdit ? _slideshow : null,
         ),
       if (video)
         DockButton(

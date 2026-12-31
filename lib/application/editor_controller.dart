@@ -1194,6 +1194,23 @@ class EditorController extends ChangeNotifier {
     int durationMs = 600,
   }) {
     final clip = project.clips.firstWhere((clip) => clip.id == id);
+    updateAnim(
+      id,
+      _animWithPreset(
+        clip,
+        presetId,
+        intensity: intensity,
+        durationMs: durationMs,
+      ),
+    );
+  }
+
+  ClipAnim _animWithPreset(
+    TimelineClip clip,
+    String presetId, {
+    double intensity = 1,
+    int durationMs = 600,
+  }) {
     var anim = clip.anim;
     final tracks = presetTracks(
       presetId,
@@ -1211,7 +1228,96 @@ class EditorController extends ChangeNotifier {
         ..sort((a, b) => a.ms.compareTo(b.ms));
       anim = anim.withTrack(e.key, merged);
     }
-    updateAnim(id, anim);
+    return anim;
+  }
+
+  /// The slow camera moves a slideshow cycles through, one per photo.
+  static const slideshowMoves = [
+    'kenBurns',
+    'slowZoomOut',
+    'slowZoomIn',
+    'panLeft',
+  ];
+
+  /// How many photo clips sit in a run of two or more neighbours (the ones a slideshow changes).
+  int get slideshowPhotoCount {
+    var n = 0;
+    for (final run in _photoRuns()) {
+      n += run.length;
+    }
+    return n;
+  }
+
+  /// Runs of neighbouring photo clips on the main track, joined without a gap.
+  List<List<int>> _photoRuns() {
+    bool photo(int i) =>
+        project.assets
+            .where((a) => a.id == project.clips[i].assetId)
+            .firstOrNull
+            ?.kind ==
+        MediaKind.image;
+    final runs = <List<int>>[];
+    var current = <int>[];
+    for (var i = 0; i < project.clips.length; i++) {
+      final joined = current.isNotEmpty && project.clips[i].gapBeforeMs == 0;
+      if (photo(i) && (current.isEmpty || joined)) {
+        current.add(i);
+      } else {
+        if (current.length >= 2) runs.add(current);
+        current = photo(i) ? [i] : <int>[];
+      }
+    }
+    if (current.length >= 2) runs.add(current);
+    return runs;
+  }
+
+  /// Turns every run of neighbouring photos into a slideshow: [kind] between each pair and, when
+  /// [moves] is true, a slow camera move on every photo. One undo step. Returns how many photos
+  /// it changed (0 when there is no run of two or more photos).
+  int applySlideshow({
+    TransitionKind kind = TransitionKind.dissolve,
+    int transitionMs = 600,
+    TransitionDirection direction = TransitionDirection.left,
+    bool moves = true,
+  }) {
+    if (transitionMs < 0 || transitionMs > VideoTransition.maxDurationMs) {
+      throw ArgumentError('Choose a transition length up to 2 seconds.');
+    }
+    final runs = _photoRuns();
+    if (runs.isEmpty) return 0;
+    final clips = [...project.clips];
+    final joins = [...project.transitions];
+    var changed = 0;
+    for (final run in runs) {
+      for (var j = 0; j < run.length; j++) {
+        final i = run[j];
+        changed++;
+        if (moves) {
+          clips[i] = clips[i].copyWith(
+            anim: _animWithPreset(
+              clips[i],
+              slideshowMoves[j % slideshowMoves.length],
+            ),
+          );
+        }
+        if (j + 1 < run.length) {
+          joins.removeWhere((t) => t.fromClipId == clips[i].id);
+          if (transitionMs > 0) {
+            joins.add(
+              VideoTransition(
+                fromClipId: clips[i].id,
+                toClipId: clips[run[j + 1]].id,
+                durationMs: transitionMs,
+                kind: kind,
+                direction: direction,
+              ),
+            );
+          }
+        }
+      }
+    }
+    _commit(project.copyWith(clips: clips, transitions: joins));
+    return changed;
   }
 
   void updateMask(String id, ClipMask? mask) {

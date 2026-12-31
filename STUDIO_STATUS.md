@@ -372,3 +372,9 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
 - Ken Burns (Motion → Camera) already worked by source time, so it applies to photo clips; `photos_test.dart` pins that.
 - Checked on the emulator: row, lanes, tile tap → Edit mode, picture button visible. The picture button's file picker itself is the same path as the photo overlay check above.
 - Reminder (existing behaviour, not new): edits made inside an open tool panel are written when you tap Done, so killing the app with a panel open loses that panel's edits.
+
+## Built: Photo slideshow (2027-01-01)
+- After importing two or more photos, a "Make a slideshow" prompt appears; selecting a photo clip also shows a Slideshow button. The sheet picks a transition (Dissolve, Soft, Through black, Push, Zoom, Blur), a speed (Quick 0.4 s / Smooth 0.8 s / Slow 1.2 s) and an optional slow zoom/pan per photo (Ken Burns, zoom out, zoom in, pan, cycling). One undo step. Runs again replace the old joins.
+- Only photos that sit next to each other on the main track are changed; a video between them splits the run.
+- Verified on the emulator: 3 PNGs imported together, Push + Smooth applied, 720p export is 23.20 s (12.8 + 3×4 − 2×0.8, as the model says) and a frame taken mid-transition shows one photo sliding out as the next slides in.
+- Photos are fitted, not filled: a 4:3 photo in a 16:9 project has black bars. Use Transform to zoom to fill. A one-tap "Fill frame" is not built.
