@@ -378,3 +378,8 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
 - Only photos that sit next to each other on the main track are changed; a video between them splits the run.
 - Verified on the emulator: 3 PNGs imported together, Push + Smooth applied, 720p export is 23.20 s (12.8 + 3×4 − 2×0.8, as the model says) and a frame taken mid-transition shows one photo sliding out as the next slides in.
 - Photos are fitted, not filled: a 4:3 photo in a 16:9 project has black bars. Use Transform to zoom to fill. A one-tap "Fill frame" is not built.
+
+## Built: Fill frame (2027-01-01)
+- Clip tools → "Fill frame": zooms the clip so it covers the whole frame (no black bars), tap again to go back to fit. Zoom is capped at the 3× the transform allows, so a very tall photo in a wide frame is only partly filled. Works for photos and videos, accounts for a turned clip.
+- Fix that came with it: keyframed scale (slideshow Ken Burns, Motion presets) used to replace the clip's zoom. It now multiplies it (same result when zoom is 1), so Fill frame and a slow zoom work together. Native change in `PikoVisuals.kt`.
+- Verified on the emulator: a 4:3 photo in a 16:9 project with the slideshow's slow zoom now fills the preview edge to edge. Not exported frame by frame after this change.

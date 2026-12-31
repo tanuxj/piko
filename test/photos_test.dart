@@ -223,4 +223,60 @@ void main() {
     expect(got?.transitionMs, 1200);
     expect(got?.moves, isFalse);
   });
+
+  group('fill frame', () {
+    test('a 4:3 photo in a 16:9 frame fills at 4/3 and toggles back', () {
+      final editor = make();
+      editor.addAssets([photo('p', w: 800, h: 600)]);
+      final id = editor.project.clips.last.id;
+      final frame = editor.project.frame.width / editor.project.frame.height;
+      expect(editor.fillZoomOf(id), closeTo(frame / (800 / 600), .0001));
+      expect(editor.toggleFillFrame(id), isTrue);
+      expect(
+        editor.project.clips.last.transform.zoom,
+        closeTo(editor.fillZoomOf(id), .0001),
+      );
+      editor.project.validate();
+      expect(editor.toggleFillFrame(id), isFalse);
+      expect(editor.project.clips.last.transform.zoom, 1);
+    });
+
+    test('a very tall photo is capped at the 3x the transform allows', () {
+      final editor = make();
+      editor.addAssets([photo('t', w: 300, h: 1200)]);
+      final id = editor.project.clips.last.id;
+      expect(editor.fillZoomOf(id), 3);
+      editor.toggleFillFrame(id);
+      editor.project.validate();
+    });
+
+    test('a photo that already matches the frame needs no zoom', () {
+      final editor = make();
+      final frame = editor.project.frame;
+      editor.addAssets([photo('m', w: frame.width, h: frame.height)]);
+      expect(
+        editor.fillZoomOf(editor.project.clips.last.id),
+        closeTo(1, .0001),
+      );
+    });
+
+    test('a turned clip uses its turned shape', () {
+      final editor = make();
+      editor.addAssets([photo('r', w: 600, h: 800)]);
+      final clip = editor.project.clips.last;
+      editor.updateTransform(clip.id, clip.transform.copyWith(rotation: 90));
+      final frame = editor.project.frame.width / editor.project.frame.height;
+      // Turned 90 degrees a 600x800 photo is 800x600 on screen.
+      expect(editor.fillZoomOf(clip.id), closeTo(frame / (800 / 600), .0001));
+    });
+
+    test('fill is one undo step', () {
+      final editor = make();
+      editor.addAssets([photo('u', w: 800, h: 600)]);
+      final id = editor.project.clips.last.id;
+      editor.toggleFillFrame(id);
+      editor.undo();
+      expect(editor.project.clips.last.transform.zoom, 1);
+    });
+  });
 }

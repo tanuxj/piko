@@ -3180,6 +3180,15 @@ class _EditorScreenState extends State<EditorScreen>
           selected: selected.muted,
           onTap: canEdit ? _extractAudio : null,
         ),
+      DockButton(
+        icon: Icons.fit_screen_rounded,
+        label: 'Fill frame',
+        selected:
+            (selected.transform.zoom - _editor.fillZoomOf(selected.id)).abs() <
+                .005 &&
+            _editor.fillZoomOf(selected.id) > 1,
+        onTap: canEdit ? () => _editor.toggleFillFrame(selected.id) : null,
+      ),
       if (!video && _editor.slideshowPhotoCount > 0)
         DockButton(
           icon: Icons.slideshow_rounded,

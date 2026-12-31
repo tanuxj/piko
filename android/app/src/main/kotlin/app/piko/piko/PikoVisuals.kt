@@ -84,7 +84,8 @@ object PikoVisuals {
                     val pose = motion?.atCompositionTime(presentationTimeUs, clipStartMs, sourceInMs, speed, clipStartUs)
                         ?: MotionPose(zoom, x, y)
                     val ms = clock.sourceMs(presentationTimeUs)
-                    val z = anim.at("scale", ms, pose.zoom)
+                    // Animated scale multiplies the clip's zoom (so Fill frame still holds under a slow zoom).
+                    val z = if (anim.has("scale")) anim.at("scale", ms, 1f) * pose.zoom else pose.zoom
                     val px = anim.at("x", ms, pose.x)
                     val py = anim.at("y", ms, pose.y)
                     val rot = anim.at("rotation", ms, 0f)

@@ -1565,6 +1565,32 @@ class EditorController extends ChangeNotifier {
     trim(id, clip.sourceInMs, clip.sourceInMs + durationMs);
   }
 
+  /// The zoom at which this clip covers the whole frame with no black bars (capped at the 3x the
+  /// transform allows, so a very tall photo in a wide frame is only partly filled).
+  double fillZoomOf(String id) {
+    final clip = project.clips.firstWhere((clip) => clip.id == id);
+    final asset = project.assets.firstWhere((a) => a.id == clip.assetId);
+    if (asset.width <= 0 || asset.height <= 0) return 1;
+    final turned =
+        clip.transform.rotation == 90 || clip.transform.rotation == 270;
+    final source = turned
+        ? asset.height / asset.width
+        : asset.width / asset.height;
+    final frame = project.frame.width / project.frame.height;
+    final zoom = source > frame ? source / frame : frame / source;
+    return zoom.clamp(1.0, 3.0).toDouble();
+  }
+
+  /// Zooms the clip to fill the frame (cropping the overflow), or back to fit when it already does.
+  /// Keeps the clip's position and any crop. Returns true when it now fills.
+  bool toggleFillFrame(String id) {
+    final clip = project.clips.firstWhere((clip) => clip.id == id);
+    final fill = fillZoomOf(id);
+    final filled = (clip.transform.zoom - fill).abs() < .005;
+    updateTransform(id, clip.transform.copyWith(zoom: filled ? 1 : fill));
+    return !filled;
+  }
+
   void updateTransform(String id, ClipTransform transform) {
     final clip = project.clips.firstWhere((clip) => clip.id == id);
     if (mapEquals(
