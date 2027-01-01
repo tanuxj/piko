@@ -241,9 +241,8 @@ Grade → **HSL** tab with four curves: Hue vs Sat, Hue vs Hue, Hue vs Lum, Lum 
 
 ## Blocked / not built (honest list, updated 2027-01-01)
 
-Since this list was first written, speech-to-text (Vosk), reverse, preview copies (proxies), grouped (compound) clips, smooth speed curves and audio-only export were built; see their sections below. Still not built:
+Since this list was first written, speech-to-text (Vosk), reverse, preview copies (proxies), grouped (compound) clips, smooth speed curves, audio-only export and motion tracking (position, then size and turn, for stickers, layers, masks and text) were built; see their sections below. Still not built:
 - **MP3 output** (no Android MP3 encoder; needs a bundled LAME build; M4A and WAV exist).
-- **Motion tracking of size and rotation** (position tracking for stickers, layers, masks and, since later on 2027-01-02, clip text was built; see below).
 - **Blend modes** (the Media3 compositor has no per-layer blend equation).
 - **Colour nodes, colour management / HDR output** (HDR cannot be checked on this emulator).
 - **Unverified on this emulator**: H.265, 1440p and 4K encodes; EQ / gate / chorus / echo / reverb audio effects (unit-tested only); the Curves / Light / LUT grade tabs; the speed-ramp UI.
@@ -542,7 +541,7 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
   - `FrameRun` (the Transformer loop) and `FrameCapture` are now shared with Remove background.
 - Time base checked on the emulator: the first frame of a clip cut at 600 ms arrives at 25 ms, so frames count from the cut (what the code assumes for keyed zoom and pan).
 - Limits:
-  - Position only; size and rotation are not tracked.
+  - Position only at first; size and turn were added later the same day (see "Size and turn tracking").
   - Forward from the playhead only.
   - Text on a clip: built later the same day; see "Motion tracking for text".
   - Overlay layer masks can't follow: they live in the layer's own picture.
@@ -644,4 +643,36 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
 - A title's x/y is an edge-hugging anchor: the renderer puts the box's centre at (x, y) × (0.9 − box size). `FollowPlan.title` converts each tracked centre back to an anchor with the title's box as a share of the frame. It is measured at the export size with the canvas guide's estimate (`titleGuideBox`, now shared by the guide and the tracker), so the centre moves exactly as far as the point, while the anchor moves further.
 - Tests: `title_track_test.dart` (4: the centre moves exactly with the point while the anchor moves further, keys stop at the end of the text and stay on the frame, a clip without text is left alone, the guide box estimate).
 - Checked on the emulator, 2027-01-02 (CutoutCheck, "BIG SALE NOW" curved title, 0–3 s): Track motion from 0.6 s with the box moved onto the person's head gave 25 X and 25 Y keys from 0.67 to 2.96 s. The Keyframes graph showed the X path with Y drawn behind it. In the exported 1080p MP4 the text stayed just under the head at 0.7, 1.5, 2.0, 2.5 and 2.9 s while the person moved left across the frame and back, together with the already-tracked sticker and mask.
-- Limits: the box width is an estimate (the renderer measures real text), so very wide text can drift slightly from a perfect follow; size and rotation are not tracked (position only, like the other items); captions and stickers' own tracking are separate.
+- Limits: the box width is an estimate (the renderer measures real text), so very wide text can drift slightly from a perfect follow; size and turn were added later the same day (see "Size and turn tracking"); captions and stickers' own tracking are separate.
+
+## Built: Size and turn tracking (2027-01-02)
+
+- The track bar has a **Size & turn too** switch. With it on, the item also grows, shrinks and turns with what it follows: stickers, layers and text get Scale and Rotation keys (from their own size and turn at the start), and a mask gets Mask width/height and Mask angle keys. The item keeps its spot on the thing: its distance from the tracked point grows and turns too, worked out on the picture (canvas shape included), not on the -1..1 square.
+- Native: `ShapeTracker.kt`. It splits the box into four patches (one per quarter), cut once from the first frame. Each frame, every patch is turned and sized by the current estimate (bilinear sampling of the first frame) and searched for near where it should be. The search is normalised cross-correlation with a parabola peak, started from the main tracker's move. A similarity (move, scale, turn) is then least-squares fitted to where the patches were found.
+  - Patches that were not found or disagree with the rest are dropped. So is any fit that changes size by more than 10% or turn by more than 10° in one frame. `choose` takes the largest group of at least two that agrees; dropped patches are put back where the fit says.
+  - The work is done on a shrunk frame so a patch is at most 32 px, whatever the box size (a 192 px box on 640×360 stays under 40 ms a frame in the JVM test; not timed on a phone).
+  - Turns are unwrapped, so whole spins keep counting.
+  - With the switch on, the position also comes from the fit (the box centre carried by the fitted similarity). The plain patch tracker slides off a spinning thing: on the emulator clip it drifted 87 px by 100°. When the fit misses a frame, the plain tracker's position is used, kept at the last offset between the two.
+  - Samples are `[ms, x, y, score, scale, turn]`.
+- Dart (`motion_track.dart`):
+  - `TrackSample.scale/rot` and `TrackResult.shape`.
+  - Path simplification also weighs size (0.01 ≈ 0.0015 of the canvas) and turn (1°).
+  - `followKeys(more:)` keys extra properties at the same moments and counts them in the key budget.
+  - `turnedOffset`, `titleCentre` and `titleAnchor`: Media3 turns and scales an overlay about its anchor point in pixel space (checked in `OverlayMatrixProvider`'s bytecode). So a text's anchor is solved from the wanted centre with its size and turn at each key, a 2×2 linear solve.
+  - Item rotation is clockwise degrees; a mask's angle is counter-clockwise, so it turns the other way.
+- Tests:
+  - Kotlin `ShapeTrackerTest` (12), on synthetic textured squares over a busy background:
+    - an exact fit, the two-point minimum, one stray point and two jumping together left out, jumps in size or turn refused, unwrapping;
+    - 2°/frame with 1%/frame growth, 60° over 30 frames, shrinking while turning the other way, a still object;
+    - an off-centre spot carried round a spin within 1.5 px;
+    - a 192 px box on a 640×360 frame under 40 ms a frame.
+  - Flutter `shape_track_test.dart` (10): native answer parsing (old answers still read), simplification keeps size-only and turn-only changes, offset turns on a 16:9 picture, title anchor and centre round-trip for random poses, sticker, layer, mask and text following, nothing extra without the switch, and the key budget.
+- Checked on the emulator, 2027-01-02 (ShapeCheck, a generated 4 s clip: a four-colour square moving, turning 30°/s clockwise and growing 10%/s; a 👉 sticker on its green quarter). Track motion from 0.6 s with the box on the square's middle and **Size & turn too** on gave 17 keys each for X, Y, Scale and Rotation (0.6–3.97 s).
+  - Against the clip's true motion: the sticker stayed within 1.1 px of its spot on the square, the turn within 0.4° (0 → 101°), the size within 0.013 (1 → 1.31).
+  - In the exported 1080p MP4 the finger rides the green quarter, keeps pointing at its white dot as the square turns and grows, and is untouched before 0.6 s.
+  - Layers, masks and text were not tried on the emulator (unit tests only).
+- Limits:
+  - Size is one number: stretch and perspective are not followed.
+  - A thing that turns more than 10° or changes size more than 10% between frames (about 30 ms apart) is not believed; those frames keep the last size and turn.
+  - Rotation keys stop at ±360° and a mask's angle at ±180°, so a long spin is held there.
+  - A turned text's anchor is clamped to the frame, so text far out on a big turn can't reach the wanted spot.

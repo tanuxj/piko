@@ -1809,6 +1809,7 @@ class _EditorScreenState extends State<EditorScreen>
         startMs: startMs,
         endMs: endMs,
         box: job.box,
+        shape: job.shape,
       );
       if (!mounted) return;
       final now = _editor.project;
@@ -1816,11 +1817,14 @@ class _EditorScreenState extends State<EditorScreen>
       if (c == null) return;
       final ci = now.clips.indexOf(c);
       final start = now.timeline.startsMs[ci];
+      final aspect = now.frame.width / now.frame.height;
       switch (job.kind) {
         case _TrackKind.sticker:
           final s = now.stickers.where((s) => s.id == job.id).firstOrNull;
           if (s == null) return;
-          _editor.updateSticker(FollowPlan.sticker(s, result, c, start));
+          _editor.updateSticker(
+            FollowPlan.sticker(s, result, c, start, aspect: aspect),
+          );
         case _TrackKind.layer:
           final o = now.overlayById(job.id);
           if (o == null) return;
@@ -1831,18 +1835,26 @@ class _EditorScreenState extends State<EditorScreen>
               result,
               c,
               start,
-              now.frame.width / now.frame.height,
+              aspect,
               asset.width / max(1, asset.height),
             ),
           );
         case _TrackKind.mask:
-          _editor.updateAnim(c.id, FollowPlan.mask(c, result).anim);
+          _editor.updateAnim(
+            c.id,
+            FollowPlan.mask(c, result, aspect: aspect).anim,
+          );
         case _TrackKind.title:
           final t = c.title;
           if (t == null) return;
           _editor.updateTitle(
             c.id,
-            FollowPlan.title(c, result, _titleShare(t)).title,
+            FollowPlan.title(
+              c,
+              result,
+              _titleShare(t),
+              aspect: aspect,
+            ).title,
           );
       }
       await _editor.flush();
@@ -1854,6 +1866,8 @@ class _EditorScreenState extends State<EditorScreen>
         context,
         result.lostAtMs != null
             ? 'Lost it at ${s(FollowPlan.timelineMs(c, start, result.lostAtMs!))}. It follows from ${s(from)} to ${s(to)}; after that it stays as it was.'
+            : result.shape
+            ? 'It now follows the picture, growing and turning with it, from ${s(from)} to ${s(to)}. Fine-tune it in Keyframes.'
             : 'It now follows the picture from ${s(from)} to ${s(to)}. Fine-tune it in Keyframes.',
       );
     } on PlatformException catch (error) {
@@ -1899,9 +1913,24 @@ class _EditorScreenState extends State<EditorScreen>
                       ),
                     ],
                   )
-                : const Text(
-                    'Put the box on what to follow. Drag its corner to size it.',
-                    style: TextStyle(fontSize: 12),
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Put the box on what to follow. Drag its corner to size it.',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      const SizedBox(height: 4),
+                      FilterChip(
+                        key: const ValueKey('track-shape'),
+                        label: const Text('Size & turn too'),
+                        selected: job.shape,
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        onSelected: (on) => setState(() => job.shape = on),
+                      ),
+                    ],
                   ),
           ),
           TextButton(
@@ -5222,6 +5251,9 @@ class _TrackJob {
   final String id;
   TrackBox box;
   double? progress;
+
+  /// Also follow how the thing grows and turns (the item's scale and rotation, or a mask's size and angle).
+  bool shape = false;
 }
 
 class _QuickKey {

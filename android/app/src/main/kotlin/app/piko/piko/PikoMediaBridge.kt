@@ -346,15 +346,20 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
                     val box = requireNotNull(call.argument<Map<String, Any?>>("box"))
                     fun side(key: String) = requireNotNull(box[key] as? Number) { "Choose what to follow." }.toFloat()
                     require(width in 16..8192 && height in 16..8192) { "Invalid canvas size." }
+                    val shape = call.argument<Boolean>("shape") == true
                     trackCancel.set(false)
                     worker.execute {
                         try {
                             val found = MotionTrack.track(activity, source, transform, anim, width, height, duration, startMs, endMs,
-                                side("x"), side("y"), side("w"), side("h"), trackCancel) { p ->
+                                side("x"), side("y"), side("w"), side("h"), trackCancel, shape) { p ->
                                 handler.post { emit(mapOf("type" to "track", "progress" to p.toDouble())) }
                             }
                             val out = mapOf(
-                                "samples" to found.samples.map { listOf(it.ms, it.x.toDouble(), it.y.toDouble(), it.score.toDouble()) },
+                                "samples" to found.samples.map {
+                                    if (shape) listOf(it.ms, it.x.toDouble(), it.y.toDouble(), it.score.toDouble(), it.scale.toDouble(), it.rot.toDouble())
+                                    else listOf(it.ms, it.x.toDouble(), it.y.toDouble(), it.score.toDouble())
+                                },
+                                "shape" to shape,
                                 "lostAtMs" to found.lostAtMs,
                             )
                             handler.post { if (!disposed) result.success(out) }

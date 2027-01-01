@@ -422,6 +422,7 @@ class NativeMedia {
     required int startMs,
     required int endMs,
     required TrackBox box,
+    bool shape = false,
   }) async {
     final asset = project.assetFor(clip);
     if (asset.kind != MediaKind.video || startMs < 0 || endMs <= startMs) {
@@ -439,6 +440,7 @@ class NativeMedia {
         'startMs': startMs,
         'endMs': endMs,
         'box': box.toJson(),
+        if (shape) 'shape': true,
       });
     });
     return TrackResult.fromNative(raw);

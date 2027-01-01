@@ -272,8 +272,11 @@ class MotionTracker(
     }
 }
 
-/** One tracked point: source ms of the clip, centre as fractions of the canvas (from the top left), and how sure. */
-data class TrackSample(val ms: Long, val x: Float, val y: Float, val score: Float)
+/**
+ * One tracked point: source ms of the clip, centre as fractions of the canvas (from the top left), and how sure.
+ * With size and turn followed, [scale] is the size against the first frame and [rot] the clockwise turn in degrees.
+ */
+data class TrackSample(val ms: Long, val x: Float, val y: Float, val score: Float, val scale: Float = 1f, val rot: Float = 0f)
 
 /** Runs [MotionTracker] over part of a clip as it shows on the canvas (crop, turn, fit and pan included). */
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
@@ -293,13 +296,14 @@ object MotionTrack {
 
     /**
      * Follows the box (centre [boxX], [boxY] and size [boxW] x [boxH], fractions of the canvas, y down) from
-     * source ms [startMs] to [endMs]. Stops early, with [Result.lostAtMs], when the tracker loses it.
+     * source ms [startMs] to [endMs]. Stops early, with [Result.lostAtMs], when the tracker loses it. With
+     * [shape], each sample also says how much the box grew and turned ([ShapeTracker]).
      */
     fun track(
         context: Context, source: File, transform: Map<String, Any?>?, anim: PropTracks,
         canvasW: Int, canvasH: Int, sourceDurationMs: Long, startMs: Long, endMs: Long,
         boxX: Float, boxY: Float, boxW: Float, boxH: Float,
-        cancel: AtomicBoolean, progress: (Float) -> Unit,
+        cancel: AtomicBoolean, shape: Boolean = false, progress: (Float) -> Unit,
     ): Result {
         require(source.isFile) { "The source video is missing. Reimport it before continuing." }
         require(startMs >= 0 && endMs > startMs) { "Choose a part of the clip." }
@@ -309,6 +313,11 @@ object MotionTrack {
         }
         val samples = ArrayList<TrackSample>()
         var tracker: MotionTracker? = null
+        var shaper: ShapeTracker? = null
+        // With size and turn, the shape fit also gives the position; when it misses a frame, the plain
+        // tracker's position is used, kept where the fit last was against it so the path does not jump.
+        var shapeDx = 0f
+        var shapeDy = 0f
         var firstPts = Long.MIN_VALUE
         var lostAt: Long? = null
         var failure: Throwable? = null
@@ -325,11 +334,23 @@ object MotionTrack {
                 if (t == null) {
                     val made = MotionTracker(w, h, frame, boxX * w, boxY * h, boxW * w, boxH * h)
                     tracker = made
+                    if (shape) shaper = ShapeTracker(w, h, frame, boxX * w, boxY * h, boxW * w, boxH * h)
                     samples.add(TrackSample(ms, made.x / w, made.y / h, 1f))
                 } else if (samples.isEmpty() || ms > samples.last().ms) {
+                    val fromX = t.x
+                    val fromY = t.y
                     val score = t.step(frame)
+                    val s = shaper?.also { it.step(frame, t.x - fromX, t.y - fromY) }
+                    if (s != null && s.found) {
+                        shapeDx = s.x - t.x
+                        shapeDy = s.y - t.y
+                    }
                     if (t.lost) lostAt = ms
-                    else if (score >= MotionTracker.LOST_SCORE) samples.add(TrackSample(ms, t.x / w, t.y / h, score))
+                    else if (score >= MotionTracker.LOST_SCORE) {
+                        val x = ((t.x + shapeDx) / w).coerceIn(0f, 1f)
+                        val y = ((t.y + shapeDy) / h).coerceIn(0f, 1f)
+                        samples.add(TrackSample(ms, x, y, score, s?.scale ?: 1f, s?.rotation ?: 0f))
+                    }
                 }
             } catch (error: Throwable) { failure = error }
         }
