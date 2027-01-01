@@ -6,6 +6,7 @@ import 'package:piko/application/editor_controller.dart';
 import 'package:piko/data/project_repository.dart';
 import 'package:piko/domain/project.dart';
 import 'package:piko/ui/adjustment_sheet.dart';
+import 'package:piko/ui/key_graph.dart';
 
 import 'transitions_test.dart' show transitionProject;
 
@@ -172,4 +173,111 @@ void main() {
       expect(editor.project.adjustments, isEmpty);
     },
   );
+
+  group('adjustment layer keyframes', () {
+    test('keys are counted from the layer start and round-trip', () {
+      const keyed = AdjustmentLayer(
+        id: 'k',
+        startMs: 1000,
+        endMs: 5000,
+        keys: ClipAnim({
+          'vignette': [Keyframe(0, 0), Keyframe(2000, .8)],
+        }),
+      );
+      keyed.validate();
+      expect(keyed.isNeutral, isFalse);
+      expect(keyed.valuesAt(2000)['vignette'], closeTo(.4, 1e-9));
+      expect(keyed.valuesAt(2000)['color.contrast'], 0);
+      final back = AdjustmentLayer.fromJson(
+        Map<String, dynamic>.from(keyed.toJson()),
+      );
+      expect(back.keys, keyed.keys);
+      // Moving the layer moves its animation with it.
+      expect(
+        keyed.copyWith(startMs: 3000, endMs: 7000).valuesAt(4000)['vignette'],
+        closeTo(.4, 1e-9),
+      );
+      expect(
+        () => keyed
+            .copyWith(
+              keys: const ClipAnim({
+                'x': [Keyframe(0, 0)],
+              }),
+            )
+            .validate(),
+        throwsFormatException,
+      );
+    });
+
+    test('ranges match the native list', () {
+      final kotlin = File(
+        'android/app/src/main/kotlin/app/piko/piko/KeyTracks.kt',
+      ).readAsStringSync();
+      expect(kotlin, contains('"vignette" to (0f..1f)'));
+      final v = adjustAnimProps.firstWhere((p) => p.id == 'vignette');
+      expect((v.min, v.max), (0.0, 1.0));
+    });
+
+    testWidgets('the ◆ keys a setting, and the slider then edits that key', (
+      tester,
+    ) async {
+      final dir = (await tester.runAsync(
+        () => Directory.systemTemp.createTemp('piko_adjk'),
+      ))!;
+      addTearDown(() => dir.delete(recursive: true));
+      final editor = EditorController(
+        transitionProject(),
+        ProjectRepository(dir),
+      );
+      final layer = editor.addAdjustment(1000, lengthMs: 4000)!;
+      final position = ValueNotifier(1500);
+      final seeks = <int>[];
+      tester.view.physicalSize = const Size(420, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: AdjustmentSheet(
+                editor: editor,
+                playheadMs: 1500,
+                position: position,
+                onSeek: (ms) {
+                  seeks.add(ms);
+                  position.value = ms;
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      AdjustmentLayer now() =>
+          editor.project.adjustments.firstWhere((a) => a.id == layer.id);
+      await tester.tap(find.byKey(const ValueKey('adj-key-vignette')));
+      await tester.pump();
+      expect(now().keys.keys('vignette').single.ms, 500);
+      expect(find.byType(KeyGraph), findsOneWidget);
+      // Later in the layer the slider writes a second key, not the static value.
+      position.value = 3500;
+      await tester.pump();
+      await tester.drag(
+        find.descendant(
+          of: find.byKey(const ValueKey('adj-vignette')),
+          matching: find.byType(Slider),
+        ),
+        const Offset(120, 0),
+      );
+      await tester.pump();
+      final keys = now().keys.keys('vignette');
+      expect(keys.map((k) => k.ms), [500, 2500]);
+      expect(keys.last.value, greaterThan(0));
+      expect(now().vignette, 0);
+      // The ◆ on a key removes it.
+      await tester.tap(find.byKey(const ValueKey('adj-key-vignette')));
+      await tester.pump();
+      expect(now().keys.keys('vignette').map((k) => k.ms), [500]);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

@@ -1179,10 +1179,20 @@ class _EditorScreenState extends State<EditorScreen>
       showDragHandle: true,
       isScrollControlled: true,
       useSafeArea: true,
+      // Keep the preview above the sheet visible and undimmed while keying the look.
+      barrierColor: Colors.transparent,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * .55,
+      ),
       builder: (sheet) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheet).bottom),
         child: SingleChildScrollView(
-          child: AdjustmentSheet(editor: _editor, playheadMs: _positionMs),
+          child: AdjustmentSheet(
+            editor: _editor,
+            playheadMs: _positionMs,
+            position: _positionNotifier,
+            onSeek: _seekTo,
+          ),
         ),
       ),
     );

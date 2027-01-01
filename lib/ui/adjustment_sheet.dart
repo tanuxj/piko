@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../application/editor_controller.dart';
 import '../domain/project.dart';
+import 'keyframe_panel.dart';
 import 'kit.dart';
 import 'theme.dart';
 
@@ -12,15 +14,31 @@ class AdjustmentSheet extends StatefulWidget {
     super.key,
     required this.editor,
     required this.playheadMs,
+    this.position,
+    this.onSeek,
   });
   final EditorController editor;
   final int playheadMs;
+
+  /// The live playhead, for keyframes; falls back to [playheadMs].
+  final ValueListenable<int>? position;
+
+  /// Moves the playhead (timeline ms).
+  final ValueChanged<int>? onSeek;
   @override
   State<AdjustmentSheet> createState() => _AdjustmentSheetState();
 }
 
 class _AdjustmentSheetState extends State<AdjustmentSheet> {
   String? _selected;
+  final _autoKey = ValueNotifier(true);
+  bool _showKeys = false;
+
+  @override
+  void dispose() {
+    _autoKey.dispose();
+    super.dispose();
+  }
 
   EditorController get _e => widget.editor;
 
@@ -30,8 +48,12 @@ class _AdjustmentSheetState extends State<AdjustmentSheet> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: _e,
+      listenable: Listenable.merge([
+        _e,
+        if (widget.position != null) widget.position!,
+      ]),
       builder: (context, _) {
+        final now = widget.position?.value ?? widget.playheadMs;
         final layers = _e.project.adjustments;
         final current =
             layers.where((a) => a.id == _selected).firstOrNull ??
@@ -164,61 +186,117 @@ class _AdjustmentSheetState extends State<AdjustmentSheet> {
                   onChanged: (v) =>
                       _e.updateAdjustment(current.copyWith(fadeMs: v.round())),
                 ),
-                LabeledSlider(
-                  label: 'Exposure',
-                  value: current.exposure,
-                  min: -2,
-                  max: 2,
-                  display: current.exposure.toStringAsFixed(2),
-                  onChanged: (v) => _e.updateAdjustment(
-                    current.copyWith(exposure: v, name: ''),
+                for (final (id, label, lo) in const [
+                  ('color.exposure', 'Exposure', -2.0),
+                  ('color.contrast', 'Contrast', -1.0),
+                  ('color.saturation', 'Saturation', -1.0),
+                  ('color.warmth', 'Warmth', -1.0),
+                  ('vignette', 'Vignette', 0.0),
+                ])
+                  _keyedSlider(current, now, id, label, lo),
+                if (!current.keys.isEmpty || _showKeys)
+                  KeyframeEditor(
+                    key: ValueKey('adj-keys-${current.id}'),
+                    target: _keyTarget(current, now),
+                    autoKey: _autoKey,
+                    onSeek: (ms) => widget.onSeek?.call(current.startMs + ms),
+                  )
+                else if (widget.onSeek != null)
+                  const Text(
+                    'Tap ◆ next to a setting to animate it: move the playhead, change the value, and it eases between keys.',
+                    style: TextStyle(fontSize: 12, color: pikoMuted),
                   ),
-                ),
-                LabeledSlider(
-                  label: 'Contrast',
-                  value: current.contrast,
-                  min: -1,
-                  max: 1,
-                  display: '${(current.contrast * 100).round()}',
-                  onChanged: (v) => _e.updateAdjustment(
-                    current.copyWith(contrast: v, name: ''),
-                  ),
-                ),
-                LabeledSlider(
-                  label: 'Saturation',
-                  value: current.saturation,
-                  min: -1,
-                  max: 1,
-                  display: '${(current.saturation * 100).round()}',
-                  onChanged: (v) => _e.updateAdjustment(
-                    current.copyWith(saturation: v, name: ''),
-                  ),
-                ),
-                LabeledSlider(
-                  label: 'Warmth',
-                  value: current.warmth,
-                  min: -1,
-                  max: 1,
-                  display: '${(current.warmth * 100).round()}',
-                  onChanged: (v) => _e.updateAdjustment(
-                    current.copyWith(warmth: v, name: ''),
-                  ),
-                ),
-                LabeledSlider(
-                  label: 'Vignette',
-                  value: current.vignette,
-                  min: 0,
-                  max: 1,
-                  display: '${(current.vignette * 100).round()}',
-                  onChanged: (v) => _e.updateAdjustment(
-                    current.copyWith(vignette: v, name: ''),
-                  ),
-                ),
               ],
             ],
           ),
         );
       },
+    );
+  }
+
+  /// Local time of the playhead in [a], kept inside the layer.
+  int _local(AdjustmentLayer a, int now) =>
+      (now - a.startMs).clamp(0, a.durationMs).toInt();
+
+  Widget _keyedSlider(
+    AdjustmentLayer a,
+    int now,
+    String id,
+    String label,
+    double lo,
+  ) {
+    final hi = id == 'color.exposure' ? 2.0 : 1.0;
+    final at = _local(a, now);
+    final v = a.valuesAt(a.startMs + at)[id]!;
+    final keyed = a.keys.animated(id);
+    final onKey = a.keys.indexAt(id, at) != null;
+    return Row(
+      children: [
+        Expanded(
+          child: LabeledSlider(
+            key: ValueKey('adj-$id'),
+            label: label,
+            value: v.clamp(lo, hi).toDouble(),
+            min: lo,
+            max: hi,
+            display: id == 'color.exposure'
+                ? v.toStringAsFixed(2)
+                : '${(v * 100).round()}',
+            onChanged: (x) => _e.updateAdjustment(
+              keyed
+                  ? a.copyWith(keys: a.keys.withKey(id, at, x), name: '')
+                  : a.withValue(id, x).copyWith(name: ''),
+            ),
+          ),
+        ),
+        if (widget.onSeek != null)
+          IconButton(
+            key: ValueKey('adj-key-$id'),
+            tooltip: onKey ? 'Remove keyframe' : 'Add keyframe here',
+            onPressed: () {
+              final keys = onKey
+                  ? a.keys.withTrack(id, [
+                      for (final k in a.keys.keys(id))
+                        if ((k.ms - at).abs() > 1) k,
+                    ])
+                  : a.keys.withKey(id, at, v);
+              setState(() => _showKeys = true);
+              _e.updateAdjustment(a.copyWith(keys: keys));
+            },
+            icon: Icon(
+              onKey ? Icons.diamond_rounded : Icons.diamond_outlined,
+              size: 20,
+              color: keyed ? pikoLime : pikoMuted,
+            ),
+          ),
+      ],
+    );
+  }
+
+  KeyTarget _keyTarget(AdjustmentLayer a, int now) {
+    final rest = {
+      'color.exposure': a.exposure,
+      'color.contrast': a.contrast,
+      'color.saturation': a.saturation,
+      'color.warmth': a.warmth,
+      'vignette': a.vignette,
+    };
+    return KeyTarget(
+      anim: a.keys,
+      props: [
+        for (final p in adjustAnimProps)
+          AnimProp(p.id, p.label, p.min, p.max, rest[p.id]!, p.unit),
+      ],
+      inMs: 0,
+      outMs: a.durationMs,
+      nowMs: _local(a, now),
+      base: (p) => rest[p.id] ?? p.neutral,
+      onChanged: (k) => _e.updateAdjustment(a.copyWith(keys: k)),
+      writeRest: (p, v) {
+        _e.updateAdjustment(a.withValue(p.id, v).copyWith(name: ''));
+        return true;
+      },
+      kind: 'adjustment',
     );
   }
 }

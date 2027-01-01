@@ -11,6 +11,8 @@ import kotlin.math.min
 data class AdjustmentLayer(
     val startMs: Long, val endMs: Long, val fadeMs: Int,
     val exposure: Float, val contrast: Float, val saturation: Float, val warmth: Float, val vignette: Float,
+    /** Keyframes in ms from [startMs]: color.exposure/contrast/saturation/warmth and vignette. */
+    val keys: PropTracks = PropTracks.NONE,
 ) {
     init {
         require(startMs >= 0 && endMs > startMs && endMs - startMs <= 86_400_000L) { "Invalid adjustment time range." }
@@ -18,9 +20,17 @@ data class AdjustmentLayer(
         require(exposure.isFinite() && exposure in -2f..2f) { "Invalid exposure." }
         require(listOf(contrast, saturation, warmth).all { it.isFinite() && it in -1f..1f }) { "Invalid adjustment value." }
         require(vignette.isFinite() && vignette in 0f..1f) { "Invalid vignette." }
+        require(keys.tracks.keys.all { it in PROPS }) { "Unknown animated property." }
     }
 
-    val isNeutral: Boolean get() = exposure == 0f && contrast == 0f && saturation == 0f && warmth == 0f && vignette == 0f
+    /** exposure, contrast, saturation, warmth, vignette at timeline [ms], keyframes applied. */
+    fun valuesAt(ms: Long): FloatArray {
+        val local = (ms - startMs).toDouble()
+        return floatArrayOf(keys.at("color.exposure", local, exposure), keys.at("color.contrast", local, contrast),
+            keys.at("color.saturation", local, saturation), keys.at("color.warmth", local, warmth), keys.at("vignette", local, vignette))
+    }
+
+    val isNeutral: Boolean get() = keys.isEmpty && exposure == 0f && contrast == 0f && saturation == 0f && warmth == 0f && vignette == 0f
 
     /** 0 outside the layer, ramping up over [fadeMs] at the start and down at the end (never more than half the length each). */
     fun gate(ms: Long): Float {
@@ -34,6 +44,8 @@ data class AdjustmentLayer(
     }
 
     companion object {
+        val PROPS = setOf("color.exposure", "color.contrast", "color.saturation", "color.warmth", "vignette")
+
         fun listFromMap(value: Any?): List<AdjustmentLayer> {
             if (value == null) return emptyList()
             require(value is List<*> && value.size <= 20) { "Invalid adjustments." }
@@ -46,7 +58,8 @@ data class AdjustmentLayer(
                 }
                 val start = num("startMs", -1.0).toLong()
                 AdjustmentLayer(start, num("endMs", -1.0).toLong(), num("fadeMs", 0.0).toInt(), num("exposure", 0.0).toFloat(),
-                    num("contrast", 0.0).toFloat(), num("saturation", 0.0).toFloat(), num("warmth", 0.0).toFloat(), num("vignette", 0.0).toFloat())
+                    num("contrast", 0.0).toFloat(), num("saturation", 0.0).toFloat(), num("warmth", 0.0).toFloat(), num("vignette", 0.0).toFloat(),
+                    PropTracks.fromMap(item["keys"]))
             }
         }
     }
@@ -56,7 +69,9 @@ object Adjustments {
     /** One GPU pass per layer, placed first among the whole-video effects so titles and the logo sit on top. */
     fun effects(layers: List<AdjustmentLayer>): List<Effect> = layers.filterNot { it.isNeutral }.map { l ->
         ParamFx(ShaderLib.ADJUST) { us ->
-            floatArrayOf(l.exposure, l.contrast, l.saturation, l.warmth, l.gate(us / 1000), l.vignette, 0f, 0f)
+            val ms = us / 1000
+            val v = l.valuesAt(ms)
+            floatArrayOf(v[0], v[1], v[2], v[3], l.gate(ms), v[4], 0f, 0f)
         }
     }
 }

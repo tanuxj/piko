@@ -130,12 +130,18 @@ const colorAnimProps = <AnimProp>[
   AnimProp('color.warmth', 'Warmth', -1, 1, 0, ''),
 ];
 
+/// What an adjustment layer can animate: the colour settings plus its vignette.
+const adjustAnimProps = <AnimProp>[
+  ...colorAnimProps,
+  AnimProp('vignette', 'Vignette', 0, 1, 0, ''),
+];
+
 AnimProp? animPropFor(String id) {
   for (final p in [
     ...animProps,
     ...audioAnimProps,
     ...maskAnimProps,
-    ...colorAnimProps,
+    ...adjustAnimProps,
   ]) {
     if (p.id == id) return p;
   }

@@ -566,4 +566,106 @@ void main() {
       expect(second.value.keys('opacity').map((k) => k.ms), [10000, 10500]);
     });
   });
+
+  group('picking several keys', () {
+    const p = AnimProp('x', 'Position X', -1, 1, 0, '');
+    const keys = [
+      Keyframe(0, -.5),
+      Keyframe(1000, 0),
+      Keyframe(2000, .5),
+      Keyframe(3000, 1),
+    ];
+
+    test('a group moves together and stops at the keys that stay', () {
+      final moved = moveKeys(keys, {1, 2}, 300, dv: .2, p: p, lo: 0, hi: 4000);
+      expect(moved.map((k) => k.ms), [0, 1300, 2300, 3000]);
+      expect(moved[1].value, closeTo(.2, 1e-9));
+      expect(moved[3].value, 1);
+      // Too far: it stops 20 ms before the next key that is not moving.
+      final far = moveKeys(keys, {1, 2}, 5000, p: p, lo: 0, hi: 4000);
+      expect(far.map((k) => k.ms), [0, 1980, 2980, 3000]);
+      final early = moveKeys(keys, {0, 1}, -500, p: p, lo: 0, hi: 4000);
+      expect(early.map((k) => k.ms), keys.map((k) => k.ms));
+      // Values stay in range.
+      expect(moveKeys(keys, {3}, 0, dv: 5, p: p, lo: 0, hi: 4000)[3].value, 1);
+    });
+
+    test('a group can be made faster or slower around its first key', () {
+      final slower = stretchKeys(keys, {0, 1, 2}, 1.6, lo: 0, hi: 4000);
+      expect(slower, isNull, reason: 'the third key would pass the fourth');
+      expect(
+        stretchKeys(keys, {0, 1, 2}, 1.25, lo: 0, hi: 4000)!.map((k) => k.ms),
+        [0, 1250, 2500, 3000],
+      );
+      final all = stretchKeys(keys, {0, 1, 2, 3}, 1.25, lo: 0, hi: 4000)!;
+      expect(all.map((k) => k.ms), [0, 1250, 2500, 3750]);
+      final faster = stretchKeys(keys, {1, 2, 3}, .5, lo: 0, hi: 4000)!;
+      expect(faster.map((k) => k.ms), [0, 1000, 1500, 2000]);
+      expect(stretchKeys(keys, {1}, 2, lo: 0, hi: 4000), isNull);
+    });
+
+    testWidgets('Select several keys, then move, speed up and delete them', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(420, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final anim = ValueNotifier(const ClipAnim({'x': keys}));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ValueListenableBuilder<ClipAnim>(
+                valueListenable: anim,
+                builder: (_, a, _) => KeyframeEditor(
+                  target: KeyTarget(
+                    anim: a,
+                    props: itemAnimProps(const {}),
+                    inMs: 0,
+                    outMs: 4000,
+                    nowMs: 500,
+                    base: (p) => p.neutral,
+                    onChanged: (n) => anim.value = n,
+                  ),
+                  autoKey: ValueNotifier(false),
+                  onSeek: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('key-multi')));
+      await tester.pump();
+      expect(find.textContaining('Tap keys'), findsOneWidget);
+      // Pick the second and third keys in the strip.
+      final strip = tester.getRect(find.byType(KeyStrip));
+      for (final ms in [1000, 2000]) {
+        await tester.tapAt(
+          Offset(strip.left + strip.width * ms / 4000, strip.center.dy),
+        );
+        await tester.pump();
+      }
+      expect(find.textContaining('2 keys picked'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('key-multi-later')));
+      await tester.pump();
+      expect(anim.value.keys('x').map((k) => k.ms), [0, 1100, 2100, 3000]);
+      await tester.tap(find.byKey(const ValueKey('key-multi-faster')));
+      await tester.pump();
+      expect(anim.value.keys('x').map((k) => k.ms), [0, 1100, 1900, 3000]);
+      await tester.tap(find.text('Hold'));
+      await tester.pump();
+      expect(anim.value.keys('x')[1].interp, Interp.hold);
+      expect(anim.value.keys('x')[2].interp, Interp.hold);
+      expect(anim.value.keys('x')[0].interp, isNot(Interp.hold));
+      await tester.tap(find.byKey(const ValueKey('key-multi-delete')));
+      await tester.pump();
+      expect(anim.value.keys('x').map((k) => k.ms), [0, 3000]);
+      await tester.tap(find.byKey(const ValueKey('key-multi-all')));
+      await tester.pump();
+      expect(find.textContaining('2 keys picked'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }
+

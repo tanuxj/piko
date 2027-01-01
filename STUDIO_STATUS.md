@@ -439,7 +439,7 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
 - The keyframe editor (clips, text, stickers, layers) has **zoom in / zoom out** buttons: 2x, 4x or 8x shows a window of the item's time centred on the playhead, so close keys can be told apart and dragged on a phone. Scrubbing moves the window; keys outside it are hidden and cannot be grabbed; labels keep counting from the item's start (`KeyGraph.originMs`). The diamond strip zooms with it.
 - With a key selected, **"Use <easing> on every key"** applies that easing (and its custom handles) to all keys of the property.
 - Tests: 2 widget tests in `item_keys_test.dart` (a tap near the right edge seeks to ~10 s unzoomed and ~6.2 s at 4x, back again after zooming out; ease-all). Not driven on the emulator.
-- Still not built: box/multi-select of keys, moving several keys at once, several properties on one graph.
+- Multi-select: see "Picking several keys" below. Still not built: several properties on one graph.
 
 ## Built: Overlay mask keyframes (2027-01-01)
 
@@ -467,3 +467,21 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
   - The setting is saved (`cutout` in project.json; the matte is 150 KB for 4 s, and the scratch video was deleted). It reloads after an app restart.
   - The exported 1080p MP4 shows the blur with the person sharp.
   - Not checked: the overlay-layer path on the emulator (same effect, straight alpha), Cancel mid-run, and speed on a real phone.
+
+## Built: Adjustment layer keyframes (2027-01-01)
+
+- In the Adjustment layers sheet, every setting (exposure, contrast, saturation, warmth, vignette) has a ◆. Tap it to key the value at the playhead. Once a setting has keys, its slider edits the key at the playhead, and the full keyframe graph appears under the sliders; its taps and drags move the real playhead. Keys count from the layer's start, so moving the layer moves its animation. Copy animation works too, and colour tracks paste onto clips.
+- The sheet now follows the live playhead (`position`/`onSeek`). Native: `AdjustmentLayer.keys` (`PROPS`), and `valuesAt(ms)` feeds the same ADJUST pass every frame. The `vignette` range was added to `AnimProps.RANGES`.
+- Tests: Dart 3 (model and JSON, ranges match native, ◆ then slider then ◆ in the sheet); Kotlin 2 (values over time, refused props and ranges).
+- The sheet now stops at 55% of the screen with no dark scrim, so the preview stays visible and true to colour while keying.
+- Checked on the emulator:
+  - ◆ on Exposure at 0 s; a tap on the key strip moved the playhead to 2.5 s; the slider to −1.64 wrote a second key (eased curve on the graph). Saved as `keys.color.exposure` [0 → 2498 ms].
+  - Preview: normal at 0.7 s, darker at 1.4 s, darkest at 2.4–2.6 s. The first 2.6 s capture was taken before the render settled.
+
+## Built: Picking several keys (2027-01-01)
+
+- The keyframe editor has a **Select several keys** button (checklist icon). While it is on, tapping keys in the strip or on the graph picks or unpicks them, and picked keys are highlighted.
+- Dragging any picked key moves the whole group: time in the strip, time and value on the graph. The group stops 20 ms before keys that aren't moving and at the item's edges.
+- Buttons: **All**, **◀ / ▶** (0.1 s earlier or later), **Faster / Slower** (squeeze or spread around the first picked key; it refuses and says so if a key would pass another), **Delete**, and easing chips that set every picked key.
+- Domain: `moveKeys` and `stretchKeys` in `item_keys.dart`. Tests: 2 unit tests and 1 widget test (pick 2 keys in the strip, then later, faster, Hold easing, delete, All).
+

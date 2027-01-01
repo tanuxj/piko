@@ -329,3 +329,70 @@ class AnimCopy {
     return out;
   }
 }
+
+/// Smallest gap kept between two keys of a track when several are moved together.
+const keyGapMs = 20;
+
+/// [keys] with the [marked] ones moved together by [deltaMs] and [dv]. The move is clamped so they
+/// stay inside [lo]..[hi] and keep [keyGapMs] from the keys that are not moving; values are clamped
+/// to [p]'s range.
+List<Keyframe> moveKeys(
+  List<Keyframe> keys,
+  Set<int> marked,
+  int deltaMs, {
+  double dv = 0,
+  required AnimProp p,
+  required int lo,
+  required int hi,
+}) {
+  var down = -1 << 40, up = 1 << 40;
+  for (final i in marked) {
+    if (i < 0 || i >= keys.length) continue;
+    final ms = keys[i].ms;
+    final before = i == 0
+        ? lo
+        : (marked.contains(i - 1) ? null : keys[i - 1].ms + keyGapMs);
+    final after = i == keys.length - 1
+        ? hi
+        : (marked.contains(i + 1) ? null : keys[i + 1].ms - keyGapMs);
+    if (before != null) down = math.max(down, before - ms);
+    if (after != null) up = math.min(up, after - ms);
+  }
+  final d = deltaMs.clamp(math.min(0, down), math.max(0, up)).toInt();
+  return [
+    for (final (i, k) in keys.indexed)
+      marked.contains(i)
+          ? k.copyWith(
+              ms: k.ms + d,
+              value: (k.value + dv).clamp(p.min, p.max).toDouble(),
+            )
+          : k,
+  ];
+}
+
+/// [keys] with the [marked] ones spread out ([factor] > 1, slower) or drawn together (< 1, faster)
+/// around the first of them. Null when that would push a key past another, closer than
+/// [keyGapMs], or outside [lo]..[hi].
+List<Keyframe>? stretchKeys(
+  List<Keyframe> keys,
+  Set<int> marked,
+  double factor, {
+  required int lo,
+  required int hi,
+}) {
+  final picked = marked.where((i) => i >= 0 && i < keys.length).toList()
+    ..sort();
+  if (picked.length < 2 || !factor.isFinite || factor <= 0) return null;
+  final pivot = keys[picked.first].ms;
+  final out = [
+    for (final (i, k) in keys.indexed)
+      marked.contains(i)
+          ? k.copyWith(ms: pivot + ((k.ms - pivot) * factor).round())
+          : k,
+  ];
+  for (var i = 0; i < out.length; i++) {
+    if (out[i].ms < lo || out[i].ms > hi) return null;
+    if (i > 0 && out[i].ms - out[i - 1].ms < keyGapMs) return null;
+  }
+  return out;
+}

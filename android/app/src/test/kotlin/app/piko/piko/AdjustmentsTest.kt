@@ -51,4 +51,30 @@ class AdjustmentsTest {
         val neutral = AdjustmentLayer(0, 1000, 0, 0f, 0f, 0f, 0f, 0f)
         assertTrue(Adjustments.effects(listOf(neutral)).isEmpty())
     }
+
+    @Test fun keyframesAnimateTheLookFromTheLayerStart() {
+        val keys = mapOf(
+            "vignette" to listOf(mapOf("ms" to 0, "v" to 0), mapOf("ms" to 2000, "v" to .8)),
+            "color.exposure" to listOf(mapOf("ms" to 1000, "v" to -1), mapOf("ms" to 3000, "v" to 1)))
+        val l = AdjustmentLayer.listFromMap(listOf(mapOf("startMs" to 1000, "endMs" to 5000, "fadeMs" to 0, "keys" to keys))).single()
+        assertFalse("keys alone make a layer visible", l.isNeutral)
+        // Timeline 2000 ms = 1000 ms into the layer: vignette halfway (linear), exposure at its first key.
+        val v = l.valuesAt(2000)
+        assertEquals(.4f, v[4], 1e-6f)
+        assertEquals(-1f, v[0], 1e-6f)
+        assertEquals(1f, l.valuesAt(4500)[0], 1e-6f)
+        // Not keyed: the static value.
+        assertEquals(0f, v[1], 0f)
+    }
+
+    @Test fun onlyLookPropertiesMayBeKeyed() {
+        val bad = mapOf("x" to listOf(mapOf("ms" to 0, "v" to .5)))
+        assertThrows(IllegalArgumentException::class.java) {
+            AdjustmentLayer.listFromMap(listOf(mapOf("startMs" to 0, "endMs" to 2000, "keys" to bad)))
+        }
+        val tooBright = mapOf("vignette" to listOf(mapOf("ms" to 0, "v" to 1.5)))
+        assertThrows(IllegalArgumentException::class.java) {
+            AdjustmentLayer.listFromMap(listOf(mapOf("startMs" to 0, "endMs" to 2000, "keys" to tooBright)))
+        }
+    }
 }

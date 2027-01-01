@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'keyframes.dart';
+
 /// A look applied to everything underneath it for a stretch of the timeline. Mirrors Adjustments.kt.
 class AdjustmentLayer {
   const AdjustmentLayer({
@@ -13,6 +15,7 @@ class AdjustmentLayer {
     this.warmth = 0,
     this.vignette = 0,
     this.name = '',
+    this.keys = const ClipAnim(),
   });
 
   final String id, name;
@@ -27,9 +30,39 @@ class AdjustmentLayer {
   /// 0..1.
   final double vignette;
 
+  /// Keyframes (color.exposure/contrast/saturation/warmth and vignette), in ms from [startMs],
+  /// so they move with the layer.
+  final ClipAnim keys;
+
+  /// The settings at [ms] on the timeline, keyframes applied, in [adjustAnimProps] order.
+  Map<String, double> valuesAt(int ms) {
+    final local = (ms - startMs).toDouble();
+    return {
+      for (final (id, v) in [
+        ('color.exposure', exposure),
+        ('color.contrast', contrast),
+        ('color.saturation', saturation),
+        ('color.warmth', warmth),
+        ('vignette', vignette),
+      ])
+        id: keys.valueAt(id, local, v),
+    };
+  }
+
+  /// [copyWith] for one setting by its keyframe id.
+  AdjustmentLayer withValue(String id, double v) => switch (id) {
+    'color.exposure' => copyWith(exposure: v),
+    'color.contrast' => copyWith(contrast: v),
+    'color.saturation' => copyWith(saturation: v),
+    'color.warmth' => copyWith(warmth: v),
+    'vignette' => copyWith(vignette: v),
+    _ => this,
+  };
+
   static const maxLayers = 20;
   int get durationMs => endMs - startMs;
   bool get isNeutral =>
+      keys.isEmpty &&
       exposure == 0 &&
       contrast == 0 &&
       saturation == 0 &&
@@ -56,6 +89,11 @@ class AdjustmentLayer {
         vignette > 1) {
       throw const FormatException('Invalid adjustment layer.');
     }
+    final ids = adjustAnimProps.map((p) => p.id).toSet();
+    if (keys.tracks.keys.any((k) => !ids.contains(k))) {
+      throw const FormatException('Unknown animated property.');
+    }
+    keys.validate();
   }
 
   /// 0 outside the layer, easing in and out over [fadeMs] (never more than half the length each). Same curve as the native side.
@@ -79,6 +117,7 @@ class AdjustmentLayer {
     double? warmth,
     double? vignette,
     String? name,
+    ClipAnim? keys,
   }) => AdjustmentLayer(
     id: id,
     startMs: startMs ?? this.startMs,
@@ -90,6 +129,7 @@ class AdjustmentLayer {
     warmth: warmth ?? this.warmth,
     vignette: vignette ?? this.vignette,
     name: name ?? this.name,
+    keys: keys ?? this.keys,
   );
 
   Map<String, Object?> toJson() => {
@@ -103,6 +143,7 @@ class AdjustmentLayer {
     if (warmth != 0) 'warmth': warmth,
     if (vignette != 0) 'vignette': vignette,
     if (name.isNotEmpty) 'name': name,
+    if (!keys.isEmpty) 'keys': keys.toJson(),
   };
 
   factory AdjustmentLayer.fromJson(Map<String, dynamic> j) {
@@ -118,6 +159,7 @@ class AdjustmentLayer {
       warmth: d('warmth'),
       vignette: d('vignette'),
       name: j['name'] as String? ?? '',
+      keys: ClipAnim.fromJson(j['keys']),
     );
   }
 }

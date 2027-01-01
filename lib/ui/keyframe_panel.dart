@@ -374,6 +374,9 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
   int? _sel;
   Keyframe? _clipboard;
 
+  /// Keys picked for a group edit; null when not picking.
+  Set<int>? _marked;
+
   /// Time zoom of the graph and strip: 1 shows the whole item, 2/4/8 a window that follows the playhead.
   int _zoom = 1;
   static const _maxZoom = 8;
@@ -407,6 +410,8 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
     final selKey = _sel == null ? null : keys[_sel!];
     final value = _t.value(prop);
     final (winIn, winOut) = _window();
+    _marked?.removeWhere((i) => i >= keys.length);
+    final multi = _marked != null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -422,6 +427,7 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
                 onTap: () => setState(() {
                   _prop = p.id;
                   _sel = null;
+                  if (_marked != null) _marked = {};
                 }),
               ),
           ],
@@ -435,11 +441,16 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
           outMs: winOut,
           originMs: _t.inMs,
           sourceMs: now,
-          selected: _sel,
+          selected: multi ? null : _sel,
+          marked: _marked ?? const {},
           format: (v) => _fmt(prop, v),
           onSeek: widget.onSeek,
-          onSelect: (i) => setState(() => _sel = i),
+          onSelect: (i) => multi ? _pick(i) : setState(() => _sel = i),
           onMove: (i, ms, v) {
+            if (multi && _marked!.contains(i)) {
+              _moveGroup(prop, keys, ms - keys[i].ms, v - keys[i].value);
+              return;
+            }
             final k = [...keys];
             k[i] = k[i].copyWith(ms: ms, value: v);
             _set(_anim.withTrack(prop.id, k));
@@ -467,10 +478,18 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
           outMs: winOut,
           prop: prop.id,
           sourceMs: now,
-          selected: _sel,
+          selected: multi ? null : _sel,
+          marked: _marked ?? const {},
+          multi: multi,
           onSeek: widget.onSeek,
-          onSelect: (i) => setState(() => _sel = i),
+          onSelect: (i) => multi ? _pick(i) : setState(() => _sel = i),
           onMove: (i, ms) {
+            if (multi) {
+              if (_marked!.contains(i)) {
+                _moveGroup(prop, keys, ms - keys[i].ms, 0);
+              }
+              return;
+            }
             final k = [...keys];
             k[i] = k[i].copyWith(ms: ms);
             k.sort((a, b) => a.ms.compareTo(b.ms));
@@ -534,6 +553,22 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
               icon: const Icon(Icons.content_paste_rounded, size: 20),
             ),
             IconButton(
+              key: const ValueKey('key-multi'),
+              tooltip: multi ? 'Stop selecting keys' : 'Select several keys',
+              isSelected: multi,
+              onPressed: keys.length < 2
+                  ? null
+                  : () => setState(
+                      () => _marked = multi ? null : {?_sel},
+                    ),
+              icon: const Icon(Icons.checklist_rounded, size: 20),
+              selectedIcon: const Icon(
+                Icons.checklist_rounded,
+                size: 20,
+                color: pikoLime,
+              ),
+            ),
+            IconButton(
               key: const ValueKey('key-zoom-out'),
               tooltip: 'Show more time',
               onPressed: _zoom > 1 ? () => setState(() => _zoom ~/= 2) : null,
@@ -560,7 +595,9 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
           ],
         ),
         _AnimCopyRow(target: _t),
-        if (selKey != null) ...[
+        if (multi)
+          ..._groupControls(prop, keys)
+        else if (selKey != null) ...[
           Text(
             'Keyframe at ${_time(selKey.ms - _t.inMs)} · ${_fmt(prop, selKey.value)} · easing to the next key',
             style: const TextStyle(color: pikoMuted, fontSize: 12),
@@ -623,6 +660,120 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
 
   String _time(int ms) => '${(ms / 1000).toStringAsFixed(2)}s';
 
+  void _pick(int? i) {
+    if (i == null) return;
+    setState(() {
+      final m = _marked!;
+      if (!m.remove(i)) m.add(i);
+    });
+  }
+
+  void _moveGroup(AnimProp prop, List<Keyframe> keys, int deltaMs, double dv) {
+    final m = _marked!;
+    if (m.isEmpty) return;
+    _set(
+      _anim.withTrack(
+        prop.id,
+        moveKeys(keys, m, deltaMs, dv: dv, p: prop, lo: _t.inMs, hi: _t.outMs),
+      ),
+    );
+  }
+
+  void _stretchGroup(AnimProp prop, List<Keyframe> keys, double factor) {
+    final next = stretchKeys(keys, _marked!, factor, lo: _t.inMs, hi: _t.outMs);
+    if (next == null) {
+      showMessage(
+        context,
+        factor > 1
+            ? 'No room to spread these keys further.'
+            : 'These keys are already as close as they can be.',
+      );
+      return;
+    }
+    _set(_anim.withTrack(prop.id, next));
+  }
+
+  /// Buttons for the keys picked with "Select several keys".
+  List<Widget> _groupControls(AnimProp prop, List<Keyframe> keys) {
+    final m = _marked!;
+    final n = m.length;
+    final first = n == 0 ? null : keys[m.reduce(min)];
+    return [
+      Text(
+        n == 0
+            ? 'Tap keys in the strip or on the graph to pick them.'
+            : '$n key${n == 1 ? '' : 's'} picked · drag one to move them all',
+        style: const TextStyle(color: pikoMuted, fontSize: 12),
+      ),
+      Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          TextButton(
+            key: const ValueKey('key-multi-all'),
+            onPressed: () => setState(
+              () => _marked = {for (var i = 0; i < keys.length; i++) i},
+            ),
+            child: const Text('All'),
+          ),
+          IconButton(
+            key: const ValueKey('key-multi-earlier'),
+            tooltip: 'Earlier by 0.1 s',
+            onPressed: n == 0 ? null : () => _moveGroup(prop, keys, -100, 0),
+            icon: const Icon(Icons.chevron_left_rounded),
+          ),
+          IconButton(
+            key: const ValueKey('key-multi-later'),
+            tooltip: 'Later by 0.1 s',
+            onPressed: n == 0 ? null : () => _moveGroup(prop, keys, 100, 0),
+            icon: const Icon(Icons.chevron_right_rounded),
+          ),
+          TextButton(
+            key: const ValueKey('key-multi-faster'),
+            onPressed: n < 2 ? null : () => _stretchGroup(prop, keys, .8),
+            child: const Text('Faster'),
+          ),
+          TextButton(
+            key: const ValueKey('key-multi-slower'),
+            onPressed: n < 2 ? null : () => _stretchGroup(prop, keys, 1.25),
+            child: const Text('Slower'),
+          ),
+          IconButton(
+            key: const ValueKey('key-multi-delete'),
+            tooltip: 'Delete the picked keys',
+            onPressed: n == 0
+                ? null
+                : () {
+                    _set(
+                      _anim.withTrack(prop.id, [
+                        for (final (i, k) in keys.indexed)
+                          if (!m.contains(i)) k,
+                      ]),
+                    );
+                    setState(() => _marked = {});
+                  },
+            icon: const Icon(Icons.delete_outline_rounded, size: 20),
+          ),
+        ],
+      ),
+      if (first != null)
+        ChipStrip(
+          children: [
+            for (final i in Interp.values)
+              PickChip(
+                label: i.label,
+                selected: m.every((j) => keys[j].interp == i),
+                onTap: () => _set(
+                  _anim.withTrack(prop.id, [
+                    for (final (j, k) in keys.indexed)
+                      m.contains(j) ? k.copyWith(interp: i) : k,
+                  ]),
+                ),
+              ),
+          ],
+        ),
+    ];
+  }
+
   void _jump(List<Keyframe> keys, int dir) {
     final now = _t.nowMs;
     final ms = dir < 0
@@ -671,12 +822,20 @@ class KeyStrip extends StatelessWidget {
     required this.onSeek,
     required this.onSelect,
     required this.onMove,
+    this.marked = const {},
+    this.multi = false,
   });
   final ClipAnim anim;
   final int inMs, outMs;
   final String prop;
   final int sourceMs;
   final int? selected;
+
+  /// Keys picked for a group edit.
+  final Set<int> marked;
+
+  /// Group editing: a drag reports the raw time and the caller keeps the group in order.
+  final bool multi;
   final ValueChanged<int> onSeek;
   final ValueChanged<int?> onSelect;
   final void Function(int index, int ms) onMove;
@@ -723,13 +882,25 @@ class KeyStrip extends StatelessWidget {
             onSeek(msOf(d.localPosition.dx));
             return;
           }
+          if (multi) {
+            onMove(i, msOf(d.localPosition.dx));
+            return;
+          }
           final lo = i == 0 ? inMs : keys[i - 1].ms + 20;
           final hi = i == keys.length - 1 ? outMs : keys[i + 1].ms - 20;
           onMove(i, msOf(d.localPosition.dx).clamp(lo, max(lo, hi)));
         },
         child: CustomPaint(
           size: Size(w, 44),
-          painter: _StripPainter(anim, prop, sourceMs, selected, inMs, range),
+          painter: _StripPainter(
+            anim,
+            prop,
+            sourceMs,
+            selected,
+            inMs,
+            range,
+            marked,
+          ),
         ),
       );
     },
@@ -743,12 +914,14 @@ class _StripPainter extends CustomPainter {
     this.sourceMs,
     this.selected,
     this.start,
-    this.range,
-  );
+    this.range, [
+    this.marked = const {},
+  ]);
   final ClipAnim anim;
   final String prop;
   final int sourceMs, start, range;
   final int? selected;
+  final Set<int> marked;
 
   void diamond(Canvas canvas, Offset c, double r, Paint paint) {
     canvas.drawPath(
@@ -787,7 +960,7 @@ class _StripPainter extends CustomPainter {
     }
     final keys = anim.keys(prop);
     for (final (i, k) in keys.indexed) {
-      final isSel = i == selected;
+      final isSel = i == selected || marked.contains(i);
       final c = Offset(xOf(k.ms), mid);
       diamond(
         canvas,

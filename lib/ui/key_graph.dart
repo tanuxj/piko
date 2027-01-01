@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -62,9 +63,13 @@ class KeyGraph extends StatefulWidget {
     required this.onAdd,
     required this.onBezier,
     this.originMs,
+    this.marked = const {},
   });
   final ClipAnim anim;
   final AnimProp prop;
+
+  /// Keys picked for a group edit (drawn like the selected key).
+  final Set<int> marked;
 
   /// The value shown while the property has no keys.
   final double fallback;
@@ -320,6 +325,7 @@ class _KeyGraphState extends State<KeyGraph> {
               outMs: widget.outMs,
               sourceMs: widget.sourceMs,
               selected: widget.selected,
+              marked: widget.marked,
               view: _view,
               format: widget.format,
               originMs: widget.originMs ?? widget.inMs,
@@ -343,7 +349,9 @@ class _GraphPainter extends CustomPainter {
     required this.view,
     required this.format,
     required this.originMs,
+    this.marked = const {},
   });
+  final Set<int> marked;
   final int originMs;
   final ClipAnim anim;
   final AnimProp prop;
@@ -491,7 +499,7 @@ class _GraphPainter extends CustomPainter {
     for (final (i, k) in keys.indexed) {
       if (k.ms < inMs || k.ms > outMs) continue;
       final c = Offset(xOf(k.ms), yOf(k.value));
-      final isSel = i == sel;
+      final isSel = i == sel || marked.contains(i);
       canvas.drawCircle(
         c,
         isSel ? 9 : 7,
@@ -557,6 +565,7 @@ class _GraphPainter extends CustomPainter {
       o.prop != prop ||
       o.sourceMs != sourceMs ||
       o.selected != selected ||
+      !setEquals(o.marked, marked) ||
       o.view != view ||
       o.fallback != fallback ||
       o.inMs != inMs ||
