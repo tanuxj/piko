@@ -228,7 +228,8 @@ bool _listEq(List<double>? a, List<double>? b) {
 class ClipAnim {
   const ClipAnim([this.tracks = const {}]);
   final Map<String, List<Keyframe>> tracks;
-  static const maxKeysPerTrack = 64;
+  /// Room for a tracked path (see motion_track.dart) as well as hand-set keys.
+  static const maxKeysPerTrack = 256;
 
   bool get isEmpty => tracks.isEmpty;
   List<Keyframe> keys(String prop) => tracks[prop] ?? const [];

@@ -38,8 +38,12 @@ class StickerPanel extends StatefulWidget {
     required this.onSeek,
     this.onPickPicture,
     this.autoKey,
+    this.onTrack,
   });
   final EditorController editor;
+
+  /// Makes the sticker with this id follow something in the video (null hides the button).
+  final ValueChanged<String>? onTrack;
 
   /// Shared auto-key switch; when given, a Keyframes view animates the selected sticker.
   final ValueNotifier<bool>? autoKey;
@@ -391,6 +395,13 @@ class _StickerPanelState extends State<StickerPanel> {
             icon: const Icon(Icons.delete_outline_rounded, size: 18),
             label: const Text('Delete'),
           ),
+          if (widget.onTrack != null)
+            TextButton.icon(
+              key: const ValueKey('sticker-track'),
+              onPressed: () => widget.onTrack!(s.id),
+              icon: const Icon(Icons.my_location_rounded, size: 18),
+              label: const Text('Track motion'),
+            ),
         ],
       ),
     ];

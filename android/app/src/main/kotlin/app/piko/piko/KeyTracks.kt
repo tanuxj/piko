@@ -79,7 +79,7 @@ class PropTracks(val tracks: Map<String, List<Key>>) {
     init {
         for ((prop, keys) in tracks) {
             require(AnimProps.isAllowed(prop)) { "Unknown animated property: $prop" }
-            require(keys.size in 1..64) { "Invalid keyframe count." }
+            require(keys.size in 1..MAX_KEYS) { "Invalid keyframe count." }
             require(keys.zipWithNext().all { (a, b) -> b.ms > a.ms }) { "Keyframes must be in time order." }
             val r = AnimProps.range(prop)
             require(keys.all { it.value in r }) { "Keyframe value out of range." }
@@ -101,6 +101,8 @@ class PropTracks(val tracks: Map<String, List<Key>>) {
     }
 
     companion object {
+        /** Same as ClipAnim.maxKeysPerTrack in Dart: room for a tracked path. */
+        const val MAX_KEYS = 256
         val NONE = PropTracks(emptyMap())
         /** What a text, sticker or overlay layer may animate. */
         val ITEM_PROPS = setOf("x", "y", "scale", "rotation", "opacity")

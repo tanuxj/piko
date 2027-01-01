@@ -72,6 +72,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
     private val speechCancel = java.util.concurrent.atomic.AtomicBoolean(false)
     private val proxyCancel = java.util.concurrent.atomic.AtomicBoolean(false)
     private val matteCancel = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val trackCancel = java.util.concurrent.atomic.AtomicBoolean(false)
     private val waveforms=WaveformService(activity.cacheDir)
     private var sink: EventChannel.EventSink? = null
     private var player: CompositionPlayer? = null
@@ -327,6 +328,40 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
                         } catch (error: Exception) {
                             target.delete()
                             handler.post { if (!disposed) result.error("REVERSE_ERROR", error.message ?: "The clip could not be reversed.", null) }
+                        }
+                    }
+                }
+                "cancelTrack" -> { trackCancel.set(true); result.success(null) }
+                "trackMotion" -> {
+                    check(exportResult == null) { "Finish export before tracking." }
+                    val source = ownedFile(requireNotNull(call.argument<String>("path")))
+                    @Suppress("UNCHECKED_CAST")
+                    val transform = call.argument<Map<String, Any?>>("transform")
+                    val anim = PropTracks.fromMap(call.argument<Any?>("anim"))
+                    val width = requireNotNull(call.argument<Number>("width")).toInt()
+                    val height = requireNotNull(call.argument<Number>("height")).toInt()
+                    val duration = requireNotNull(call.argument<Number>("sourceDurationMs")).toLong()
+                    val startMs = requireNotNull(call.argument<Number>("startMs")).toLong()
+                    val endMs = requireNotNull(call.argument<Number>("endMs")).toLong()
+                    val box = requireNotNull(call.argument<Map<String, Any?>>("box"))
+                    fun side(key: String) = requireNotNull(box[key] as? Number) { "Choose what to follow." }.toFloat()
+                    require(width in 16..8192 && height in 16..8192) { "Invalid canvas size." }
+                    trackCancel.set(false)
+                    worker.execute {
+                        try {
+                            val found = MotionTrack.track(activity, source, transform, anim, width, height, duration, startMs, endMs,
+                                side("x"), side("y"), side("w"), side("h"), trackCancel) { p ->
+                                handler.post { emit(mapOf("type" to "track", "progress" to p.toDouble())) }
+                            }
+                            val out = mapOf(
+                                "samples" to found.samples.map { listOf(it.ms, it.x.toDouble(), it.y.toDouble(), it.score.toDouble()) },
+                                "lostAtMs" to found.lostAtMs,
+                            )
+                            handler.post { if (!disposed) result.success(out) }
+                        } catch (error: MatteMaker.CancelledException) {
+                            handler.post { if (!disposed) result.error("CANCELLED", "Cancelled.", null) }
+                        } catch (error: Throwable) {
+                            handler.post { if (!disposed) result.error("TRACK_ERROR", error.message ?: "Tracking failed.", null) }
                         }
                     }
                 }
@@ -1128,6 +1163,8 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
     }
     fun dispose() {
         disposed = true
+        matteCancel.set(true)
+        trackCancel.set(true)
         stopSoundPreview()
         waveforms.close()
         handler.removeCallbacks(ticker)

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import '../domain/motion_track.dart';
 import '../domain/project.dart';
 import '../domain/export_options.dart';
 import '../domain/freeze_frame.dart';
@@ -411,6 +412,39 @@ class NativeMedia {
   }
 
   Future<void> cancelMatte() => _channel.invokeMethod<void>('cancelMatte');
+
+  /// Follows [box] (on the canvas) through [clip] from source ms [startMs] to [endMs], with the clip's
+  /// crop, turn, fit and pan applied, on this phone. Progress arrives as `{'type': 'track', 'progress'}`
+  /// events; [cancelTrack] throws `CANCELLED`.
+  Future<TrackResult> trackMotion({
+    required PikoProject project,
+    required TimelineClip clip,
+    required int startMs,
+    required int endMs,
+    required TrackBox box,
+  }) async {
+    final asset = project.assetFor(clip);
+    if (asset.kind != MediaKind.video || startMs < 0 || endMs <= startMs) {
+      throw ArgumentError('Choose a part of a video.');
+    }
+    final raw = await _ordered<Object?>(() async {
+      await cancelWaveforms();
+      return _channel.invokeMethod<Object?>('trackMotion', {
+        'path': asset.path,
+        'transform': clip.transform.toJson(),
+        'anim': clip.anim.isEmpty ? null : clip.anim.toJson(),
+        'width': project.frame.width,
+        'height': project.frame.height,
+        'sourceDurationMs': asset.durationMs,
+        'startMs': startMs,
+        'endMs': endMs,
+        'box': box.toJson(),
+      });
+    });
+    return TrackResult.fromNative(raw);
+  }
+
+  Future<void> cancelTrack() => _channel.invokeMethod<void>('cancelTrack');
 
   /// Plays a short sound file (inside Piko's storage) on its own, for the sound library's preview button.
   Future<void> previewSound(String path) =>

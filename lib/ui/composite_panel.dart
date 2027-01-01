@@ -13,10 +13,14 @@ class MaskEditor extends StatelessWidget {
     required this.mask,
     required this.onChanged,
     this.hint,
+    this.onTrack,
   });
   final ClipMask? mask;
   final ValueChanged<ClipMask?> onChanged;
   final String? hint;
+
+  /// Makes the mask follow something in the clip (null hides the button).
+  final VoidCallback? onTrack;
 
   @override
   Widget build(BuildContext context) {
@@ -143,6 +147,16 @@ class MaskEditor extends StatelessWidget {
             display: _pct(m.strength),
             onChanged: (v) => onChanged(m.copyWith(strength: v)),
           ),
+          if (onTrack != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const ValueKey('mask-track'),
+                onPressed: onTrack,
+                icon: const Icon(Icons.my_location_rounded, size: 18),
+                label: const Text('Track motion'),
+              ),
+            ),
           Row(
             children: [
               const Expanded(

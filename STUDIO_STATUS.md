@@ -243,7 +243,7 @@ Grade → **HSL** tab with four curves: Hue vs Sat, Hue vs Hue, Hue vs Lum, Lum 
 
 Since this list was first written, speech-to-text (Vosk), reverse, preview copies (proxies), grouped (compound) clips, smooth speed curves and audio-only export were built; see their sections below. Still not built:
 - **MP3 output** (no Android MP3 encoder; needs a bundled LAME build; M4A and WAV exist).
-- **Motion tracking** (text or stickers following something in the picture, tracked masks). Pen masks exist, but follow only by keyframing their box.
+- **Motion tracking of size and rotation, and of text on a clip** (position tracking for stickers, layers and masks was built 2027-01-02; see below).
 - **Blend modes** (the Media3 compositor has no per-layer blend equation).
 - **Colour nodes, colour management / HDR output** (HDR cannot be checked on this emulator).
 - **Unverified on this emulator**: H.265, 1440p and 4K encodes; EQ / gate / chorus / echo / reverb audio effects (unit-tested only); the Curves / Light / LUT grade tabs; the speed-ramp UI.
@@ -522,3 +522,40 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
   - The shape was saved as `shape: pen` with the moved point and `smooth: false`.
   - The exported 1080×1920 MP4 shows the same straight-edged shape with a soft border, with the cut-out inside it.
   - Not checked on the emulator: the overlay-layer dots.
+
+## Built: Motion tracking (2027-01-02)
+
+- **Track motion** makes a sticker, an overlay layer (photo or video) or a clip's mask follow something in the main video. It's under the sticker panel's buttons, the layer dock (**Track**) and the Mask panel.
+  - A box appears on the preview where the item is. Drag it onto what to follow, drag its corner to size it, then press **Track**.
+  - Tracking runs from the playhead to the end of the clip or the item (up to 120 s), with a progress bar and **Cancel**.
+  - The item keeps its distance from the tracked point. Its x/y keys over that stretch are replaced with the followed path, so it can be fine-tuned in Keyframes. It is one undo step, or part of the panel's edit when a panel is open.
+  - If the tracker loses the thing, the path stops there and a message says when.
+- How:
+  - `MotionTrack` plays the clipped part through Transformer with the clip's own crop, turn, fit, zoom and pan (`PikoVisuals.transform`), so the path is measured in canvas space.
+  - A shared `FrameCapture` pass reads each frame (about 30 ms apart) at 640 px on the long side. `MotionTracker` follows the patch:
+    - zero-mean normalised cross-correlation, searched coarse then fine;
+    - Lucas-Kanade steps for the between-pixel position (a parabola through the scores was pulled toward whole pixels: 0.44 px error);
+    - a velocity guess, and a patch that slowly takes on the new look while keeping 5% of the first;
+    - it is lost after 3 frames scoring under 0.4.
+  - Dart (`motion_track.dart`) simplifies the path (Douglas–Peucker, then a looser fit until it is within the key budget). It maps clip source time to the sticker's or layer's own clock, including speed changes, and writes linear keys.
+  - The per-property key cap went from 64 to 256 (Dart and Kotlin), so paths keep their detail; wave presets now run across long clips instead of stopping at 63 keys.
+  - `FrameRun` (the Transformer loop) and `FrameCapture` are now shared with Remove background.
+- Time base checked on the emulator: the first frame of a clip cut at 600 ms arrives at 25 ms, so frames count from the cut (what the code assumes for keyed zoom and pan).
+- Limits:
+  - Position only; size and rotation are not tracked.
+  - Forward from the playhead only.
+  - Text on a clip can't be tracked yet: its position is an edge anchor that depends on the text's width. Stickers include text labels.
+  - Overlay layer masks can't follow: they live in the layer's own picture.
+- Tests:
+  - Kotlin `MotionTrackerTest` (7), on synthetic moving pictures: a steady move within 1 px, half-pixel moves within 0.35 px, a 13 px-a-frame move with fading light, lost after exactly 3 frames, clamped to the frame, the score maths, and capture sizes.
+  - Dart `motion_track_test.dart` (17): parsing native answers, simplifying and fitting, replacing keys only in the stretch, sticker, layer and mask mapping (offset kept, 2× speed, layer source time, mask y up, key budget), and the box guide (move, corner size, busy).
+- Checked on the emulator, 2027-01-02: a 😎 sticker beside the footballer's head, Track from 0.6 s.
+  - Progress showed (46% after 4 s); done in about 20 s.
+  - 27 keys were saved from 0.63 to 2.96 s.
+  - At 1.0 s and at 2.5 s (after the camera pans and he turns away) the sticker stays just left of his head.
+  - The first emulator try found the box too small to move: 33 dp, with a 30 dp corner-grab zone. A press well inside the box now always moves it, and the box starts at a quarter of the canvas's short side. On the rebuilt app, a drag from the box's middle moved it (not resized it).
+  - Mask: an ellipse spotlight (29% x 44%) with Track motion from the Mask panel, box on his head.
+    - **Cancel** after 3 s stopped the run: the box and bar went away and no keys were written.
+    - A full run showed "It now follows the picture from 0.0 s to 4.0 s" and saved 58 `mask.x`/`mask.y` keys.
+    - At 2.5 s and 3.4 s the spotlight stays on him as he walks left and away.
+  - Not checked on the emulator: overlay layers (same path maths, unit-tested).

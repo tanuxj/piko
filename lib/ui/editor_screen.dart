@@ -41,6 +41,8 @@ import 'audio_fx_panel.dart';
 import 'composite_panel.dart';
 import 'cutout_panel.dart';
 import 'mask_guide.dart';
+import 'track_guide.dart';
+import '../domain/motion_track.dart';
 import 'canvas_layer.dart';
 import 'export_sheet.dart';
 import 'brand_kit_screen.dart';
@@ -162,6 +164,9 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// The overlay panel's tab on screen (the panel keeps its own; this follows it).
   int _overlayShownTab = 1;
+
+  /// What is being made to follow the picture, with its box on the preview (null when not tracking).
+  _TrackJob? _track;
 
   /// Progress (0..1) of Remove background while it runs, and the clip or layer it is for.
   final _cutoutProgress = ValueNotifier<double?>(null);
@@ -546,6 +551,7 @@ class _EditorScreenState extends State<EditorScreen>
     _waveforms.dispose();
     _stickerSel.dispose();
     if (_cutoutProgress.value != null) unawaited(_media.cancelMatte());
+    if (_track?.progress != null) unawaited(_media.cancelTrack());
     _cutoutProgress.dispose();
     _scrubber.cancel();
     WidgetsBinding.instance.removeObserver(this);
@@ -1625,6 +1631,252 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// Finds the people in a clip or overlay layer on the phone and turns background removal on,
   /// keeping the current background settings when it is run again.
+  // ---- motion tracking: a sticker, layer or mask follows something in the main clip.
+
+  /// Why tracking can't start now, or null.
+  String? _trackProblem(_TrackKind kind, String id) {
+    final p = _editor.project;
+    final clip = _clipAtPlayhead();
+    if (clip == null) return 'Move the playhead onto a video clip first.';
+    if (p.assetFor(clip).kind != MediaKind.video) {
+      return 'Tracking follows something in a video, not a photo.';
+    }
+    final i = p.clips.indexWhere((c) => c.id == clip.id);
+    final clipEnd = p.timeline.startsMs[i] + clip.durationMs;
+    if (clipEnd - _positionMs < 200) {
+      return 'Move the playhead back a little: tracking runs from the playhead to the end.';
+    }
+    switch (kind) {
+      case _TrackKind.sticker:
+        final s = p.stickers.where((s) => s.id == id).firstOrNull;
+        if (s == null) return 'Pick a sticker first.';
+        if (_positionMs < s.startMs || _positionMs >= s.endMs - 100) {
+          return 'Move the playhead to where the sticker shows.';
+        }
+      case _TrackKind.layer:
+        final o = p.overlayById(id);
+        if (o == null) return 'Pick a layer first.';
+        if (_positionMs < o.startMs ||
+            _positionMs >= o.startMs + o.visibleMs(p.durationMs) - 100) {
+          return 'Move the playhead to where the layer shows.';
+        }
+      case _TrackKind.mask:
+        final c = p.clips.where((c) => c.id == id).firstOrNull;
+        if (c?.mask == null) return 'Turn on a mask first.';
+        if (c!.id != clip.id) return 'Move the playhead onto this clip.';
+    }
+    return null;
+  }
+
+  /// Puts the box on the preview where the item is now, ready to be moved onto what it should follow.
+  Future<void> _beginTracking(_TrackKind kind, String id) async {
+    if (_track?.progress != null) return;
+    final problem = _trackProblem(kind, id);
+    if (problem != null) {
+      showMessage(context, problem);
+      return;
+    }
+    _scrubber.cancel();
+    await _run(_media.pause);
+    if (!mounted) return;
+    final p = _editor.project;
+    final pa = p.frame.width / p.frame.height;
+    var cx = .5, cy = .5;
+    switch (kind) {
+      case _TrackKind.sticker:
+        final s = p.stickers.firstWhere((s) => s.id == id);
+        final shown = s.at(_positionMs - s.startMs);
+        cx = (shown.x + 1) / 2;
+        cy = (shown.y + 1) / 2;
+      case _TrackKind.layer:
+        final o = p.overlayById(id)!;
+        final asset = p.assetOfOverlay(o);
+        final sa = asset.width / max(1, asset.height);
+        final t = (o.sourceInMs + _positionMs - o.startMs).toDouble();
+        cx = (o.keys.valueAt('x', t, o.centerX()) + 1) / 2;
+        cy = (o.keys.valueAt('y', t, o.centerY(pa, sa)) + 1) / 2;
+      case _TrackKind.mask:
+        final c = p.clips.firstWhere((c) => c.id == id);
+        final m = maskAt(c.mask!, c.anim, _sourceMsAtPlayhead(c).toDouble());
+        cx = m.x;
+        cy = 1 - m.y;
+    }
+    // A square of a quarter of the canvas's short side: big enough to grab on a small preview.
+    const side = 1 / 4;
+    setState(
+      () => _track = _TrackJob(
+        kind,
+        id,
+        TrackBox(
+          cx,
+          cy,
+          side * min(1.0, 1 / pa),
+          side * min(1.0, pa),
+        ).clamped(),
+      ),
+    );
+  }
+
+  void _stopTracking() {
+    final job = _track;
+    if (job == null) return;
+    if (job.progress != null) {
+      unawaited(_media.cancelTrack());
+      return;
+    }
+    setState(() => _track = null);
+  }
+
+  Future<void> _runTracking() async {
+    final job = _track;
+    if (job == null || job.progress != null) return;
+    final problem = _trackProblem(job.kind, job.id);
+    if (problem != null) {
+      showMessage(context, problem);
+      return;
+    }
+    final base = _editor.project;
+    final clip = _clipAtPlayhead()!;
+    final i = base.clips.indexWhere((c) => c.id == clip.id);
+    final clipStart = base.timeline.startsMs[i];
+    var endTimeline = clipStart + clip.durationMs;
+    switch (job.kind) {
+      case _TrackKind.sticker:
+        endTimeline = min(
+          endTimeline,
+          base.stickers.firstWhere((s) => s.id == job.id).endMs,
+        );
+      case _TrackKind.layer:
+        final o = base.overlayById(job.id)!;
+        endTimeline = min(
+          endTimeline,
+          o.startMs + o.visibleMs(base.durationMs),
+        );
+      case _TrackKind.mask:
+        break;
+    }
+    final startMs = _sourceMsAtPlayhead(clip);
+    final endMs = min(
+      startMs + 120000,
+      clip.sourceInMs + clip.sourceOffsetMsAt((endTimeline - clipStart) * 1000),
+    );
+    setState(() => job.progress = 0);
+    final sub = _media.events.where((e) => e['type'] == 'track').listen((e) {
+      if (mounted && identical(_track, job)) {
+        setState(() => job.progress = (e['progress'] as num).toDouble());
+      }
+    });
+    try {
+      final result = await _media.trackMotion(
+        project: base,
+        clip: clip,
+        startMs: startMs,
+        endMs: endMs,
+        box: job.box,
+      );
+      if (!mounted) return;
+      final now = _editor.project;
+      final c = now.clips.where((c) => c.id == clip.id).firstOrNull;
+      if (c == null) return;
+      final ci = now.clips.indexOf(c);
+      final start = now.timeline.startsMs[ci];
+      switch (job.kind) {
+        case _TrackKind.sticker:
+          final s = now.stickers.where((s) => s.id == job.id).firstOrNull;
+          if (s == null) return;
+          _editor.updateSticker(FollowPlan.sticker(s, result, c, start));
+        case _TrackKind.layer:
+          final o = now.overlayById(job.id);
+          if (o == null) return;
+          final asset = now.assetOfOverlay(o);
+          _editor.updateOverlay(
+            FollowPlan.layer(
+              o,
+              result,
+              c,
+              start,
+              now.frame.width / now.frame.height,
+              asset.width / max(1, asset.height),
+            ),
+          );
+        case _TrackKind.mask:
+          _editor.updateAnim(c.id, FollowPlan.mask(c, result).anim);
+      }
+      await _editor.flush();
+      if (!mounted) return;
+      final from = FollowPlan.timelineMs(c, start, result.samples.first.ms);
+      final to = FollowPlan.timelineMs(c, start, result.samples.last.ms);
+      String s(int ms) => '${(ms / 1000).toStringAsFixed(1)} s';
+      showMessage(
+        context,
+        result.lostAtMs != null
+            ? 'Lost it at ${s(FollowPlan.timelineMs(c, start, result.lostAtMs!))}. It follows from ${s(from)} to ${s(to)}; after that it stays as it was.'
+            : 'It now follows the picture from ${s(from)} to ${s(to)}. Fine-tune it in Keyframes.',
+      );
+    } on PlatformException catch (error) {
+      if (mounted && error.code != 'CANCELLED') {
+        showMessage(context, error.message ?? 'Tracking failed.');
+      }
+    } on FormatException catch (error) {
+      if (mounted) showMessage(context, error.message);
+    } finally {
+      await sub.cancel();
+      if (mounted && identical(_track, job)) {
+        setState(() => _track = null);
+        _flushReload();
+      }
+    }
+  }
+
+  Widget _trackBar(_TrackJob job) {
+    final busy = job.progress != null;
+    return Container(
+      key: const ValueKey('track-bar'),
+      padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: .72),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: busy
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Following… ${((job.progress ?? 0) * 100).round()}%',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      const SizedBox(height: 4),
+                      LinearProgressIndicator(
+                        value: job.progress,
+                        color: pikoLime,
+                      ),
+                    ],
+                  )
+                : const Text(
+                    'Put the box on what to follow. Drag its corner to size it.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+          ),
+          TextButton(
+            key: const ValueKey('track-cancel'),
+            onPressed: _stopTracking,
+            child: const Text('Cancel'),
+          ),
+          if (!busy)
+            FilledButton(
+              key: const ValueKey('track-go'),
+              onPressed: _runTracking,
+              child: const Text('Track'),
+            ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _removeBackground({String? clipId, String? overlayId}) async {
     if (_cutoutProgress.value != null) {
       showMessage(
@@ -2007,6 +2259,9 @@ class _EditorScreenState extends State<EditorScreen>
   void _endTool({required bool commit}) {
     final tool = _tool;
     if (tool == null) return;
+    // A tracking box belongs to the panel that opened it; a run in progress is stopped.
+    if (_track?.progress != null) unawaited(_media.cancelTrack());
+    _track = null;
     _replayTimer?.cancel();
     _rangeTimer?.cancel();
     if (commit) {
@@ -3232,19 +3487,22 @@ class _EditorScreenState extends State<EditorScreen>
             positioned.startMs + positioned.visibleMs(project.durationMs);
     // Pen masks are drawn point by point on the preview while their Mask panel is open.
     final penLayer =
+        _track == null &&
         layerOnStage &&
         tool == Tool.overlay &&
         _overlayShownTab == OverlayPanel.maskTab &&
         positioned.mask?.shape == MaskShape.pen;
     final penClip =
-        tool == Tool.mask &&
+        _track == null &&
+            tool == Tool.mask &&
             ready &&
             !_playing &&
             selected?.mask?.shape == MaskShape.pen &&
             _playheadIn(selected!)
         ? selected
         : null;
-    final overlayGuide = _positionOverlay && layerOnStage && !penLayer;
+    final overlayGuide =
+        _track == null && _positionOverlay && layerOnStage && !penLayer;
     return ColoredBox(
       color: pikoCanvas,
       child: Padding(
@@ -3360,7 +3618,9 @@ class _EditorScreenState extends State<EditorScreen>
                         );
                       },
                     ),
-                  if (tool == Tool.stickers && stickerOnStage != null)
+                  if (_track == null &&
+                      tool == Tool.stickers &&
+                      stickerOnStage != null)
                     ValueListenableBuilder<int>(
                       valueListenable: _positionNotifier,
                       builder: (_, ms, _) {
@@ -3511,6 +3771,19 @@ class _EditorScreenState extends State<EditorScreen>
                         ),
                       ),
                     ),
+                  if (_track case final job?) ...[
+                    TrackBoxGuide(
+                      box: job.box,
+                      busy: job.progress != null,
+                      onChanged: (b) => setState(() => job.box = b),
+                    ),
+                    Positioned(
+                      left: 8,
+                      right: 8,
+                      bottom: 8,
+                      child: _trackBar(job),
+                    ),
+                  ],
                   if (_previewLoading && ready)
                     const Positioned(
                       right: 8,
@@ -4049,6 +4322,14 @@ class _EditorScreenState extends State<EditorScreen>
                   ? () => _openTool(Tool.overlay, overlayTab: 3)
                   : null,
             ),
+          DockButton(
+            key: const ValueKey('dock-layer-track'),
+            icon: Icons.my_location_rounded,
+            label: 'Track',
+            onTap: canEdit && _selOverlayId != null
+                ? () => _beginTracking(_TrackKind.layer, _selOverlayId!)
+                : null,
+          ),
           if (project
                   .assetOfOverlay(project.overlayById(_selOverlayId ?? '')!)
                   .kind ==
@@ -4371,6 +4652,7 @@ class _EditorScreenState extends State<EditorScreen>
           mask: clip!.mask,
           onChanged: (m) => editor.updateMask(clip.id, m),
           hint: 'Animate the shape in Keyframes (the mask options appear once a mask is on).',
+          onTrack: () => _beginTracking(_TrackKind.mask, clip.id),
         );
         reset = () => editor.updateMask(clip.id, null);
       case Tool.qualifier:
@@ -4634,6 +4916,7 @@ class _EditorScreenState extends State<EditorScreen>
           position: _positionNotifier,
           onSeek: _seekTo,
           onPickPicture: _importing ? null : _importOverlay,
+          onTrack: (id) => _beginTracking(_TrackKind.sticker, id),
         );
       case Tool.canvas:
         title = 'Canvas';
@@ -4775,6 +5058,17 @@ class _EditorScreenState extends State<EditorScreen>
 
 /// The ◆ button's target: keys in the item's own time base, the playhead in it, the current value of
 /// each property there, and how to store new keys.
+enum _TrackKind { sticker, layer, mask }
+
+/// A tracking session: what will follow, the box to follow on the preview, and progress once running.
+class _TrackJob {
+  _TrackJob(this.kind, this.id, this.box);
+  final _TrackKind kind;
+  final String id;
+  TrackBox box;
+  double? progress;
+}
+
 class _QuickKey {
   const _QuickKey(this.what, this.keys, this.ms, this.now, this.write);
   final String what;
