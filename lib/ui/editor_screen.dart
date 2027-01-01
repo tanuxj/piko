@@ -35,6 +35,7 @@ import 'studio_components.dart';
 import 'studio_workspace.dart';
 import 'panels.dart';
 import 'preview_copies_sheet.dart';
+import 'group_clips_sheet.dart';
 import 'audio_fx_panel.dart';
 import 'composite_panel.dart';
 import 'canvas_layer.dart';
@@ -126,6 +127,7 @@ class _EditorScreenState extends State<EditorScreen>
   int get _positionMs => _positionNotifier.value;
   set _positionMs(int value) => _positionNotifier.value = value;
   bool _safeZones = false;
+  bool _grouping = false;
   double? _progress;
   String? _previewError;
   bool _previewLoading = false;
@@ -627,6 +629,109 @@ class _EditorScreenState extends State<EditorScreen>
       if (mounted) showMessage(context, 'Import could not finish: $error');
     } finally {
       if (mounted) setState(() => _importing = false);
+    }
+  }
+
+  /// Groups the selected clip and the ones after it into one clip, by
+  /// rendering them into a new video kept in the project.
+  Future<void> _groupClips() async {
+    final base = _editor.project;
+    final clip = _editor.selected;
+    if (clip == null) return;
+    final first = base.clips.indexOf(clip);
+    final most = Compounds.maxGroup(base, first);
+    if (most < CompoundSource.minClips) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    await _run(_media.pause);
+    if (!mounted) return;
+    final count = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => GroupClipsSheet(
+        most: most,
+        durationMsFor: (n) => Compounds.groupDurationMs(base, first, n),
+      ),
+    );
+    if (count == null || !mounted || !identical(base, _editor.project)) return;
+    // Close the tools panel so the new group is seen on the timeline.
+    if (_tool != null) _endTool(commit: true);
+    // What is rendered; the group is only applied if nothing changes meanwhile.
+    final source = _editor.project;
+    if (!Compounds.canGroup(source, first, count) ||
+        source.clips[first].id != clip.id) {
+      return;
+    }
+    _waveforms.pause();
+    setState(() {
+      _exporting = true;
+      _grouping = true;
+      _cancelExportRequested = false;
+      _progress = null;
+    });
+    MediaAsset? rendered;
+    var committed = false;
+    try {
+      await _editor.flush();
+      if (_cancelExportRequested) return;
+      final support = await _media
+          .exportSupport(source)
+          .then<ExportSupport?>((s) => s)
+          .catchError((_) => null);
+      rendered = await _media.renderGroup(
+        renderProject: Compounds.renderProject(source, first, count),
+        projectDirectory: _projectDirectory,
+        options: ExportOptions(
+          resolution: Compounds.renderResolution(support),
+          quality: ExportQuality.higher,
+        ),
+      );
+      if (!mounted || !identical(source, _editor.project)) return;
+      _editor.groupClips(first, count, rendered);
+      committed = true;
+      await _editor.flush();
+      if (mounted) {
+        showMessage(
+          context,
+          '$count clips are now one. Cut it, speed it up or add effects; Break apart brings them back.',
+        );
+      }
+    } on PlatformException catch (error) {
+      if (mounted && error.code != 'CANCELLED') {
+        showMessage(context, 'Could not group the clips: ${error.message}');
+      }
+    } catch (error) {
+      if (mounted) {
+        showMessage(context, 'Could not group the clips: ${_plain(error)}');
+      }
+    } finally {
+      if (!committed && rendered != null) {
+        for (final path in [rendered.path, rendered.thumbnailPath]) {
+          if (path != null && await File(path).exists()) {
+            await File(path).delete();
+          }
+        }
+      }
+      if (mounted) {
+        setState(() => _exporting = _grouping = false);
+        if (_nativeReady) {
+          _loaded = null;
+          _onEdit();
+        }
+      }
+    }
+  }
+
+  void _breakApart() {
+    final clip = _editor.selected;
+    if (clip?.compound == null) return;
+    final n = clip!.compound!.clips.length;
+    FocusManager.instance.primaryFocus?.unfocus();
+    // Close the tools panel first so the clips are seen on the timeline and the
+    // break is its own undo step.
+    if (_tool != null) _endTool(commit: true);
+    if (_editor.breakApart(clip.id)) {
+      showMessage(context, 'The $n clips are back. Undo puts the group back.');
     }
   }
 
@@ -2623,6 +2728,8 @@ class _EditorScreenState extends State<EditorScreen>
                                             : 'Preparing freeze frame…')
                                       : _importing
                                       ? 'Adding your media…'
+                                      : _grouping
+                                      ? 'Grouping clips${_progress == null ? '…' : ' ${(_progress! * 100).round()}%'} · keep Piko open'
                                       : _progress == null
                                       ? (_exportOptions.audioOnly
                                             ? 'Preparing your audio…'
@@ -3340,6 +3447,22 @@ class _EditorScreenState extends State<EditorScreen>
           label: 'Slideshow',
           onTap: canEdit ? _slideshow : null,
         ),
+      if (selected.compound != null)
+        DockButton(
+          icon: Icons.layers_clear_rounded,
+          label: 'Break apart',
+          onTap: canEdit ? _breakApart : null,
+        )
+      else if (Compounds.maxGroup(
+            _editor.project,
+            _editor.project.clips.indexOf(selected),
+          ) >=
+          CompoundSource.minClips)
+        DockButton(
+          icon: Icons.library_add_rounded,
+          label: 'Group clips',
+          onTap: canEdit ? _groupClips : null,
+        ),
       if (video)
         DockButton(
           icon: Icons.fast_rewind_rounded,
@@ -4054,7 +4177,7 @@ class _EditorScreenState extends State<EditorScreen>
         ),
         const SizedBox(height: sp8),
         Text(
-          current.warning(project.frame, project.durationMs) ?? 'Clips are centre-cropped to the canvas. The cover is the source frame at the playhead.',
+          current.warning(project.frame, project.durationMs) ?? 'Clips fit inside the canvas; Fill frame in clip tools removes the bars. The cover is the source frame at the playhead.',
           style: const TextStyle(fontSize: 11, color: pikoMuted),
         ),
       ],

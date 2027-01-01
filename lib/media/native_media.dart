@@ -666,9 +666,53 @@ class NativeMedia {
   Future<void> endScrub(int positionMs) => _ordered<void>(
     () => _channel.invokeMethod('endScrub', {'positionMs': positionMs}),
   );
+
+  /// Renders the clips of [renderProject] (see [Compounds.renderProject]) into
+  /// a new video inside the project folder and returns it as an asset.
+  Future<MediaAsset> renderGroup({
+    required PikoProject renderProject,
+    required Directory projectDirectory,
+    required ExportOptions options,
+  }) async {
+    final id = newId();
+    final directory = await Directory('${projectDirectory.path}/media')
+        .create(recursive: true);
+    final target = File('${directory.path}/$id.mp4');
+    final thumbnail = File('${directory.path}/$id.jpg');
+    try {
+      await export(renderProject, options: options, keepAt: target);
+      final metadata = await _channel.invokeMapMethod<String, dynamic>(
+        'probe',
+        {
+          'path': target.path,
+          'thumbnailPath': thumbnail.path,
+          'kind': MediaKind.video.name,
+        },
+      );
+      if (metadata == null) throw StateError('No video was returned.');
+      return MediaAsset(
+        id: id,
+        name: 'Group of ${renderProject.clips.length} clips.mp4',
+        path: target.path,
+        durationMs: metadata['durationMs'] as int,
+        width: metadata['width'] as int? ?? 0,
+        height: metadata['height'] as int? ?? 0,
+        kind: MediaKind.video,
+        thumbnailPath: await thumbnail.exists() ? thumbnail.path : null,
+      );
+    } catch (_) {
+      if (await target.exists()) await target.delete();
+      if (await thumbnail.exists()) await thumbnail.delete();
+      rethrow;
+    }
+  }
+
+  /// Renders [project]. Normally the video is saved to the gallery; with
+  /// [keepAt] it is written there instead (a file inside Piko's storage).
   Future<Map<String, dynamic>> export(
     PikoProject project, {
     ExportOptions options = const ExportOptions(),
+    File? keepAt,
   }) {
     options.validate(projectDurationMs: project.durationMs);
     final generation = ++_exportGeneration;
@@ -684,6 +728,7 @@ class NativeMedia {
         ...projectPayload(project),
         'name': project.name,
         'exportOptions': options.toJson(),
+        'keepPath': ?keepAt?.path,
       });
       if (result == null) throw StateError('Export returned no output.');
       return result;

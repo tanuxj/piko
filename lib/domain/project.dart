@@ -9,6 +9,8 @@ import 'audio_fx.dart';
 import 'clip_composite.dart';
 import 'brand_kit.dart';
 import 'captions.dart';
+import 'compound.dart';
+export 'compound.dart';
 import 'markers.dart';
 import 'stickers.dart';
 export 'markers.dart';
@@ -292,8 +294,12 @@ class TimelineClip {
     this.key,
     this.qual,
     this.muted = false,
+    this.compound,
   });
   final String id, assetId;
+
+  /// Set when this clip is a group of clips rendered into one video.
+  final CompoundSource? compound;
   final int sourceInMs, sourceOutMs;
 
   /// The clip's own sound is off (for example after Extract audio moved it to its own track).
@@ -396,6 +402,8 @@ class TimelineClip {
     bool clearMask = false,
     bool clearKey = false,
     bool? muted,
+    CompoundSource? compound,
+    bool clearCompound = false,
   }) => TimelineClip(
     id: id ?? this.id,
     assetId: assetId ?? this.assetId,
@@ -416,6 +424,7 @@ class TimelineClip {
     key: clearKey ? null : key ?? this.key,
     qual: clearQual ? null : qual ?? this.qual,
     muted: muted ?? this.muted,
+    compound: clearCompound ? null : compound ?? this.compound,
   );
   Map<String, Object?> toJson() => {
     'id': id,
@@ -437,6 +446,7 @@ class TimelineClip {
     if (mask != null) 'mask': mask!.toJson(),
     if (key != null) 'key': key!.toJson(),
     if (qual != null) 'qual': qual!.toJson(),
+    if (compound != null) 'compound': compound!.toJson(),
   };
   factory TimelineClip.fromJson(Map<String, dynamic> json) => TimelineClip(
     id: json['id'] as String,
@@ -472,6 +482,7 @@ class TimelineClip {
     key: ChromaKey.fromJson(json['key']),
     qual: ClipQualifier.fromJson(json['qual']),
     muted: json['muted'] == true,
+    compound: CompoundSource.fromJson(json['compound']),
   );
 }
 
@@ -610,7 +621,7 @@ class PikoProject {
   VideoTransition? transitionAfter(String clipId) =>
       transitions.where((t) => t.fromClipId == clipId).firstOrNull;
   Set<String> get usedAssetIds => {
-    for (final c in clips) c.assetId,
+    for (final c in clips) ...[c.assetId, ...?c.compound?.assetIds],
     for (final c in [...audioClips, ...voiceClips]) c.assetId,
     for (final o in overlays) o.assetId,
   };
@@ -689,6 +700,7 @@ class PikoProject {
       clip.key?.validate();
       clip.qual?.validate();
       clip.title?.validate(asset.durationMs);
+      clip.compound?.validate(assetMap);
     }
     if (overlays.length > maxOverlays ||
         overlays.map((o) => o.id).toSet().length != overlays.length) {

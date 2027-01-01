@@ -130,9 +130,20 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
     val previewFactory = object : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
         override fun create(context: Context, viewId: Int, args: Any?): PlatformView {
             releasePlayer()
+            previewBufferSize = null
             val preview = PlayerView(context).apply {
                 useController = false
                 setBackgroundColor(android.graphics.Color.BLACK)
+            }
+            // Panels resize the preview but keep its shape. With a fixed buffer size
+            // the system scales the picture already shown to the new size; a paused
+            // player would otherwise leave it at the old size and offset until the
+            // next frame. Only a new shape gets a new buffer size.
+            (preview.videoSurfaceView as? android.view.SurfaceView)?.let { view ->
+                view.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+                    fixedPreviewSize(right - left, bottom - top, view.resources.displayMetrics.widthPixels)
+                        ?.let { (w, h) -> view.holder.setFixedSize(w, h) }
+                }
             }
             previewView = preview
             createPlayer()
@@ -839,6 +850,8 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
         require(StatFs(activity.cacheDir.path).availableBytes > 250L * 1024 * 1024) {
             "Free at least 250 MB of device storage before exporting."
         }
+        val keep = call.argument<String>("keepPath")?.let { ownedFile(it) }
+        require(keep == null || !options.audioOnly) { "Only a picture render can be kept in the project." }
         val name = (call.argument<String>("name") ?: "Piko").replace(Regex("[^a-zA-Z0-9 _-]"), "").take(60).ifBlank { "Piko" }
         val stamp = System.currentTimeMillis()
         val extension = if (options.audioOnly) "m4a" else "mp4"
@@ -931,6 +944,21 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
                                 }
                             } finally { extractor.release() }
                             }
+                            if (keep != null) {
+                                // A render kept inside the project (a clip group), not published to the gallery.
+                                keep.parentFile?.mkdirs()
+                                file.copyTo(keep, overwrite = true)
+                                file.delete()
+                                exportHandler.post {
+                                    if (exportResult !== pending || disposed) keep.delete()
+                                    else {
+                                        exportResult = null
+                                        handler.post { pending.success(outputMetadata + mapOf("path" to keep.path)) }
+                                    }
+                                    if (outputFile == file) outputFile = null
+                                }
+                                return@execute
+                            }
                             val audio = options.audioOnly
                             val wav = audio && options.audioFormat == "wav"
                             val publishFile = if (wav) File(activity.cacheDir, "piko-$stamp.wav").also { WavExport.convert(file, it) } else file
@@ -1008,6 +1036,16 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
     private fun requiresCompositor(composition: Composition): Boolean =
         composition.sequences.count { C.TRACK_TYPE_VIDEO in it.trackTypes } > 1 ||
             composition.videoCompositorSettings !== androidx.media3.common.VideoCompositorSettings.DEFAULT
+
+    /** The buffer size last given to the preview surface, or null before the first layout. */
+    private var previewBufferSize: Pair<Int, Int>? = null
+
+    /** A new buffer size for a preview laid out at [w]x[h], or null to keep the current one. */
+    private fun fixedPreviewSize(w: Int, h: Int, screenWidth: Int): Pair<Int, Int>? {
+        val next = PreviewBuffer.sizeFor(previewBufferSize, w, h, screenWidth) ?: return null
+        previewBufferSize = next
+        return next
+    }
 
     private fun createPlayer(multipleVideoInputs: Boolean = false): CompositionPlayer {
         releasePlayer()

@@ -69,7 +69,9 @@ class ProjectRepository {
     await save(pruned);
     final folder = directoryFor(project.id).absolute.path.replaceAll('\\', '/');
     for (final asset in unused) {
-      for (final path in [asset.path, ?asset.thumbnailPath]) {
+      // Its preview copy (see Proxies) goes with it.
+      final proxy = '$folder/proxies/${asset.id}.mp4';
+      for (final path in [asset.path, ?asset.thumbnailPath, proxy]) {
         final normal = File(path).absolute.path.replaceAll('\\', '/');
         if (!normal.startsWith('$folder/')) continue;
         try {

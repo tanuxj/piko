@@ -646,6 +646,7 @@ class EditorController extends ChangeNotifier {
       sourceInMs: 0,
       sourceOutMs: length,
       anim: clip.anim.shifted(-clip.sourceInMs),
+      clearCompound: true,
     );
     _commit(
       project.copyWith(
@@ -654,6 +655,30 @@ class EditorController extends ChangeNotifier {
       ),
     );
     return next;
+  }
+
+  /// Replaces [count] main-track clips starting at index [first] with one clip
+  /// that plays [rendered] (made from [Compounds.renderProject]). One undo step.
+  TimelineClip groupClips(int first, int count, MediaAsset rendered) {
+    if (project.assets.any((a) => a.id == rendered.id)) {
+      throw ArgumentError('Choose a new render.');
+    }
+    final id = newId();
+    _commit(Compounds.group(project, first, count, rendered, id: id));
+    selectedId = id;
+    notifyListeners();
+    return project.clips.firstWhere((c) => c.id == id);
+  }
+
+  /// Puts a group's clips back on the timeline. One undo step.
+  bool breakApart(String id) {
+    final index = project.clips.indexWhere((c) => c.id == id);
+    if (index < 0 || project.clips[index].compound == null) return false;
+    _commit(Compounds.breakApart(project, id, newId: newId));
+    // The first clip that was inside now sits where the group was.
+    selectedId = project.clips[index].id;
+    notifyListeners();
+    return true;
   }
 
   /// Turns a clip's own sound off or on.
@@ -1014,7 +1039,7 @@ class EditorController extends ChangeNotifier {
   }
 
   /// Changes the canvas shape (for example Reels 9:16 to Feed 4:5) as one undo
-  /// step. Clips are centre-cropped to the new shape by the renderer.
+  /// step. The renderer fits clips inside the new shape (Fill frame zooms them to cover it).
   bool setFrame(ProjectFrame frame) {
     if (frame == project.frame) return false;
     _commit(project.copyWith(frame: frame));
@@ -2149,13 +2174,16 @@ class EditorController extends ChangeNotifier {
     final sourceCut = cut.sourceMs;
     final clips = [...project.clips];
     final index = clips.indexOf(clip);
+    // A cut group becomes two plain clips: each half could not restore
+    // only its own share of the clips inside.
     final right = clip.copyWith(
       id: newId(),
       sourceInMs: sourceCut,
       gapBeforeMs: 0,
+      clearCompound: true,
     );
     clips.replaceRange(index, index + 1, [
-      clip.copyWith(sourceOutMs: sourceCut),
+      clip.copyWith(sourceOutMs: sourceCut, clearCompound: true),
       right,
     ]);
     selectedId = right.id;
