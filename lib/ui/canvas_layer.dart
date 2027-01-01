@@ -7,6 +7,15 @@ import 'theme.dart';
 
 enum CanvasMode { none, pose, title, crop }
 
+/// The box a title of [w] x [h] fills once bent by [curve] (see TitleCurve.kt): the arc's chord by its rise.
+(double, double) titleBoxSize(double w, double h, double curve) {
+  if (curve == 0 || w <= 0 || h <= 0) return (w, h);
+  final a = min(1.0, curve.abs()) * pi;
+  final r = max(w / a, h * .6);
+  final outer = r + h / 2, inner = r - h / 2;
+  return (2 * outer * sin(a / 2), outer - inner * cos(a / 2));
+}
+
 enum CropEdge { left, right, top, bottom }
 
 /// Direct manipulation over the preview. The video itself is rendered by the
@@ -228,18 +237,29 @@ class _GuidePainter extends CustomPainter {
       // Approximate the title box from its size and text length.
       final scale = size.height / 1920;
       final lines = title!.text.split('\n');
-      final longest = lines.map((l) => l.length).fold(1, max);
-      final bw = min(
-        size.width * .94,
-        longest * title!.size * .55 * scale + 28,
+      // Letters drawn bigger or smaller on their own count for their size.
+      var longest = 1.0, at = 0;
+      for (final l in lines) {
+        var len = 0.0;
+        for (var i = 0; i < l.length; i++) {
+          len += runAt(title!.runs, at + i).scale;
+        }
+        longest = max(longest, len);
+        at += l.length + 1;
+      }
+      final (bw, bh) = titleBoxSize(
+        min(size.width * .94, longest * title!.size * .55 * scale + 28),
+        lines.length * title!.size * 1.25 * scale + 16,
+        title!.look.curve,
       );
-      final bh = lines.length * title!.size * 1.25 * scale + 16;
+      final w = max(bw, 56.0), h = max(bh, 34.0);
+      // Like the renderer: the text's own point (x, y) of its box sits at (x, y) * 0.9 of the frame.
       final c = Offset(
-        size.width / 2 + title!.x * .9 * size.width / 2,
-        size.height / 2 + title!.y * .9 * size.height / 2,
+        size.width / 2 + title!.x * .9 * size.width / 2 - title!.x * w / 2,
+        size.height / 2 + title!.y * .9 * size.height / 2 - title!.y * h / 2,
       );
       final r = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: c, width: max(bw, 56), height: max(bh, 34)),
+        Rect.fromCenter(center: c, width: w, height: h),
         const Radius.circular(6),
       );
       canvas.drawRRect(r, line);

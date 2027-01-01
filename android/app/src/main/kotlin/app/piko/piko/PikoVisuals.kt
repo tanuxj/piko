@@ -1,5 +1,6 @@
 package app.piko.piko
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -20,6 +21,8 @@ import android.text.style.LineHeightSpan
 import android.text.style.MetricAffectingSpan
 import android.text.style.ReplacementSpan
 import android.text.style.TypefaceSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.UnderlineSpan
 import androidx.media3.common.Effect
 import kotlin.math.min
 import androidx.media3.common.OverlaySettings
@@ -117,8 +120,13 @@ data class TitleSpec(val window: TitleWindow, val text: String, val size: Float,
     /** True for stickers: x and y are the centre of the item (-1..1 across the frame), not an edge-hugging anchor. */
     val centered: Boolean = false,
     /** Keyframes for x, y, scale, rotation and opacity; [keyMs] turns composition time into their time base. */
-    val keys: PropTracks = PropTracks.NONE, val keyMs: ((Long) -> Double)? = null) {
-    init { require(keys.isEmpty || keyMs != null) { "Keyframes need a clock." } }
+    val keys: PropTracks = PropTracks.NONE, val keyMs: ((Long) -> Double)? = null,
+    /** Letters with their own colour, weight, slant, underline or size (indexes into [text]). */
+    val runs: List<TextRun> = emptyList()) {
+    init {
+        require(keys.isEmpty || keyMs != null) { "Keyframes need a clock." }
+        require(runs.all { it.end <= text.length }) { "Text runs must be inside the text." }
+    }
 }
 
 /** Words [from] until [to] (indexes of the whitespace-separated words) drawn in [argb]; alpha 0 hides them. */
@@ -142,6 +150,8 @@ private class OutlineSpan(
     private val pad: Int = 0,
     /** Side room: a line split into coloured pieces pads only its outer ends, so the pieces butt together. */
     private val padLeft: Int = pad, private val padRight: Int = pad,
+    /** A replacement run is not drawn with an underline span, so it draws its own. */
+    private val underline: Boolean = false,
 ) : ReplacementSpan() {
     override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
         fm?.let { val m = paint.fontMetricsInt; it.ascent = m.ascent - pad; it.descent = m.descent + pad; it.top = m.top - pad; it.bottom = m.bottom + pad }
@@ -193,6 +203,11 @@ private class OutlineSpan(
         }
         if (shadow > 0f) paint.setShadowLayer(4f + 10f * shadow, 0f, 3f + 4f * shadow, Color.argb((200 * shadow).toInt().coerceIn(0, 255), 0, 0, 0))
         canvas.drawText(text, start, end, x, y.toFloat(), paint)
+        if (underline) {
+            val thick = (paint.textSize / 14f).coerceAtLeast(1f)
+            val under = y + paint.textSize * 0.12f
+            canvas.drawRect(x, under, x + paint.measureText(text, start, end), under + thick, paint)
+        }
         paint.set(saved)
     }
 }
@@ -221,7 +236,7 @@ class PikoTitleOverlay(private val specs: List<TitleSpec>, width: Int, height: I
     private val timing = TitleTiming(specs.map { it.window })
 
     private class Base(val wrapped: String, val sizePx: Int, val lineHeight: Int, val typeface: Typeface, val units: Int, val byWord: Boolean, val lineWidths: FloatArray,
-        val wordRanges: List<IntRange>)
+        val wordRanges: List<IntRange>, val weight: Int, val indexMap: IntArray)
 
     private val bases = specs.map { spec ->
         require(spec.text.isNotBlank() && spec.text.length <= 120 && spec.text.lines().size <= 3)
@@ -245,7 +260,8 @@ class PikoTitleOverlay(private val specs: List<TitleSpec>, width: Int, height: I
         val widths = wrapped.lines().map { paint.measureText(it) }.toFloatArray()
         Base(wrapped, paint.textSize.toInt(), ((paint.fontMetrics.descent - paint.fontMetrics.ascent) * look.lineSpacing).toInt(),
             typeface, TitleReveal.units(wrapped, byWord), byWord, widths,
-            Regex("\\S+").findAll(wrapped).map { it.range }.toList())
+            Regex("\\S+").findAll(wrapped).map { it.range }.toList(), look.weight ?: if (spec.bold) 700 else 400,
+            TitleIndexMap.of(spec.text, wrapped))
     }
 
     private val cache = HashMap<Long, SpannableString>()
@@ -285,8 +301,25 @@ class PikoTitleOverlay(private val specs: List<TitleSpec>, width: Int, height: I
             if (look.lineSpacing != 1f) setSpan(LineHeightSpan.Standard(base.lineHeight), 0, length, flags)
             setSpan(AlignmentSpan.Standard(Layout.Alignment.ALIGN_CENTER), 0, length, flags)
             if (spec.background) setSpan(BackgroundColorSpan(look.boxArgb?.toInt() ?: 0xB8000000.toInt()), 0, length, flags)
+            // Styled letters: their own colour, weight and slant, size and underline.
+            val runRanges = spec.runs.map { base.indexMap[it.start] until base.indexMap[it.end] }
+            for ((n, r) in spec.runs.withIndex()) {
+                val range = runRanges[n]
+                if (range.isEmpty()) continue
+                val a = range.first; val b = range.last + 1
+                if (r.weight != null || r.italic) {
+                    setSpan(TypefaceSpan(Typeface.create(base.typeface, r.weight ?: base.weight, r.italic)), a, b, flags)
+                }
+                if (r.scale != 1f) setSpan(RelativeSizeSpan(r.scale), a, b, flags)
+                if (r.underline) setSpan(UnderlineSpan(), a, b, flags)
+            }
+            fun runAt(i: Int): Int = runRanges.indexOfFirst { i in it }
             // Per-word colours (karaoke and friends): later marks win. A transparent mark hides the word.
             val overrides = ArrayList<Triple<Int, Int, Int>>()
+            for ((n, r) in spec.runs.withIndex()) {
+                val range = runRanges[n]
+                if (r.argb != null && !range.isEmpty()) overrides.add(Triple(range.first, range.last + 1, r.argb))
+            }
             for (mark in spec.marks) for (w in mark.from until mark.to) {
                 val r = base.wordRanges.getOrNull(w) ?: continue
                 overrides.add(Triple(r.first, r.last + 1, mark.argb))
@@ -308,18 +341,20 @@ class PikoTitleOverlay(private val specs: List<TitleSpec>, width: Int, height: I
                     val end = min(lineEnd, visibleEnd)
                     if (end > lineStart) {
                         val gradient = look.gradientArgb?.let { TitleGradient(it.toInt(), look.gradientAngle, base.lineWidths.getOrElse(lineNo) { 0f }) }
-                        // Split where the colour changes, so each piece is drawn in its own colour.
+                        // Split where the colour or the letter style changes, so each piece is drawn in its own.
                         var segStart = lineStart
                         while (segStart < end) {
                             val colour = colourAt(segStart)
+                            val run = runAt(segStart)
                             var segEnd = segStart + 1
-                            while (segEnd < end && colourAt(segEnd) == colour) segEnd++
+                            while (segEnd < end && colourAt(segEnd) == colour && runAt(segEnd) == run) segEnd++
                             if (colour != null) {
                                 val pad = padFor(look, stroke, spec, base)
                                 setSpan(OutlineSpan(colour, stroke, look.strokeArgb.toInt(), look.shadow, gradient,
                                     look.stroke2Width * (base.sizePx / spec.size.coerceAtLeast(1f)).coerceAtMost(1f), look.stroke2Argb.toInt(),
                                     look.glow, look.glowArgb.toInt(), pad,
-                                    if (segStart == lineStart) pad else 0, if (segEnd >= end) pad else 0), segStart, segEnd, flags)
+                                    if (segStart == lineStart) pad else 0, if (segEnd >= end) pad else 0,
+                                    spec.runs.getOrNull(run)?.underline == true), segStart, segEnd, flags)
                             }
                             segStart = segEnd
                         }
@@ -352,6 +387,20 @@ class PikoTitleOverlay(private val specs: List<TitleSpec>, width: Int, height: I
         val step = (pose.tracking / .35f * 8).toInt().coerceIn(0, 8)
         val key = (index.toLong() shl 32) or (step.toLong() shl 20) or end.coerceAtMost(0xFFFFF).toLong()
         return cache.getOrPut(key) { build(index, end, step / 8f * .35f) }
+    }
+
+    private var lastStraight: Bitmap? = null
+    private var lastCurve = 0f
+    private var lastCurved: Bitmap? = null
+
+    /** A curved title is the straight picture bent onto an arc; one bent copy is kept while the text stays the same. */
+    override fun getBitmap(presentationTimeUs: Long): Bitmap {
+        val straight = super.getBitmap(presentationTimeUs)
+        val index = timing.activeAt(presentationTimeUs).coerceAtLeast(0)
+        val curve = specs[index].look.curve
+        if (curve == 0f) return straight
+        lastCurved?.let { if (straight === lastStraight && curve == lastCurve) return it }
+        return TitleCurve.bend(straight, curve).also { lastStraight = straight; lastCurve = curve; lastCurved = it }
     }
 
     override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {

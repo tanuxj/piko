@@ -1,5 +1,6 @@
 import 'keyframes.dart';
 import 'motion.dart';
+import 'text_runs.dart';
 import 'title_style.dart';
 export 'clip_fx.dart';
 export 'clip_grade.dart';
@@ -8,6 +9,7 @@ export 'keyframes.dart';
 export 'motion_presets.dart';
 export 'motion.dart';
 export 'title_style.dart';
+export 'text_runs.dart';
 
 /// Static adjustments to source footage; all zeros preserve its color.
 class ClipColor {
@@ -171,8 +173,12 @@ class ClipTitle {
     this.background = true,
     this.look = const TitleLook(),
     this.keys = const ClipAnim(),
+    this.runs = const [],
   });
   final String text;
+
+  /// Letters with their own colour, weight, slant, underline or size, in order and apart.
+  final List<TextRun> runs;
 
   /// Keyframes for x, y, scale, rotation and opacity, timed in the clip's source ms like clip
   /// keyframes, so trims, splits and speed changes keep them on the same footage.
@@ -198,6 +204,7 @@ class ClipTitle {
     }
     look.validate();
     keys.validateItem();
+    validateRuns(runs, text.length);
   }
 
   ClipTitle copyWith({
@@ -212,6 +219,7 @@ class ClipTitle {
     bool? background,
     TitleLook? look,
     ClipAnim? keys,
+    List<TextRun>? runs,
   }) => ClipTitle(
     text: text ?? this.text,
     sourceInMs: sourceInMs ?? this.sourceInMs,
@@ -224,6 +232,12 @@ class ClipTitle {
     background: background ?? this.background,
     look: look ?? this.look,
     keys: keys ?? this.keys,
+    // New text moves the letter styles with it, unless the caller worked them out.
+    runs:
+        runs ??
+        (text != null && text != this.text
+            ? remapRuns(this.text, text, this.runs)
+            : this.runs),
   );
   Map<String, Object?> toJson() => {
     'text': text,
@@ -237,6 +251,7 @@ class ClipTitle {
     'background': background,
     'look': look.toJson(),
     if (!keys.isEmpty) 'keys': keys.toJson(),
+    if (runs.isNotEmpty) 'runs': [for (final r in runs) r.toJson()],
   };
   factory ClipTitle.fromJson(Map<String, dynamic> json) => ClipTitle(
     text: json['text'] as String,
@@ -254,5 +269,9 @@ class ClipTitle {
           : Map<String, dynamic>.from(json['look'] as Map),
     ),
     keys: ClipAnim.fromJson(json['keys']),
+    runs: [
+      for (final r in (json['runs'] as List?) ?? const [])
+        TextRun.fromJson(r as Map),
+    ],
   );
 }

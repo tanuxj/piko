@@ -117,8 +117,12 @@ class TitleLook {
     this.glow = 0,
     this.glowArgb = 0xFFFFFFFF,
     this.boxArgb,
+    this.curve = 0,
   });
   final TitleFont font;
+
+  /// Bends the text onto an arc: 1 arches up in a half circle, -1 bows down, 0 is straight.
+  final double curve;
 
   /// An imported .ttf/.otf inside the app's own storage; replaces [font] when set. [fontName] is only for display.
   final String? fontFile, fontName;
@@ -203,7 +207,10 @@ class TitleLook {
         glow > 1 ||
         glowArgb < 0 ||
         glowArgb > 0xFFFFFFFF ||
-        (boxArgb != null && (boxArgb! < 0 || boxArgb! > 0xFFFFFFFF))) {
+        (boxArgb != null && (boxArgb! < 0 || boxArgb! > 0xFFFFFFFF)) ||
+        !curve.isFinite ||
+        curve < -1 ||
+        curve > 1) {
       throw const FormatException('Invalid title style or animation.');
     }
   }
@@ -236,6 +243,7 @@ class TitleLook {
     int? glowArgb,
     int? boxArgb,
     bool clearBox = false,
+    double? curve,
   }) => TitleLook(
     font: font ?? this.font,
     weight: clearWeight ? null : weight ?? this.weight,
@@ -259,6 +267,7 @@ class TitleLook {
     glow: glow ?? this.glow,
     glowArgb: glowArgb ?? this.glowArgb,
     boxArgb: clearBox ? null : boxArgb ?? this.boxArgb,
+    curve: curve ?? this.curve,
   );
 
   Map<String, Object?> toJson() => {
@@ -287,6 +296,7 @@ class TitleLook {
     },
     if (glow > 0) ...{'glow': glow, 'glowArgb': glowArgb},
     if (boxArgb != null) 'boxArgb': boxArgb,
+    if (curve != 0) 'curve': curve,
   };
 
   /// Missing or unknown keys fall back to defaults, so older projects open.
@@ -320,6 +330,7 @@ class TitleLook {
       glow: (j['glow'] as num?)?.toDouble() ?? 0,
       glowArgb: j['glowArgb'] as int? ?? 0xFFFFFFFF,
       boxArgb: j['boxArgb'] as int?,
+      curve: (j['curve'] as num?)?.toDouble() ?? 0,
     );
   }
 }

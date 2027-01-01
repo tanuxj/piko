@@ -684,7 +684,8 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
                         (title["x"] as Number).toFloat(), (title["y"] as Number).toFloat(),
                         title["color"] as String, title["bold"] as Boolean, title["background"] as Boolean,
                         TitleLook.fromMap(title["look"]),
-                        keys = PropTracks.forItem(title["keys"]), keyMs = { t -> clock.sourceMs(t) })
+                        keys = PropTracks.forItem(title["keys"]), keyMs = { t -> clock.sourceMs(t) },
+                        runs = TextRun.listFrom(title["runs"], (title["text"] as String).length))
                     if (timing.hasDissolves || overlays.isNotEmpty()) clipTitles.add(spec) else titles.add(spec)
                 }
             }

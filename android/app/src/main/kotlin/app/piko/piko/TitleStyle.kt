@@ -14,6 +14,8 @@ data class TitleLook(
     val fontFile: String? = null, val gradientArgb: Long? = null, val gradientAngle: Float = 90f,
     val stroke2Width: Float = 0f, val stroke2Argb: Long = 0xFFFFFFFF, val glow: Float = 0f, val glowArgb: Long = 0xFFFFFFFF,
     val boxArgb: Long? = null,
+    /** Bends the text onto an arc: 1 arches up in a half circle, -1 bows down, 0 is straight. */
+    val curve: Float = 0f,
 ) {
     init {
         require(font in FAMILIES.keys) { "Invalid title font." }
@@ -28,6 +30,7 @@ data class TitleLook(
         require((gradientArgb ?: 0) in 0..0xFFFFFFFFL && stroke2Argb in 0..0xFFFFFFFFL && glowArgb in 0..0xFFFFFFFFL && (boxArgb ?: 0) in 0..0xFFFFFFFFL) { "Invalid color." }
         require(gradientAngle.isFinite() && gradientAngle in 0f..360f) { "Invalid gradient angle." }
         require(stroke2Width.isFinite() && stroke2Width in 0f..12f && glow.isFinite() && glow in 0f..1f) { "Invalid outline." }
+        require(curve.isFinite() && curve in -1f..1f) { "Invalid text curve." }
     }
     val hasFinish: Boolean get() = gradientArgb != null || stroke2Width > 0f || glow > 0f
     val plain: Boolean get() = this == DEFAULT
@@ -53,7 +56,7 @@ data class TitleLook(
                 gradientAngle = num("gradientAngle")?.toFloat() ?: 90f,
                 stroke2Width = num("stroke2Width")?.toFloat() ?: 0f, stroke2Argb = num("stroke2Argb")?.toLong() ?: 0xFFFFFFFF,
                 glow = num("glow")?.toFloat() ?: 0f, glowArgb = num("glowArgb")?.toLong() ?: 0xFFFFFFFF,
-                boxArgb = num("boxArgb")?.toLong())
+                boxArgb = num("boxArgb")?.toLong(), curve = num("curve")?.toFloat() ?: 0f)
         }
     }
 }

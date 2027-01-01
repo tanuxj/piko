@@ -18,7 +18,7 @@ NEW = needs new engine work. DEVICE = needs device/codec support checks.
 | Motion | PART | start/end keyframe pose (linear). Property keyframes, bezier curves, graph editor: NEW (needs timestamp-sampled evaluator in `PikoVisuals`) |
 | Colour | PART | exposure/contrast/saturation/warmth (DONE) + **Grade (this change): wheels, RGB curves, shadows/highlights, tint, vibrance, .cube LUT import** |
 | Colour: scopes, qualifiers, secondary curves, grading nodes, colour management/HDR | NEW / DEVICE | scopes need GPU readback of preview frames |
-| Text | PART | one title per clip, fonts limited, 6 animation presets. Font library, per-character animation, templates: NEW |
+| Text | PART | one title per clip, 25+ fonts + import, templates, 14 animations, keyframes, per-letter styles, curved text (see sections below). Text on a free-drawn path: NEW |
 | Captions | PART | manual + beat/silence tools; real speech-to-text engine: not integrated |
 | Speed | PART | 0.5/1/1.5/2x. Ramps/reverse: NEW |
 | Masks, blend modes, chroma key, tracking | NEW | |
@@ -170,7 +170,7 @@ Waveform, RGB parade, vectorscope (with a skin-tone line) and histogram, as a "S
 
 Imported fonts (.ttf/.otf copied into app storage; only files inside app data load), gradient fill with angle, a second outer outline, glow, background-box colour, and 12 title templates (a template keeps your words, timing, position and imported font).
 - Verified: Kotlin/Dart round-trip and panel tests; on the emulator an imported Impact font with a gold gradient, white outer outline, dark outline and pink glow rendered unclipped, and the same look was confirmed in an exported 1080×1350 MP4. A clipping bug (glow/outer outline cut at the bitmap edge) was found on device and fixed with a padded span.
-- Not built: per-character styling, text-on-path, variable-font axes, font-licence checks (the user is responsible for fonts they import).
+- Not built: variable-font axes, font-licence checks (the user is responsible for fonts they import). (Per-letter styling and curved text: see "Letter styles and curved text" below.)
 
 ## Built: slip, roll and slide (phase 2)
 
@@ -581,3 +581,25 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
   - One Undo took it off all 4.
   - Not checked on the emulator: Rename and Delete (covered by the store and shelf tests).
 - Limits: looks don't include masks, chroma key, the qualifier, transforms or speed. They are for one clip's picture only (not overlay layers or adjustment layers).
+
+## Built: Letter styles and curved text (2027-01-02)
+
+- **Letter styles**: in Text → Edit, select letters in the text box. A row under it styles just those letters: **Bold**, **Italic**, **Underline**, **Smaller** / **Bigger** (0.5× to 2×), **Plain**, and the colour swatches. **Clear all** removes every letter style.
+  - The text box shows the styles as you type. Typed letters take the style of the letter before them; deleted letters take theirs away.
+  - Saved as `title.runs` (`[{s, e, c?, w?, i?, u?, z?}]`, sorted, apart, at most 32), only when used.
+- **Curve**: Text → Style → **Curve** (−100 to 100) bends the title onto an arc. 100 is a half circle arching up, −100 bows down. It snaps to straight near 0. Saved as `look.curve`, only when bent.
+- How:
+  - Dart `text_runs.dart`: `TextRun`, `styleRuns` (split, restyle, join), `remapRuns` (moves styles through an edit; the caret position settles "sale" → "ssale"), `validateRuns`. `ClipTitle.copyWith(text:)` moves the styles by itself, so templates and other text changes keep them valid.
+  - Native `TitleRuns.kt`: `TextRun.listFrom`, and `TitleIndexMap`, which follows each letter through wrapping (spaces turned into breaks, dropped spaces, words broken mid-way).
+  - Runs become Android spans: weight and slant (`TypefaceSpan`), size (`RelativeSizeSpan`), underline and colour. The outlined/glow path now splits its pieces at every run edge and draws its own underline.
+  - `TitleCurve` bends the finished straight title picture through a `drawBitmapMesh` arc (`PikoTitleOverlay.getBitmap`), so outline, glow, gradient, box and letter styles all bend with it. The radius is never tighter than 0.6× the block's height, so it can't fold. One bent copy is kept while the text stays the same.
+  - The placement box on the canvas now sits where the renderer puts the text (it was a little low before) and grows to the arc and to bigger letters.
+- Tests:
+  - Dart `text_runs_test.dart` (16): styling ranges, edits (typing at, before and over a styled word, deleting, replacing across runs, random edits stay valid, caret hint), JSON, refused runs, curve JSON/limits, the box size, and the panel (select → Bold on/off → Bigger → colour; typing keeps the style; Clear all; Curve slider snaps; 320 dp at 1.4× text).
+  - Kotlin `TitleRunsTest` (8): parsing and refusing runs, the wrap index map, the arc mesh (half-circle size, arch vs bow, mirror, never folds), curve in `TitleLook`.
+- Checked on the emulator, 2027-01-02 (CutoutCheck):
+  - Title "BIG SALE NOW" with "BIG" yellow and heavy and "NOW" red, italic, underlined and 1.5×. The live preview drew exactly that.
+  - With a 4 px outline and curve 0.6, the preview showed an upward arch with the outline, colours and the underline bent along. The exported 1280×720 MP4 matched at 1.5 s.
+  - The placement box wrapped the curved title. Counting bigger letters as wider came after that check; it has not been checked on screen or in a test.
+  - Letter styling through the panel on the emulator was not checked end to end: adb typing through the emulator keyboard garbled the text. The select → style flow is covered by the widget test, and the render by the checks above.
+- Limits: runs are for clip titles (not captions or stickers). The curve bends the whole block; each line is not set on its own arc. Letter styles don't animate.

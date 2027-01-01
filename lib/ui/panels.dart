@@ -2093,8 +2093,173 @@ class TextPanel extends StatefulWidget {
 
 class _TextPanelState extends State<TextPanel> {
   late TextTab _tab = widget.initialTab;
-  late final _text = TextEditingController(text: widget.clip.title?.text ?? '');
+  late final _text = _RunsController(text: widget.clip.title?.text ?? '')
+    ..runs = widget.clip.title?.runs ?? const [];
+  late TextEditingValue _seen = _text.value;
+
+  /// Where the caret was when the last edit began, so letter styles move with the right letters.
+  int? _editAt;
   String? _fontError;
+
+  @override
+  void initState() {
+    super.initState();
+    _text.addListener(_watch);
+  }
+
+  void _watch() {
+    final now = _text.value;
+    if (now.text != _seen.text) {
+      // Only a caret says where typing went in; a replaced selection or a paste is read from the text.
+      final s = _seen.selection;
+      _editAt = s.isValid && s.isCollapsed ? s.start : null;
+    }
+    final moved = now.selection != _seen.selection;
+    _seen = now;
+    // The letter-style row follows the selection.
+    if (moved && mounted) setState(() {});
+  }
+
+  static const _runSizes = [.5, .75, 1.0, 1.25, 1.5, 2.0];
+
+  /// Bold, italic, underline, size and colour for the letters selected in the text box.
+  Widget _letterStyles(ClipTitle title) {
+    final sel = _text.selection;
+    final ok = sel.isValid && !sel.isCollapsed && _text.text == title.text;
+    final s = ok ? min(sel.start, sel.end) : 0;
+    final e = ok ? max(sel.start, sel.end) : 0;
+    final runs = title.runs;
+    final picked = [for (var i = s; i < e; i++) runAt(runs, i)];
+    bool all(bool Function(TextRun r) test) => ok && picked.every(test);
+    void apply(TextRun Function(TextRun r) change) =>
+        _set(title.copyWith(runs: styleRuns(runs, s, e, change)));
+    final baseBold = (title.look.weight ?? (title.bold ? 700 : 400)) >= 600;
+    final bold = all((r) => r.weight == null ? baseBold : r.isBold);
+    final italic = all((r) => r.italic);
+    final underline = all((r) => r.underline);
+    final step = _runSizes.indexWhere(
+      (z) => z >= (ok ? picked.first.scale : 1) - 1e-6,
+    );
+    final count = e - s;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                ok
+                    ? 'Style the $count selected ${count == 1 ? 'letter' : 'letters'}'
+                    : 'Select letters in the box to style them on their own',
+                style: const TextStyle(fontSize: 12, color: pikoMuted),
+              ),
+            ),
+            if (runs.isNotEmpty)
+              TextButton(
+                key: const ValueKey('run-clear-all'),
+                onPressed: () => _set(title.copyWith(runs: const [])),
+                child: const Text('Clear all'),
+              ),
+          ],
+        ),
+        SizedBox(
+          height: 48,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              for (final chip in [
+                PickChip(
+                  key: const ValueKey('run-bold'),
+                  label: 'Bold',
+                  icon: Icons.format_bold_rounded,
+                  selected: bold,
+                  onTap: !ok
+                      ? null
+                      : () => apply(
+                          (r) => bold
+                              ? (baseBold
+                                    ? r.copyWith(weight: 400)
+                                    : r.copyWith(clearWeight: true))
+                              : (baseBold
+                                    ? r.copyWith(clearWeight: true)
+                                    : r.copyWith(weight: TextRun.boldWeight)),
+                        ),
+                ),
+                PickChip(
+                  key: const ValueKey('run-italic'),
+                  label: 'Italic',
+                  icon: Icons.format_italic_rounded,
+                  selected: italic,
+                  onTap: !ok
+                      ? null
+                      : () => apply((r) => r.copyWith(italic: !italic)),
+                ),
+                PickChip(
+                  key: const ValueKey('run-underline'),
+                  label: 'Underline',
+                  icon: Icons.format_underlined_rounded,
+                  selected: underline,
+                  onTap: !ok
+                      ? null
+                      : () => apply((r) => r.copyWith(underline: !underline)),
+                ),
+                PickChip(
+                  key: const ValueKey('run-smaller'),
+                  label: 'Smaller',
+                  icon: Icons.text_decrease_rounded,
+                  selected: false,
+                  onTap: !ok || step <= 0
+                      ? null
+                      : () => apply(
+                          (r) => r.copyWith(scale: _runSizes[step - 1]),
+                        ),
+                ),
+                PickChip(
+                  key: const ValueKey('run-bigger'),
+                  label: 'Bigger',
+                  icon: Icons.text_increase_rounded,
+                  selected: false,
+                  onTap: !ok || step < 0 || step >= _runSizes.length - 1
+                      ? null
+                      : () => apply(
+                          (r) => r.copyWith(scale: _runSizes[step + 1]),
+                        ),
+                ),
+                PickChip(
+                  key: const ValueKey('run-plain'),
+                  label: 'Plain',
+                  icon: Icons.format_clear_rounded,
+                  selected: false,
+                  onTap: !ok || picked.every((r) => r.isPlain)
+                      ? null
+                      : () => apply((_) => const TextRun(0, 1)),
+                ),
+              ]) ...[chip, const SizedBox(width: 6)],
+              for (final (name, argb) in _textColors)
+                Opacity(
+                  opacity: ok ? 1 : .4,
+                  child: IgnorePointer(
+                    ignoring: !ok,
+                    child: Swatch(
+                      key: ValueKey('run-color-$argb'),
+                      label: 'Selected letters $name',
+                      color: Color(argb),
+                      selected: all((r) => r.colorArgb == argb),
+                      onTap: () => apply(
+                        (r) => all((x) => x.colorArgb == argb)
+                            ? r.copyWith(clearColor: true)
+                            : r.copyWith(colorArgb: argb),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
   Future<void> _importFont(ClipTitle title) async {
     try {
@@ -2128,6 +2293,7 @@ class _TextPanelState extends State<TextPanel> {
     final title = widget.clip.title;
     if (title == null) return const SizedBox.shrink();
     final look = title.look;
+    _text.runs = title.runs;
     final labels = {
       TextTab.text: 'Edit',
       TextTab.templates: 'Templates',
@@ -2155,10 +2321,16 @@ class _TextPanelState extends State<TextPanel> {
             ),
             onChanged: (v) {
               if (v.trim().isNotEmpty && v.split('\n').length <= 3) {
-                _set(title.copyWith(text: v));
+                _set(
+                  title.copyWith(
+                    text: v,
+                    runs: remapRuns(title.text, v, title.runs, at: _editAt),
+                  ),
+                );
               }
             },
           ),
+          _letterStyles(title),
           const SizedBox(height: sp8),
           _fontCarousel(title, look, height: 72),
           const SizedBox(height: 2),
@@ -2303,6 +2475,22 @@ class _TextPanelState extends State<TextPanel> {
             display: '${(look.glow * 100).round()}',
             onChanged: (v) =>
                 _set(title.copyWith(look: look.copyWith(glow: v))),
+          ),
+          LabeledSlider(
+            key: const ValueKey('title-curve'),
+            label: 'Curve',
+            value: look.curve,
+            min: -1,
+            max: 1,
+            display: '${(look.curve * 100).round()}',
+            onChanged: (v) => _set(
+              title.copyWith(
+                // Snaps to straight near the middle.
+                look: look.copyWith(
+                  curve: v.abs() < .04 ? 0 : (v * 100).round() / 100,
+                ),
+              ),
+            ),
           ),
           if (look.glow > 0)
             _swatchRow(
@@ -2580,6 +2768,60 @@ class _TextPanelState extends State<TextPanel> {
       ),
     ],
   );
+}
+
+/// Shows each letter's own colour, weight, slant, underline and size while the title is typed.
+class _RunsController extends TextEditingController {
+  _RunsController({super.text});
+  List<TextRun> runs = const [];
+
+  @override
+  TextSpan buildTextSpan({
+    required BuildContext context,
+    TextStyle? style,
+    required bool withComposing,
+  }) {
+    if (runs.isEmpty) {
+      return super.buildTextSpan(
+        context: context,
+        style: style,
+        withComposing: withComposing,
+      );
+    }
+    final t = text;
+    final children = <TextSpan>[];
+    var at = 0;
+    for (final r in runs) {
+      if (r.start >= t.length || r.start < at) continue;
+      final e = min(r.end, t.length);
+      if (r.start > at) children.add(TextSpan(text: t.substring(at, r.start)));
+      final c = r.colorArgb == null ? null : Color(r.colorArgb!);
+      final size = style?.fontSize;
+      children.add(
+        TextSpan(
+          text: t.substring(r.start, e),
+          style: TextStyle(
+            color: c,
+            // A near-black colour would vanish on the dark box.
+            backgroundColor: c != null && c.computeLuminance() < .08
+                ? Colors.white24
+                : null,
+            fontWeight: r.weight == null
+                ? null
+                : FontWeight.values[r.weight! ~/ 100 - 1],
+            fontStyle: r.italic ? FontStyle.italic : null,
+            decoration: r.underline ? TextDecoration.underline : null,
+            fontSize: r.scale == 1 || size == null
+                ? null
+                : size * r.scale.clamp(.75, 1.5),
+          ),
+        ),
+      );
+      at = e;
+    }
+    if (at < t.length) children.add(TextSpan(text: t.substring(at)));
+    return TextSpan(style: style, children: children);
+  }
 }
 
 class _TextTime extends StatelessWidget {
