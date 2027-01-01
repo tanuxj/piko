@@ -1668,8 +1668,27 @@ class _EditorScreenState extends State<EditorScreen>
         final c = p.clips.where((c) => c.id == id).firstOrNull;
         if (c?.mask == null) return 'Turn on a mask first.';
         if (c!.id != clip.id) return 'Move the playhead onto this clip.';
+      case _TrackKind.title:
+        final c = p.clips.where((c) => c.id == id).firstOrNull;
+        final t = c?.title;
+        if (t == null) return 'Add text to this clip first.';
+        if (c!.id != clip.id) return 'Move the playhead onto this clip.';
+        final at = _sourceMsAtPlayhead(c);
+        if (at < t.sourceInMs || at >= t.sourceOutMs - 100) {
+          return 'Move the playhead to where the text shows.';
+        }
     }
     return null;
+  }
+
+  /// The clip title's box as a share of the frame, measured at the export size.
+  (double, double) _titleShare(ClipTitle t) {
+    final f = _editor.project.frame;
+    final (w, h) = titleGuideBox(
+      t,
+      Size(f.width.toDouble(), f.height.toDouble()),
+    );
+    return (w / f.width, h / f.height);
   }
 
   /// Puts the box on the preview where the item is now, ready to be moved onto what it should follow.
@@ -1704,6 +1723,14 @@ class _EditorScreenState extends State<EditorScreen>
         final m = maskAt(c.mask!, c.anim, _sourceMsAtPlayhead(c).toDouble());
         cx = m.x;
         cy = 1 - m.y;
+      case _TrackKind.title:
+        final c = p.clips.firstWhere((c) => c.id == id);
+        final t = c.title!;
+        final at = _sourceMsAtPlayhead(c).toDouble();
+        final (bw, bh) = _titleShare(t);
+        // Start on the text's centre (see FollowPlan.title).
+        cx = (t.keys.valueAt('x', at, t.x) * max(.05, .9 - bw) + 1) / 2;
+        cy = (t.keys.valueAt('y', at, t.y) * max(.05, .9 - bh) + 1) / 2;
     }
     // A square of a quarter of the canvas's short side: big enough to grab on a small preview.
     const side = 1 / 4;
@@ -1758,6 +1785,11 @@ class _EditorScreenState extends State<EditorScreen>
         );
       case _TrackKind.mask:
         break;
+      case _TrackKind.title:
+        endTimeline = min(
+          endTimeline,
+          FollowPlan.timelineMs(clip, clipStart, clip.title!.sourceOutMs),
+        );
     }
     final startMs = _sourceMsAtPlayhead(clip);
     final endMs = min(
@@ -1805,6 +1837,13 @@ class _EditorScreenState extends State<EditorScreen>
           );
         case _TrackKind.mask:
           _editor.updateAnim(c.id, FollowPlan.mask(c, result).anim);
+        case _TrackKind.title:
+          final t = c.title;
+          if (t == null) return;
+          _editor.updateTitle(
+            c.id,
+            FollowPlan.title(c, result, _titleShare(t)).title,
+          );
       }
       await _editor.flush();
       if (!mounted) return;
@@ -4899,14 +4938,32 @@ class _EditorScreenState extends State<EditorScreen>
                         .where((c) => c.id == clip.id)
                         .firstOrNull;
                     if (c?.title == null) return const SizedBox.shrink();
-                    return KeyframeEditor(
-                      target: titleKeyTarget(
-                        editor,
-                        c!,
-                        _sourceMsAtPlayhead(c),
-                      ),
-                      autoKey: _autoKey,
-                      onSeek: (src) => _seekClipSource(c, src),
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            key: const ValueKey('title-track'),
+                            onPressed: () =>
+                                _beginTracking(_TrackKind.title, c!.id),
+                            icon: const Icon(
+                              Icons.my_location_rounded,
+                              size: 18,
+                            ),
+                            label: const Text('Track motion'),
+                          ),
+                        ),
+                        KeyframeEditor(
+                          target: titleKeyTarget(
+                            editor,
+                            c!,
+                            _sourceMsAtPlayhead(c),
+                          ),
+                          autoKey: _autoKey,
+                          onSeek: (src) => _seekClipSource(c, src),
+                        ),
+                      ],
                     );
                   },
                 ),
@@ -5156,7 +5213,7 @@ class _EditorScreenState extends State<EditorScreen>
 
 /// The ◆ button's target: keys in the item's own time base, the playhead in it, the current value of
 /// each property there, and how to store new keys.
-enum _TrackKind { sticker, layer, mask }
+enum _TrackKind { sticker, layer, mask, title }
 
 /// A tracking session: what will follow, the box to follow on the preview, and progress once running.
 class _TrackJob {

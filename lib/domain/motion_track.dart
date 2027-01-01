@@ -293,6 +293,42 @@ class FollowPlan {
     );
   }
 
+  /// [clip]'s title following [result] on the same clip, keyed in the clip's source ms. A title's x/y
+  /// is the point of its box that sits at 0.9 × (x, y) of the frame, so the box's centre is at
+  /// (x, y) × (0.9 − box), where [box] is the title's width and height as shares of the frame. The
+  /// text keeps its distance from the tracked point as it was at the first sample.
+  static TimelineClip title(
+    TimelineClip clip,
+    TrackResult result,
+    (double, double) box,
+  ) {
+    final t = clip.title;
+    if (t == null) return clip;
+    final kx = math.max(.05, .9 - box.$1), ky = math.max(.05, .9 - box.$2);
+    final first = result.samples.first;
+    final t0 = first.ms.toDouble();
+    final cx = t.keys.valueAt('x', t0, t.x) * kx;
+    final cy = t.keys.valueAt('y', t0, t.y) * ky;
+    final dx = cx - (2 * first.x - 1), dy = cy - (2 * first.y - 1);
+    return clip.copyWith(
+      title: t.copyWith(
+        keys: followKeys(
+          t.keys,
+          'x',
+          'y',
+          result.samples,
+          (ms) => ms,
+          (p) => (
+            ((2 * p.x - 1 + dx) / kx).clamp(-1.0, 1.0).toDouble(),
+            ((2 * p.y - 1 + dy) / ky).clamp(-1.0, 1.0).toDouble(),
+          ),
+          lo: t.sourceInMs,
+          hi: t.sourceOutMs,
+        ),
+      ),
+    );
+  }
+
   /// [clip]'s mask following [result] on the same clip: mask x is 0..1 from the left, y 0..1 from the
   /// bottom, keyed in the clip's source ms.
   static TimelineClip mask(TimelineClip clip, TrackResult result) {

@@ -222,6 +222,29 @@ class _CanvasLayerState extends State<CanvasLayer> {
   }
 }
 
+/// The title's box in pixels on a canvas of [size], estimated from its size, letters and curve (the
+/// renderer measures the real text). The guide draws it, and tracking uses it to place the text.
+(double, double) titleGuideBox(ClipTitle title, Size size) {
+  final scale = size.height / 1920;
+  final lines = title.text.split('\n');
+  // Letters drawn bigger or smaller on their own count for their size.
+  var longest = 1.0, at = 0;
+  for (final l in lines) {
+    var len = 0.0;
+    for (var i = 0; i < l.length; i++) {
+      len += runAt(title.runs, at + i).scale;
+    }
+    longest = max(longest, len);
+    at += l.length + 1;
+  }
+  final (bw, bh) = titleBoxSize(
+    min(size.width * .94, longest * title.size * .55 * scale + 28),
+    lines.length * title.size * 1.25 * scale + 16,
+    title.look.curve,
+  );
+  return (max(bw, 56.0), max(bh, 34.0));
+}
+
 class _GuidePainter extends CustomPainter {
   _GuidePainter({required this.mode, this.title});
   final CanvasMode mode;
@@ -235,24 +258,7 @@ class _GuidePainter extends CustomPainter {
       ..strokeWidth = 1.5;
     if (mode == CanvasMode.title && title != null) {
       // Approximate the title box from its size and text length.
-      final scale = size.height / 1920;
-      final lines = title!.text.split('\n');
-      // Letters drawn bigger or smaller on their own count for their size.
-      var longest = 1.0, at = 0;
-      for (final l in lines) {
-        var len = 0.0;
-        for (var i = 0; i < l.length; i++) {
-          len += runAt(title!.runs, at + i).scale;
-        }
-        longest = max(longest, len);
-        at += l.length + 1;
-      }
-      final (bw, bh) = titleBoxSize(
-        min(size.width * .94, longest * title!.size * .55 * scale + 28),
-        lines.length * title!.size * 1.25 * scale + 16,
-        title!.look.curve,
-      );
-      final w = max(bw, 56.0), h = max(bh, 34.0);
+      final (w, h) = titleGuideBox(title!, size);
       // Like the renderer: the text's own point (x, y) of its box sits at (x, y) * 0.9 of the frame.
       final c = Offset(
         size.width / 2 + title!.x * .9 * size.width / 2 - title!.x * w / 2,

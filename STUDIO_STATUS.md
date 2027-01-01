@@ -243,7 +243,7 @@ Grade → **HSL** tab with four curves: Hue vs Sat, Hue vs Hue, Hue vs Lum, Lum 
 
 Since this list was first written, speech-to-text (Vosk), reverse, preview copies (proxies), grouped (compound) clips, smooth speed curves and audio-only export were built; see their sections below. Still not built:
 - **MP3 output** (no Android MP3 encoder; needs a bundled LAME build; M4A and WAV exist).
-- **Motion tracking of size and rotation, and of text on a clip** (position tracking for stickers, layers and masks was built 2027-01-02; see below).
+- **Motion tracking of size and rotation** (position tracking for stickers, layers, masks and, since later on 2027-01-02, clip text was built; see below).
 - **Blend modes** (the Media3 compositor has no per-layer blend equation).
 - **Colour nodes, colour management / HDR output** (HDR cannot be checked on this emulator).
 - **Unverified on this emulator**: H.265, 1440p and 4K encodes; EQ / gate / chorus / echo / reverb audio effects (unit-tested only); the Curves / Light / LUT grade tabs; the speed-ramp UI.
@@ -544,7 +544,7 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
 - Limits:
   - Position only; size and rotation are not tracked.
   - Forward from the playhead only.
-  - Text on a clip can't be tracked yet: its position is an edge anchor that depends on the text's width. Stickers include text labels.
+  - Text on a clip: built later the same day; see "Motion tracking for text".
   - Overlay layer masks can't follow: they live in the layer's own picture.
 - Tests:
   - Kotlin `MotionTrackerTest` (7), on synthetic moving pictures: a steady move within 1 px, half-pixel moves within 0.35 px, a 13 px-a-frame move with fading light, lost after exactly 3 frames, clamped to the frame, the score maths, and capture sizes.
@@ -637,3 +637,11 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
 - Tests: `key_ghosts_test.dart` (5: range with margin, flat curve centred, only the visible window counts, the panel passes scale/opacity behind X and switches when a name is tapped, hiding; no colour key with one animated property).
 - Checked on the emulator, 2027-01-02 (GradeMixCheck with keys on Position X, Scale and Grade amount): editing Position X showed Scale (blue, eased rise and fall) and Grade amount (pink, straight ramp) behind it with their key dots; the colour key read "Hide other curves · Scale · Grade amount"; tapping "Grade amount" brought it to the front with the other two behind.
 - Totals after these two features: Flutter 675, Kotlin 357, all passing; `dart analyze` clean.
+
+## Built: Motion tracking for text (2027-01-02)
+
+- Text → **Keyframes** → **Track motion**: the same box and tracker as stickers, layers and masks. The box starts on the text's centre; move it onto what the text should follow and press Track. The text's Position X/Y keys are written over the followed stretch (inside the text's own time), keeping the distance it had from the point at the start.
+- A title's x/y is an edge-hugging anchor: the renderer puts the box's centre at (x, y) × (0.9 − box size). `FollowPlan.title` converts each tracked centre back to an anchor with the title's box as a share of the frame. It is measured at the export size with the canvas guide's estimate (`titleGuideBox`, now shared by the guide and the tracker), so the centre moves exactly as far as the point, while the anchor moves further.
+- Tests: `title_track_test.dart` (4: the centre moves exactly with the point while the anchor moves further, keys stop at the end of the text and stay on the frame, a clip without text is left alone, the guide box estimate).
+- Checked on the emulator, 2027-01-02 (CutoutCheck, "BIG SALE NOW" curved title, 0–3 s): Track motion from 0.6 s with the box moved onto the person's head gave 25 X and 25 Y keys from 0.67 to 2.96 s. The Keyframes graph showed the X path with Y drawn behind it. In the exported 1080p MP4 the text stayed just under the head at 0.7, 1.5, 2.0, 2.5 and 2.9 s while the person moved left across the frame and back, together with the already-tracked sticker and mask.
+- Limits: the box width is an estimate (the renderer measures real text), so very wide text can drift slightly from a perfect follow; size and rotation are not tracked (position only, like the other items); captions and stickers' own tracking are separate.
