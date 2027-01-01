@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../application/editor_controller.dart';
+import '../data/look_store.dart';
 import '../domain/clip_retime.dart';
 import '../domain/project.dart';
 import '../domain/title_templates.dart';
@@ -15,6 +16,7 @@ import 'audio_fx_panel.dart';
 import 'composite_panel.dart';
 import 'effect_stack_panel.dart';
 import 'kit.dart';
+import 'look_shelf_panel.dart';
 import 'speed_curve_editor.dart';
 import 'studio_components.dart';
 import 'font_preview.dart';
@@ -1397,17 +1399,22 @@ class FiltersPanel extends StatefulWidget {
     required this.clip,
     required this.thumbnail,
     this.startOnEffects = false,
+    this.looks,
   });
   final bool startOnEffects;
   final EditorController editor;
   final TimelineClip clip;
   final String? thumbnail;
+
+  /// Saved looks; without it the panel has no "My looks" tab.
+  final LookStore? looks;
   @override
   State<FiltersPanel> createState() => _FiltersPanelState();
 }
 
 class _FiltersPanelState extends State<FiltersPanel> {
-  late bool _effects = widget.startOnEffects;
+  late int _tab = widget.startOnEffects ? 1 : 0;
+  bool get _effects => _tab == 1;
   late LookGroup _group = widget.clip.fx.look == FilterLook.none
       ? LookGroup.social
       : widget.clip.fx.look.group;
@@ -1421,12 +1428,19 @@ class _FiltersPanelState extends State<FiltersPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PikoCategoryTabs(
-          labels: const ['Filters', 'Effects'],
-          selected: _effects ? 1 : 0,
-          onSelected: (i) => setState(() => _effects = i == 1),
+          labels: ['Filters', 'Effects', if (widget.looks != null) 'My looks'],
+          selected: _tab,
+          onSelected: (i) => setState(() => _tab = i),
         ),
         const SizedBox(height: sp8),
-        if (!_effects) ...[
+        if (_tab == 2 && widget.looks != null)
+          LookShelfSection(
+            editor: widget.editor,
+            clip: widget.clip,
+            store: widget.looks!,
+            thumbnail: widget.thumbnail,
+          )
+        else if (!_effects) ...[
           ChipStrip(
             height: 44,
             children: [
@@ -1446,7 +1460,11 @@ class _FiltersPanelState extends State<FiltersPanel> {
                   if (l != FilterLook.none && l.group == _group) l,
               ];
               return SizedBox(
-                height: 92,
+                // Tile, gap and a label line that grows with the text size.
+                height: max(
+                  92,
+                  68 + MediaQuery.textScalerOf(context).scale(16),
+                ),
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: looks.length,
@@ -1486,7 +1504,7 @@ class _FiltersPanelState extends State<FiltersPanel> {
             ),
         ] else ...[
           SizedBox(
-            height: 100,
+            height: max(100, 80 + MediaQuery.textScalerOf(context).scale(16)),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: 3,

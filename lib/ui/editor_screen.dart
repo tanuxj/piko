@@ -60,6 +60,7 @@ import '../media/photo_import.dart';
 import '../domain/instagram.dart';
 import '../ai/edit_plan.dart';
 import '../data/brand_store.dart';
+import '../data/look_store.dart';
 import '../media/brand_cards.dart';
 
 /// Tools that open as an inline panel in the editing workspace.
@@ -4773,6 +4774,7 @@ class _EditorScreenState extends State<EditorScreen>
           clip: clip!,
           thumbnail: project.assetFor(clip).thumbnailPath,
           startOnEffects: tool == Tool.effects,
+          looks: LookStore.forProjects(widget.repository.root),
         );
         reset = () {
           editor.updateFx(clip.id, const ClipFx());

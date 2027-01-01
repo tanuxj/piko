@@ -72,7 +72,7 @@ evaluator -> audio DSP chain -> text/fonts -> masks and blend modes.
   and visibly different results (screenshots r1-r6). Because the test harness seeks asynchronously some montage frames were
   labelled one slot off, so individual looks were judged by appearance, not by slot. Exported-file comparison not done.
 - Known: effects see the whole canvas including letterbox bars; Glow was re-tuned after the first look (softer).
-- Not built: saving a stack as a preset, applying to ranges/adjustment layers, per-effect keyframes (phase 4).
+- Not built: applying to ranges/adjustment layers. (Saving a stack as a preset: see "Saved looks" below; per-effect keyframes were built in phase 4.)
 
 ## Built: property keyframes (phase 4, first slice)
 
@@ -559,3 +559,25 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
     - A full run showed "It now follows the picture from 0.0 s to 4.0 s" and saved 58 `mask.x`/`mask.y` keys.
     - At 2.5 s and 3.4 s the spotlight stays on him as he walks left and away.
   - Not checked on the emulator: overlay layers (same path maths, unit-tested).
+
+## Built: Saved looks (2027-01-02)
+
+- **My looks** is a third tab in the Filters / Effects panel.
+  - **Save look** saves the clip's filter (and its strength), blur/vignette/grain, the whole effect stack, Adjust colour and Color grade under a name ("Look 1", "Look 2", … until renamed).
+  - Saved looks are kept for the whole app (`piko/looks/looks.json`, beside the projects folder), so they work in every project. Up to 60, newest first.
+  - Tap a look to put it on the clip. Its ⋮ menu has **Use on all clips**, **Rename** and **Delete** (asks first; clips that use it keep their look).
+  - The look that matches the clip has a lime border. Save is off, with a hint, when the clip has nothing to save.
+- How:
+  - `LookPreset` / `LookShelf` (`look_preset.dart`), `LookStore` (`look_store.dart`, written through a temp file), `EditorController.applyLook` (one undo step, or part of the panel's edit while it is open; returns how many clips changed).
+  - Putting a look on a clip replaces its filter, effects, colour and grade. Keyframes of the old effects go with them; other keys (zoom, position, colour keys) stay.
+  - A LUT file belongs to its project, so a look never holds one, and putting a look on a clip keeps the clip's own LUT.
+  - A damaged look in the file is skipped; a damaged file opens as no looks.
+- Also fixed: at large text sizes the Filters and Effects tile rows cut off their labels. They now grow with the text.
+- Tests: `look_preset_test.dart` (11): what a look holds and leaves out, applying (LUT and other keys kept, effect keys dropped), JSON, names, the shelf (order, replace, cap, rename, remove, damaged entries), one-undo apply to one or all clips, the store on disk, and the tab (save through the name box, apply, Use on all clips, Save off for a plain clip, 320 dp at 1×/1.4×/2× text).
+- Checked on the emulator, 2027-01-02:
+  - In CutoutCheck, Gingham → My looks → Save look, renamed to "Spotlight". The message "Saved “Spotlight” to My looks." showed and the card had the lime border. `looks.json` held the Gingham filter.
+  - In the Fg project (4 clips), the card showed "Spotlight · Gingham" and Save was off for the plain clip.
+  - ⋮ → Use on all clips showed "Put “Spotlight” on 4 clips." After Done, all 4 clips had `gingham` in project.json and the preview had its faded look.
+  - One Undo took it off all 4.
+  - Not checked on the emulator: Rename and Delete (covered by the store and shelf tests).
+- Limits: looks don't include masks, chroma key, the qualifier, transforms or speed. They are for one clip's picture only (not overlay layers or adjustment layers).

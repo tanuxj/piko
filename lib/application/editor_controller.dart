@@ -8,6 +8,7 @@ import '../data/project_repository.dart';
 import '../domain/clip_retime.dart';
 import '../domain/relink.dart';
 import '../domain/project.dart';
+import '../domain/look_preset.dart';
 import '../domain/clip_cut.dart';
 import '../domain/video_placement.dart';
 import '../domain/freeze_frame.dart';
@@ -1495,6 +1496,35 @@ class EditorController extends ChangeNotifier {
     if (fx == project.masterAudio) return;
     _commit(project.copyWith(masterAudio: fx));
   }
+
+  /// Puts a saved look on clip [id], or on every clip when [all] is set, as one undo step.
+  /// Returns how many clips changed.
+  int applyLook(String id, LookPreset look, {bool all = false}) {
+    look.validate();
+    var changed = 0;
+    final clips = [
+      for (final clip in project.clips)
+        if (all || clip.id == id)
+          () {
+            final next = look.applyTo(clip);
+            if (sameLook(clip, next)) return clip;
+            changed++;
+            return next;
+          }()
+        else
+          clip,
+    ];
+    if (changed > 0) _commit(project.copyWith(clips: clips));
+    return changed;
+  }
+
+  /// True when [a] and [b] have the same filter, effects, colour and grade.
+  static bool sameLook(TimelineClip a, TimelineClip b) =>
+      mapEquals(a.fx.toJson(), b.fx.toJson()) &&
+      listEquals(a.stack, b.stack) &&
+      mapEquals(a.color.toJson(), b.color.toJson()) &&
+      jsonEncode(a.grade.toJson()) == jsonEncode(b.grade.toJson()) &&
+      a.anim.tracks.length == b.anim.tracks.length;
 
   void updateGrade(String id, ClipGrade grade) {
     grade.validate();
