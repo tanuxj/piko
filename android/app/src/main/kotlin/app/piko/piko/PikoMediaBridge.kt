@@ -666,7 +666,8 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
             val videoEffects = (PikoVisuals.color(color, anim, clock) + PikoFx.look(fx) + PikoFx.grade(grade) + Compositing.qualifier(ClipQualifier.fromMap(clip["qual"])) + PikoVisuals.transform(transform, width, height,
                 clipStartMs, sourceIn, duration, speed, clipStartUs, anim) +
                 PikoFx.finish(fx, width, height, 1000L + index, EffectInstance.listFromJson(clip["stack"]), anim, clock)).toMutableList()
-            Cutout.fromMap(clip["cutout"]) { ownedFile(it) }?.let { videoEffects.add(MatteFx(it, clock, premultiply = true)) }
+            // The matte was made from the source picture, so it goes before crop, rotation, fit and pan.
+            Cutout.fromMap(clip["cutout"]) { ownedFile(it) }?.let { videoEffects.add(0, MatteFx(it, clock, premultiply = true)) }
             videoEffects.addAll(Compositing.effects(ClipMask.fromMap(clip["mask"]), ChromaKey.fromMap(clip["key"]), anim, clock))
             if (clipTitles.isNotEmpty()) videoEffects.add(OverlayEffect(listOf(PikoTitleOverlay(clipTitles, width, height, canvas.scale))))
             // Last in the chain, so titles are wiped, blurred or split along with the picture.

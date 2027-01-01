@@ -243,7 +243,7 @@ Grade → **HSL** tab with four curves: Hue vs Sat, Hue vs Hue, Hue vs Lum, Lum 
 
 Since this list was first written, speech-to-text (Vosk), reverse, preview copies (proxies), grouped (compound) clips, smooth speed curves and audio-only export were built; see their sections below. Still not built:
 - **MP3 output** (no Android MP3 encoder; needs a bundled LAME build; M4A and WAV exist).
-- **Motion tracking** (text or stickers following something in the picture, tracked masks).
+- **Motion tracking** (text or stickers following something in the picture, tracked masks). Pen masks exist, but follow only by keyframing their box.
 - **Blend modes** (the Media3 compositor has no per-layer blend equation).
 - **Colour nodes, colour management / HDR output** (HDR cannot be checked on this emulator).
 - **Unverified on this emulator**: H.265, 1440p and 4K encodes; EQ / gate / chorus / echo / reverb audio effects (unit-tested only); the Curves / Light / LUT grade tabs; the speed-ramp UI.
@@ -485,3 +485,40 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
 - Buttons: **All**, **◀ / ▶** (0.1 s earlier or later), **Faster / Slower** (squeeze or spread around the first picked key; it refuses and says so if a key would pass another), **Delete**, and easing chips that set every picked key.
 - Domain: `moveKeys` and `stretchKeys` in `item_keys.dart`. Tests: 2 unit tests and 1 widget test (pick 2 keys in the strip, then later, faster, Hold easing, delete, All).
 
+
+## Fixed: Remove background on letterboxed, cropped or zoomed clips (2027-01-02)
+
+- The cut-out pass ran after the clip was cropped, turned, fitted to the canvas and zoomed. The matte is made from the source picture, so it only lined up when the clip had the canvas's shape and no crop, zoom or pan. It now runs first in the clip's chain, so the matte and its background travel with the picture. Overlay layers already ran it first.
+- Checked on the emulator: the 16:9 test clip in a 9:16 project at 1.5× zoom with a blue background. The person is cut out exactly in place; the body stops where the source's own black letterbox bar begins, as in the source frame. The exported 1080×1920 file shows the same at 0.5 s and 3.2 s.
+
+## Built: Pen masks (2027-01-02)
+
+- **Pen** is a new mask shape, next to Rectangle, Ellipse, Gradient and Band, for clips and overlay layers. Choosing it starts a six-point shape. While the Mask panel is open, the preview shows the shape's dots:
+  - Drag a dot to move it; the dot doesn't jump under the finger.
+  - Tap a small **+** between two dots to add one there (up to 16).
+  - Long-press a dot to remove it (at least 3 stay).
+  - Changes apply when the finger lifts.
+- **Smooth curve** (on by default) runs a curve through every dot; off gives straight edges. **Reset shape** goes back to six points.
+- The usual sliders (left-right, up-down, width, height, angle, soft edge, strength, invert) move, size and turn the whole shape, and the existing mask keyframes animate them. So a pen shape can follow something by keyframing its box.
+- For layers, the dots are drawn on the layer where it sits at the playhead, including its keyed size, place and rotation.
+- How:
+  - The points are stored in the mask's box (−1..1 across it, y up, as the shader measures it). JSON: `mask.points [[x,y],…]` and `smooth: false` only when off; schema unchanged.
+  - Kotlin (`PenMask.kt`) turns the outline (Catmull-Rom, 12 samples an edge, the same curve as Dart) into a 256×256 grid of signed distances. It packs them as 16 bits in two bytes of an RGBA texture, with the last 4 shapes cached.
+  - `PenMaskFx` reads the grid with its own 4-tap blend, so the 16 bits survive any texture filtering. The box maths and the soft edge, invert, strength and premultiply flags are the same as the other shapes.
+  - The grid is only rebuilt when the points change; keyframes only move the box.
+- Limits:
+  - The soft edge is measured in the box's shorter direction, so a stretched box has a slightly uneven edge (like the ellipse).
+  - The points themselves are not keyframed; the box is.
+  - The guide draws the layer's resting place, ignoring enter/exit animations.
+- Tests:
+  - Kotlin `PenMaskTest` (7): parsing and refusals, the outline, signed even-odd distance, bottom-up rows, 16-bit packing, the cache, one pass per mask, and that the shader reads every uniform.
+  - Dart `pen_mask_test.dart` (16): JSON, equality, limits, `asPen`, the outline matching Kotlin's sample, box↔frame maths both ways, the turned-layer map, midpoints, keyed boxes. Widget tests: drag, drag stops at the box edge, empty drag does nothing, tap +, long-press down to 3, no + at 16 points, and the panel chips, switch and reset.
+  - The existing 320 dp / 1.4× text layout test caught the pen options row overflowing by 9.5 px; Reset shape now has its own line.
+- Checked on the emulator, 2027-01-02, on the clip above:
+  - Pen drew the six-point curve; the rendered edge sits under the guide line.
+  - Dragging a dot reshaped the preview to match.
+  - Tapping a + added a dot on the curve, and long-pressing it removed it.
+  - Smooth curve off gave straight edges that match the guide.
+  - The shape was saved as `shape: pen` with the moved point and `smooth: false`.
+  - The exported 1080×1920 MP4 shows the same straight-edged shape with a soft border, with the cut-out inside it.
+  - Not checked on the emulator: the overlay-layer dots.

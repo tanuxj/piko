@@ -33,13 +33,47 @@ class MaskEditor extends StatelessWidget {
             ),
             for (final s in MaskShape.values)
               PickChip(
+                key: ValueKey('mask-shape-${s.name}'),
                 label: s.label,
                 selected: m?.shape == s,
-                onTap: () =>
-                    onChanged((m ?? const ClipMask()).copyWith(shape: s)),
+                onTap: () => onChanged(
+                  s == MaskShape.pen
+                      ? (m ?? const ClipMask()).asPen()
+                      : (m ?? const ClipMask()).copyWith(shape: s),
+                ),
               ),
           ],
         ),
+        if (m != null && m.shape == MaskShape.pen) ...[
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 4),
+            child: Text(
+              'Drag the dots on the preview. Tap a + to add a dot, long-press a dot to remove it.',
+              style: TextStyle(fontSize: 12, color: pikoMuted),
+            ),
+          ),
+          Row(
+            children: [
+              const Expanded(
+                child: Text('Smooth curve', style: TextStyle(fontSize: 13)),
+              ),
+              Switch(
+                key: const ValueKey('mask-smooth'),
+                value: m.smooth,
+                onChanged: (v) => onChanged(m.copyWith(smooth: v)),
+              ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('mask-pen-reset'),
+              onPressed: () => onChanged(m.copyWith(points: defaultPenPoints)),
+              icon: const Icon(Icons.restart_alt_rounded, size: 18),
+              label: const Text('Reset shape'),
+            ),
+          ),
+        ],
         if (m != null) ...[
           LabeledSlider(
             label: 'Left-right',
@@ -59,7 +93,9 @@ class MaskEditor extends StatelessWidget {
             display: _pct(m.y),
             onChanged: (v) => onChanged(m.copyWith(y: v)),
           ),
-          if (m.shape == MaskShape.rect || m.shape == MaskShape.ellipse)
+          if (m.shape == MaskShape.rect ||
+              m.shape == MaskShape.ellipse ||
+              m.shape == MaskShape.pen)
             LabeledSlider(
               label: 'Width',
               labelWidth: 96,

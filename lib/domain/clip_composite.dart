@@ -1,10 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 enum MaskShape {
   rect('Rectangle'),
   ellipse('Ellipse'),
   linear('Gradient'),
-  band('Band');
+  band('Band'),
+
+  /// A free shape drawn point by point on the preview.
+  pen('Pen');
 
   const MaskShape(this.label);
   final String label;
@@ -23,10 +28,18 @@ class ClipMask {
     this.feather = .1,
     this.invert = false,
     this.strength = 1,
+    this.points = const [],
+    this.smooth = true,
   });
   final MaskShape shape;
   final double x, y, w, h, rotation, feather, strength;
   final bool invert;
+
+  /// The corners of a [MaskShape.pen] mask, in the mask box (-1..1 across it, y up).
+  final List<MaskPoint> points;
+
+  /// A pen mask runs a smooth curve through its points instead of straight edges.
+  final bool smooth;
 
   ClipMask copyWith({
     MaskShape? shape,
@@ -38,6 +51,8 @@ class ClipMask {
     double? feather,
     bool? invert,
     double? strength,
+    List<MaskPoint>? points,
+    bool? smooth,
   }) => ClipMask(
     shape: shape ?? this.shape,
     x: x ?? this.x,
@@ -48,6 +63,14 @@ class ClipMask {
     feather: feather ?? this.feather,
     invert: invert ?? this.invert,
     strength: strength ?? this.strength,
+    points: points ?? this.points,
+    smooth: smooth ?? this.smooth,
+  );
+
+  /// This mask as a pen mask (keeping its points, or starting from [defaultPenPoints]).
+  ClipMask asPen() => copyWith(
+    shape: MaskShape.pen,
+    points: points.length >= 3 ? points : defaultPenPoints,
   );
 
   void validate() {
@@ -61,6 +84,12 @@ class ClipMask {
         !ok(strength, 0, 1)) {
       throw const FormatException('Invalid mask settings.');
     }
+    if (shape == MaskShape.pen &&
+        (points.length < 3 ||
+            points.length > maxPenPoints ||
+            points.any((p) => !ok(p.x, -1, 1) || !ok(p.y, -1, 1)))) {
+      throw const FormatException('A pen mask needs 3 to 16 points.');
+    }
   }
 
   Map<String, Object?> toJson() => {
@@ -73,6 +102,8 @@ class ClipMask {
     'feather': feather,
     'invert': invert,
     'strength': strength,
+    if (shape == MaskShape.pen) 'points': [for (final p in points) p.toJson()],
+    if (shape == MaskShape.pen && !smooth) 'smooth': false,
   };
 
   static ClipMask? fromJson(Object? json) {
@@ -90,14 +121,134 @@ class ClipMask {
       feather: n('feather', .1),
       invert: json['invert'] == true,
       strength: n('strength', 1),
+      points: [
+        if (json['points'] is List)
+          for (final p in json['points'] as List)
+            if (p is List && p.length == 2 && p[0] is num && p[1] is num)
+              MaskPoint((p[0] as num).toDouble(), (p[1] as num).toDouble()),
+      ],
+      smooth: json['smooth'] != false,
     );
   }
 
   @override
   bool operator ==(Object other) =>
-      other is ClipMask && mapEquals(toJson(), other.toJson());
+      other is ClipMask &&
+      other.shape == shape &&
+      other.x == x &&
+      other.y == y &&
+      other.w == w &&
+      other.h == h &&
+      other.rotation == rotation &&
+      other.feather == feather &&
+      other.invert == invert &&
+      other.strength == strength &&
+      other.smooth == smooth &&
+      listEquals(other.points, points);
   @override
-  int get hashCode => Object.hashAll(toJson().values);
+  int get hashCode => Object.hash(
+    shape,
+    x,
+    y,
+    w,
+    h,
+    rotation,
+    feather,
+    invert,
+    strength,
+    smooth,
+    Object.hashAll(points),
+  );
+}
+
+/// One point of a pen mask, in the mask box: -1..1 across it, y up (as the shader sees it).
+@immutable
+class MaskPoint {
+  const MaskPoint(this.x, this.y);
+  final double x, y;
+  List<double> toJson() => [x, y];
+  @override
+  bool operator ==(Object other) =>
+      other is MaskPoint && other.x == x && other.y == y;
+  @override
+  int get hashCode => Object.hash(x, y);
+  @override
+  String toString() => 'MaskPoint($x, $y)';
+}
+
+const maxPenPoints = 16;
+
+/// The shape a new pen mask starts from: six points round the box.
+const defaultPenPoints = [
+  MaskPoint(0, .85),
+  MaskPoint(.75, .42),
+  MaskPoint(.75, -.42),
+  MaskPoint(0, -.85),
+  MaskPoint(-.75, -.42),
+  MaskPoint(-.75, .42),
+];
+
+/// The closed outline of a pen mask: its points joined by straight edges, or a smooth curve through
+/// every point (uniform Catmull-Rom, [perEdge] samples an edge). Same as PenMask.outline in Kotlin.
+List<MaskPoint> penOutline(
+  List<MaskPoint> points,
+  bool smooth, {
+  int perEdge = 12,
+}) {
+  if (!smooth || points.length < 3) return points;
+  final n = points.length;
+  final out = <MaskPoint>[];
+  for (var i = 0; i < n; i++) {
+    final p0 = points[(i - 1 + n) % n], p1 = points[i];
+    final p2 = points[(i + 1) % n], p3 = points[(i + 2) % n];
+    for (var k = 0; k < perEdge; k++) {
+      final t = k / perEdge, t2 = t * t, t3 = t2 * t;
+      double c(double a, double b, double c, double d) =>
+          .5 *
+          (2 * b +
+              (-a + c) * t +
+              (2 * a - 5 * b + 4 * c - d) * t2 +
+              (-a + 3 * b - 3 * c + d) * t3);
+      out.add(MaskPoint(c(p0.x, p1.x, p2.x, p3.x), c(p0.y, p1.y, p2.y, p3.y)));
+    }
+  }
+  return out;
+}
+
+/// Where point [q] of a mask box lands in the frame, as (from the left, from the top), both 0..1.
+/// [x], [y] are the box centre (y up, as stored), [w], [h] its size and [aspect] the frame's width
+/// over its height. The exact inverse of the mask shader.
+(double, double) maskToFrame(
+  MaskPoint q, {
+  required double x,
+  required double y,
+  required double w,
+  required double h,
+  required double rotation,
+  required double aspect,
+}) {
+  final px = q.x * w / 2 * aspect, py = q.y * h / 2;
+  final a = rotation * math.pi / 180, s = math.sin(a), k = math.cos(a);
+  final dx = k * px - s * py, dy = s * px + k * py;
+  return (x + dx / aspect, 1 - (y + dy));
+}
+
+/// The inverse of [maskToFrame]: the mask-box point under frame position ([fx] from the left, [fy]
+/// from the top).
+MaskPoint frameToMask(
+  double fx,
+  double fy, {
+  required double x,
+  required double y,
+  required double w,
+  required double h,
+  required double rotation,
+  required double aspect,
+}) {
+  final dx = (fx - x) * aspect, dy = (1 - fy) - y;
+  final a = -rotation * math.pi / 180, s = math.sin(a), k = math.cos(a);
+  final px = k * dx - s * dy, py = s * dx + k * dy;
+  return MaskPoint(px / (w / 2 * aspect), py / (h / 2));
 }
 
 /// Removes one colour (a green or blue screen) so what is behind the clip shows through.

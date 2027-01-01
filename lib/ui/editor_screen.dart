@@ -40,6 +40,7 @@ import 'group_clips_sheet.dart';
 import 'audio_fx_panel.dart';
 import 'composite_panel.dart';
 import 'cutout_panel.dart';
+import 'mask_guide.dart';
 import 'canvas_layer.dart';
 import 'export_sheet.dart';
 import 'brand_kit_screen.dart';
@@ -158,6 +159,9 @@ class _EditorScreenState extends State<EditorScreen>
   Tool? _tool;
   TextTab _textTab = TextTab.text;
   int _overlayTab = 1;
+
+  /// The overlay panel's tab on screen (the panel keeps its own; this follows it).
+  int _overlayShownTab = 1;
 
   /// Progress (0..1) of Remove background while it runs, and the clip or layer it is for.
   final _cutoutProgress = ValueNotifier<double?>(null);
@@ -1964,6 +1968,7 @@ class _EditorScreenState extends State<EditorScreen>
       _tool = tool;
       _textTab = textTab;
       _overlayTab = overlayTab;
+      _overlayShownTab = overlayTab;
     });
     switch (tool) {
       case Tool.motion:
@@ -2523,6 +2528,15 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   /// Playhead in the clip's source time (speed aware), clamped to the trimmed footage.
+  /// Whether the playhead is inside [clip] on the main track.
+  bool _playheadIn(TimelineClip clip) {
+    final p = _editor.project;
+    final i = p.clips.indexWhere((c) => c.id == clip.id);
+    if (i < 0) return false;
+    final start = p.timeline.startsMs[i];
+    return _positionMs >= start && _positionMs < start + clip.durationMs;
+  }
+
   int _sourceMsAtPlayhead(TimelineClip clip) {
     final p = _editor.project;
     final i = p.clips.indexWhere((c) => c.id == clip.id);
@@ -3208,8 +3222,7 @@ class _EditorScreenState extends State<EditorScreen>
     final stickerOnStage = project.stickers
         .where((s) => s.id == _stickerSel.value)
         .firstOrNull;
-    final overlayGuide =
-        _positionOverlay &&
+    final layerOnStage =
         ready &&
         !_playing &&
         !_previewLoading &&
@@ -3217,6 +3230,21 @@ class _EditorScreenState extends State<EditorScreen>
         _positionMs >= positioned.startMs &&
         _positionMs <
             positioned.startMs + positioned.visibleMs(project.durationMs);
+    // Pen masks are drawn point by point on the preview while their Mask panel is open.
+    final penLayer =
+        layerOnStage &&
+        tool == Tool.overlay &&
+        _overlayShownTab == OverlayPanel.maskTab &&
+        positioned.mask?.shape == MaskShape.pen;
+    final penClip =
+        tool == Tool.mask &&
+            ready &&
+            !_playing &&
+            selected?.mask?.shape == MaskShape.pen &&
+            _playheadIn(selected!)
+        ? selected
+        : null;
+    final overlayGuide = _positionOverlay && layerOnStage && !penLayer;
     return ColoredBox(
       color: pikoCanvas,
       child: Padding(
@@ -3359,6 +3387,80 @@ class _EditorScreenState extends State<EditorScreen>
                           },
                         );
                       },
+                    ),
+                  if (penClip != null)
+                    ValueListenableBuilder<int>(
+                      valueListenable: _positionNotifier,
+                      builder: (_, ms, _) {
+                        final m = penClip.mask!;
+                        return PenMaskGuide(
+                          key: ValueKey('pen-${penClip.id}'),
+                          mask: maskAt(
+                            m,
+                            penClip.anim,
+                            _sourceMsAtPlayhead(penClip).toDouble(),
+                          ),
+                          onBegin: _gestureBegin,
+                          onApply: (points) {
+                            _editor.updateMask(
+                              penClip.id,
+                              m.copyWith(points: points),
+                            );
+                            _gestureEnd();
+                            _flushReload();
+                          },
+                        );
+                      },
+                    ),
+                  if (penLayer)
+                    ValueListenableBuilder<int>(
+                      valueListenable: _positionNotifier,
+                      builder: (_, ms, _) => LayoutBuilder(
+                        builder: (_, box) {
+                          final layer = positioned;
+                          final m = layer.mask!;
+                          final pa = project.frame.width / project.frame.height;
+                          final asset = project.assetOfOverlay(layer);
+                          final sa = asset.width / max(1, asset.height);
+                          final t = (layer.sourceInMs + ms - layer.startMs)
+                              .toDouble();
+                          final w =
+                              layer.width * layer.keys.valueAt('scale', t, 1);
+                          final cx = layer.keys.valueAt(
+                            'x',
+                            t,
+                            layer.centerX(),
+                          );
+                          final cy = layer.keys.valueAt(
+                            'y',
+                            t,
+                            layer.centerY(pa, sa),
+                          );
+                          return PenMaskGuide(
+                            key: ValueKey('pen-${layer.id}'),
+                            mask: maskAt(m, layer.keys, t),
+                            frame: Rect.fromCenter(
+                              center: Offset(
+                                (cx + 1) / 2 * box.maxWidth,
+                                (cy + 1) / 2 * box.maxHeight,
+                              ),
+                              width: w * box.maxWidth,
+                              height: w * pa / sa * box.maxHeight,
+                            ),
+                            turn: layer.keys.valueAt('rotation', t, 0),
+                            onBegin: _gestureBegin,
+                            onApply: (points) {
+                              _editor.updateOverlay(
+                                layer.copyWith(
+                                  mask: m.copyWith(points: points),
+                                ),
+                              );
+                              _gestureEnd();
+                              _flushReload();
+                            },
+                          );
+                        },
+                      ),
                     ),
                   if (mode != CanvasMode.none)
                     CanvasLayer(
@@ -4439,6 +4541,7 @@ class _EditorScreenState extends State<EditorScreen>
           editor: editor,
           overlay: layer,
           initialTab: _overlayTab,
+          onTab: (i) => setState(() => _overlayShownTab = i),
           frameAspect: project.frame.width / project.frame.height,
           sourceAspect: asset.width / max(1, asset.height),
           keyframes: ValueListenableBuilder<int>(

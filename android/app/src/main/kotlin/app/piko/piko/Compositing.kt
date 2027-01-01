@@ -12,19 +12,28 @@ import androidx.media3.effect.GlShaderProgram
 import androidx.media3.common.Effect
 import kotlin.math.PI
 
-/** A shape that decides where a clip is visible. Coordinates are fractions of the frame; angles in degrees. */
+/**
+ * A shape that decides where a clip is visible. Coordinates are fractions of the frame; angles in degrees.
+ * A "pen" mask is a free shape: [points] are its corners (x, y, x, y, ...) in the mask box, -1..1 across it
+ * with y up, so the box's place, size and angle move the whole shape.
+ */
 data class ClipMask(
     val shape: String = "rect",
     val x: Float = .5f, val y: Float = .5f, val w: Float = .6f, val h: Float = .6f,
     val rotation: Float = 0f, val feather: Float = .1f, val invert: Boolean = false, val strength: Float = 1f,
+    val points: List<Float> = emptyList(), val smooth: Boolean = true,
 ) {
     init {
         require(shape in SHAPES) { "Unknown mask shape: $shape" }
         require(x in 0f..1f && y in 0f..1f && w in .02f..2f && h in .02f..2f) { "Mask position or size is out of range." }
         require(rotation in -180f..180f && feather in 0f..1f && strength in 0f..1f) { "Mask settings are out of range." }
+        if (shape == "pen") {
+            require(points.size % 2 == 0 && points.size / 2 in 3..PenMask.MAX_POINTS) { "A pen mask needs 3 to 16 points." }
+            require(points.all { it.isFinite() && it in -1f..1f }) { "A pen mask point is out of range." }
+        }
     }
     companion object {
-        val SHAPES = listOf("rect", "ellipse", "linear", "band")
+        val SHAPES = listOf("rect", "ellipse", "linear", "band", "pen")
         fun fromMap(value: Any?): ClipMask? {
             if (value == null) return null
             require(value is Map<*, *>) { "Invalid mask." }
@@ -34,8 +43,17 @@ data class ClipMask(
                 return v.toFloat()
             }
             val shape = value["shape"] as? String ?: "rect"
+            val points = if (shape != "pen") emptyList() else {
+                val raw = value["points"]
+                require(raw is List<*>) { "A pen mask needs its points." }
+                raw.flatMap { pt ->
+                    require(pt is List<*> && pt.size == 2 && pt.all { it is Number }) { "Invalid pen mask point." }
+                    pt.map { (it as Number).toFloat() }
+                }
+            }
             return ClipMask(shape, num("x", .5f), num("y", .5f), num("w", .6f), num("h", .6f), num("rot", 0f),
-                num("feather", .1f), value["invert"] as? Boolean ?: false, num("strength", 1f))
+                num("feather", .1f), value["invert"] as? Boolean ?: false, num("strength", 1f),
+                points, value["smooth"] as? Boolean ?: true)
         }
     }
 }
@@ -106,7 +124,9 @@ object Compositing {
         if (key != null) out.add(ParamFx(ShaderLib.CHROMA_KEY) { _ ->
             floatArrayOf(key.r, key.g, key.b, key.similarity, key.smoothness, key.spill, if (premultiply) 1f else 0f, 0f)
         })
-        if (mask != null) {
+        if (mask != null && mask.shape == "pen") {
+            out.add(PenMaskFx(mask, anim, clock, premultiply))
+        } else if (mask != null) {
             val shape = ClipMask.SHAPES.indexOf(mask.shape).toFloat()
             out.add(ParamFx(ShaderLib.MASK) { t ->
                 val ms = clock.sourceMs(t)

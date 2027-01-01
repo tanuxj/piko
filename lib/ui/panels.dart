@@ -695,7 +695,9 @@ class _AdjustPanelState extends State<AdjustPanel> {
                               ),
                       ),
                 icon: Icon(
-                  onKey == null ? Icons.diamond_outlined : Icons.diamond_rounded,
+                  onKey == null
+                      ? Icons.diamond_outlined
+                      : Icons.diamond_rounded,
                   color: pikoLime,
                 ),
               ),
@@ -2621,8 +2623,15 @@ class OverlayPanel extends StatefulWidget {
     this.initialTab = 0,
     this.keyframes,
     this.cutout,
+    this.onTab,
   });
   final int initialTab;
+
+  /// Told the tab index when the user switches tabs.
+  final ValueChanged<int>? onTab;
+
+  /// Tab index of Mask.
+  static const maskTab = 5;
   final EditorController editor;
   final VideoOverlay overlay;
 
@@ -2669,7 +2678,10 @@ class _OverlayPanelState extends State<OverlayPanel> {
               PickChip(
                 label: tabs[i],
                 selected: i == _tab,
-                onTap: () => setState(() => _tab = i),
+                onTap: () {
+                  setState(() => _tab = i);
+                  widget.onTab?.call(i);
+                },
               ),
           ],
         ),
