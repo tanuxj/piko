@@ -200,7 +200,7 @@ Export sheet → **Audio only** saves an **M4A (AAC 128 kbps)** of the full mix 
 - The option is disabled, with a reason shown, when nothing in the project makes sound.
 - Verified: Kotlin `ExportOptionsAudioTest` (3), `audio_export_test.dart` (5). **On the emulator** an audio-only export of the 8-clip project produced a 23.18 s M4A (project 23 s), AAC LC 44.1 kHz stereo 128 kbps, no video stream, with sound where clips carry audio and silence elsewhere (measured with ffmpeg). The disabled state was seen on device with a still-only project.
 - Not verified: the Share-audio intent on a real phone, and the "no audio track anywhere" native error message (the UI normally blocks it, and a clip with no audio is probed natively and skipped).
-- Not built: MP3 output (Android has no MP3 encoder; it would mean bundling LAME) and stems.
+- Not built: MP3 output (Android has no MP3 encoder; it would mean bundling LAME). Stems: built 2027-01-02, see "Stems export" below.
 
 ## Built: range export and WAV output (phase 10)
 
@@ -603,3 +603,18 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
   - The placement box wrapped the curved title. Counting bigger letters as wider came after that check; it has not been checked on screen or in a test.
   - Letter styling through the panel on the emulator was not checked end to end: adb typing through the emulator keyboard garbled the text. The select → style flow is covered by the widget test, and the render by the checks above.
 - Limits: runs are for clip titles (not captions or stickers). The curve bends the whole block; each line is not set on its own arc. Letter styles don't animate.
+
+## Built: Stems export (2027-01-02)
+
+- Export → **Audio only** → Files: **Stems** saves each group of sounds as its own file in `Music/Piko`, one after another: **Clip sound**, **Layer sound**, **Music** and **Voice** (named "<project> Music-<time>.m4a" and so on). M4A or WAV, whole project or a range, like a one-mix export.
+  - The choice only shows when at least two groups make sound (`stemsWithSound`: clip sound on with a video clip that isn't muted, a layer with its volume up, music or voice with volume above 0). The sheet says "Saves N files", the size estimate says "each", and the button reads "Export N stems".
+  - Progress names the stem ("Stem 2 of 3 · Music · 40%"). Cancel stops the run. A stem that turns out silent (say, a video with no sound track) is skipped and listed in the finish dialog, which names every saved file.
+  - Stems keep the per-clip volume, fades, effects and ducking (music stays ducked under the voice). They leave out the **master** chain, so together they add up to the mix before the master. Every stem is written at **48 kHz stereo** (`StemFormat`), so they line up in another editor even when the voice recordings are 44.1 kHz or mono.
+- How: Dart `ExportOptions.stems` (sheet choice, never sent) and `stem` (one group, sent as `exportOptions.stem`); the editor runs one export per stem. Native `ExportOptions.stem` / `hears(group)` leaves the other groups out of `composition()`, skips the master chain and adds `StemFormat` (`ToStereo` + Sonic resampling to 48 kHz).
+- Tests: Dart `stems_export_test.dart` (8: which groups make sound, JSON, validation, switching to video drops stems, the sheet choosing Stems, a one-group project offers none). Kotlin `ExportOptionsStemTest` (3) and `StemFormatTest` (2: 44.1 kHz mono 16-bit and float become 48 kHz stereo with the same length and level on both sides; 48 kHz stereo passes untouched). Full Flutter suite 666 passed.
+- Checked on the emulator, 2027-01-02 ("Piko Audio Clips QA": video with a 440 Hz tone, music tones 880/1760 Hz, voice tones 2200/2640/3300 Hz):
+  - WAV stems: three files; each held only its own tones (clip 99.6 %, music 98.1 %, voice 99.9 % of the energy in its own frequencies, 0.0 % of the others). The first run showed the voice stem at 44.1 kHz and the others at 48 kHz, which is why `StemFormat` was added.
+  - M4A stems after the fix: all three AAC LC 48 kHz stereo; the same clean split. Each tone started and stopped where its clip sits on the timeline, within its ~0.15 s fade (voice 2200 Hz 0.67–2.35 s for a clip at 0.5–2.5 s; 2640 Hz 4.16–5.84 s for 4.0–6.0 s; music 1760 Hz 2.65–5.18 s for 2.5–5.5 s).
+  - The sheet, the "Stem 1 of 3 · Clip sound" / "Stem 3 of 3 · Voice · 87 %" progress and the finish dialog were seen on screen.
+- Not checked: that the stems add up sample for sample to a one-mix export (the positions match the timeline, but no null test was run); a project with layer sound (no test project has one); Cancel in the middle of a stems run; the skipped-stem path on device; the real phone.
+- Known quirk (all M4A exports, not only stems): Media3's MP4 writer leaves a ~396 KB `free` box, so a 6 s M4A is ~496 KB although its audio is ~96 KB.

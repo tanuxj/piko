@@ -123,6 +123,9 @@ class _EditorScreenState extends State<EditorScreen>
   bool _reversing = false;
   bool _positionOverlay = false;
   bool _exporting = false;
+
+  /// "Stem 2 of 3 · Music" while stems are being saved.
+  String? _stemStatus;
   bool _cancelExportRequested = false;
   bool _seeking = false;
 
@@ -2012,6 +2015,10 @@ class _EditorScreenState extends State<EditorScreen>
       await _media.pause();
       await _editor.flush();
       if (_cancelExportRequested) return;
+      if (options.audioOnly && options.stems) {
+        await _exportStems(options);
+        return;
+      }
       final output = await _media.export(_editor.project, options: options);
       if (!mounted) return;
       setState(() => _exporting = false);
@@ -2066,6 +2073,72 @@ class _EditorScreenState extends State<EditorScreen>
         }
       }
     }
+  }
+
+  /// Saves each group of sounds as its own file, one after another.
+  Future<void> _exportStems(ExportOptions options) async {
+    final project = _editor.project;
+    final stems = stemsWithSound(project);
+    final saved = <(AudioStem, String)>[];
+    final silent = <AudioStem>[];
+    try {
+      for (final (i, stem) in stems.indexed) {
+        if (_cancelExportRequested || !mounted) return;
+        setState(() {
+          _stemStatus = 'Stem ${i + 1} of ${stems.length} · ${stem.label}';
+          _progress = null;
+        });
+        try {
+          final output = await _media.export(
+            project.copyWith(name: '${project.name} ${stem.label}'),
+            options: options.copyWith(stem: stem),
+          );
+          saved.add((stem, output['location'] as String));
+        } on PlatformException catch (error) {
+          // A video clip without its own sound track only shows up as silent here.
+          if (error.code != 'CANCELLED' &&
+              (error.message ?? '').contains('has no sound')) {
+            silent.add(stem);
+            continue;
+          }
+          rethrow;
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _stemStatus = null);
+    }
+    if (!mounted) return;
+    setState(() => _exporting = false);
+    if (saved.isEmpty) {
+      showMessage(context, 'None of the stems had any sound.');
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(
+          Icons.check_circle_outline_rounded,
+          color: pikoLime,
+          size: 40,
+        ),
+        title: Text('${saved.length} stems are ready.'),
+        content: Text(
+          [
+            'Saved as ${options.audioFormat.label} files in Music/Piko:',
+            for (final (stem, location) in saved)
+              '• ${stem.label}: ${location.split('/').last}',
+            if (silent.isNotEmpty)
+              'Skipped (no sound): ${silent.map((s) => s.label).join(', ')}.',
+          ].join('\n'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _cancelExport() async {
@@ -3276,6 +3349,8 @@ class _EditorScreenState extends State<EditorScreen>
                                       ? 'Adding your media…'
                                       : _grouping
                                       ? 'Grouping clips${_progress == null ? '…' : ' ${(_progress! * 100).round()}%'} · keep Piko open'
+                                      : _stemStatus != null
+                                      ? '$_stemStatus${_progress == null ? '…' : ' · ${(_progress! * 100).round()}%'} · keep Piko open'
                                       : _progress == null
                                       ? (_exportOptions.audioOnly
                                             ? 'Preparing your audio…'

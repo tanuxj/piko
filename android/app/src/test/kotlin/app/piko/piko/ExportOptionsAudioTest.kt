@@ -44,3 +44,33 @@ class ExportOptionsRangeTest {
         }
     }
 }
+
+class ExportOptionsStemTest {
+    @Test fun readsAStem() {
+        val o = ExportOptions.fromMap(mapOf("audioOnly" to true, "audioFormat" to "wav", "stem" to "music"))
+        assertEquals("music", o.stem)
+        assertTrue(o.hears("music"))
+        assertFalse(o.hears("voice"))
+        assertFalse(o.hears("clips"))
+        assertFalse(o.hears("layers"))
+    }
+
+    @Test fun withoutAStemEverythingIsHeard() {
+        val o = ExportOptions.fromMap(mapOf("audioOnly" to true))
+        for (group in ExportOptions.STEMS) assertTrue(o.hears(group))
+        assertEquals(null, o.stem)
+    }
+
+    @Test fun rejectsBadStems() {
+        for (map in listOf(
+            mapOf("stem" to "music"), // a stem is sound only
+            mapOf("audioOnly" to true, "stem" to "drums"),
+            mapOf("audioOnly" to true, "stem" to 3),
+        )) {
+            try {
+                ExportOptions.fromMap(map)
+                fail("expected a rejection for $map")
+            } catch (_: IllegalArgumentException) {}
+        }
+    }
+}

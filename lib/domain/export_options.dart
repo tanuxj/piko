@@ -13,6 +13,17 @@ enum AudioFormat {
 
 const minExportRangeMs = 500;
 
+/// One group of sounds, saved on its own when exporting stems.
+enum AudioStem {
+  clips('Clip sound'),
+  layers('Layer sound'),
+  music('Music'),
+  voice('Voice');
+
+  const AudioStem(this.label);
+  final String label;
+}
+
 enum ExportCodec {
   h264('H.264', 'Works everywhere, including Instagram'),
   h265('H.265', 'About a third smaller; not accepted by every site');
@@ -82,8 +93,16 @@ class ExportOptions {
     this.audioFormat = AudioFormat.m4a,
     this.rangeStartMs,
     this.rangeEndMs,
+    this.stems = false,
+    this.stem,
   });
   final int resolution;
+
+  /// Save each group of sounds (clip sound, layers, music, voice) as its own file instead of one mix.
+  final bool stems;
+
+  /// The one group a single stem render keeps; set for each file of a stems export.
+  final AudioStem? stem;
 
   /// Save only the sound mix as an M4A file; picture settings are ignored.
   final bool audioOnly;
@@ -127,6 +146,9 @@ class ExportOptions {
     if (bitrateMbps != null && !(bitrateMbps! >= 1 && bitrateMbps! <= 120)) {
       throw const FormatException('Bitrate must be 1 to 120 Mbps.');
     }
+    if ((stems || stem != null) && !audioOnly) {
+      throw const FormatException('Stems are sound only.');
+    }
   }
 
   int width(ProjectFrame frame) => frame.width * resolution ~/ 1080;
@@ -164,6 +186,8 @@ class ExportOptions {
     int? rangeStartMs,
     int? rangeEndMs,
     bool wholeProject = false,
+    bool? stems,
+    AudioStem? stem,
   }) => ExportOptions(
     resolution: resolution ?? this.resolution,
     quality: quality ?? this.quality,
@@ -174,6 +198,9 @@ class ExportOptions {
     audioFormat: audioFormat ?? this.audioFormat,
     rangeStartMs: wholeProject ? null : rangeStartMs ?? this.rangeStartMs,
     rangeEndMs: wholeProject ? null : rangeEndMs ?? this.rangeEndMs,
+    // Stems only exist for a sound export, so a switch to video drops them.
+    stems: (audioOnly ?? this.audioOnly) && (stems ?? this.stems),
+    stem: (audioOnly ?? this.audioOnly) ? stem ?? this.stem : null,
   );
   Map<String, Object?> toJson() => {
     'resolution': resolution,
@@ -186,7 +213,23 @@ class ExportOptions {
       'audioFormat': audioFormat.name,
     if (hasRange) 'rangeStartMs': rangeStartMs,
     if (hasRange) 'rangeEndMs': rangeEndMs,
+    if (audioOnly && stem != null) 'stem': stem!.name,
   };
+}
+
+/// The groups of sounds that make a sound in [project], in the order stems are saved.
+List<AudioStem> stemsWithSound(PikoProject project) {
+  final byId = {for (final a in project.assets) a.id: a};
+  bool video(String assetId) => byId[assetId]?.kind == MediaKind.video;
+  return [
+    if (project.originalAudioVolume > 0 &&
+        project.clips.any((c) => !c.muted && video(c.assetId)))
+      AudioStem.clips,
+    if (project.overlays.any((o) => o.volume > 0 && video(o.assetId)))
+      AudioStem.layers,
+    if (project.audioClips.any((a) => a.volume > 0)) AudioStem.music,
+    if (project.voiceClips.any((a) => a.volume > 0)) AudioStem.voice,
+  ];
 }
 
 /// Whether the project makes any sound, so an audio-only export has something to save.

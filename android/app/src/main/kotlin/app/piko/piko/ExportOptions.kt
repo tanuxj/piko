@@ -16,6 +16,8 @@ data class ExportOptions(
     /** Optional part of the finished project to keep, in project milliseconds. */
     val rangeStartMs: Long? = null,
     val rangeEndMs: Long? = null,
+    /** One group of sounds on its own ("clips", "layers", "music" or "voice"); only with [audioOnly]. */
+    val stem: String? = null,
 ) {
     init {
         require(resolution in RESOLUTIONS) { "Unsupported export resolution." }
@@ -26,7 +28,11 @@ data class ExportOptions(
         require((rangeStartMs == null) == (rangeEndMs == null)) { "A range needs a start and an end." }
         require(rangeStartMs == null || (rangeStartMs >= 0 && rangeEndMs!! - rangeStartMs >= MIN_RANGE_MS)) { "The export range must be at least half a second." }
         require(bitrateMbps == null || (bitrateMbps.isFinite() && bitrateMbps in 1.0..120.0)) { "Bitrate must be 1 to 120 Mbps." }
+        require(stem == null || (audioOnly && stem in STEMS)) { "Invalid stem." }
     }
+
+    /** True when the sound group [group] belongs in this export (all of them, unless it is a stem). */
+    fun hears(group: String): Boolean = stem == null || stem == group
     val mime: String get() = if (codec == "h265") "video/hevc" else "video/avc"
     fun width(baseWidth: Int): Int = baseWidth*resolution/1080
     fun height(baseHeight: Int): Int = baseHeight*resolution/1080
@@ -40,6 +46,7 @@ data class ExportOptions(
     }
     companion object {
         val RESOLUTIONS = listOf(720,1080,1440,2160)
+        val STEMS = listOf("clips", "layers", "music", "voice")
         const val MIN_RANGE_MS = 500L
         fun fromMap(value: Any?): ExportOptions {
             if (value == null) return ExportOptions()
@@ -54,6 +61,7 @@ data class ExportOptions(
             val mbps = value["bitrateMbps"]?.let { require(it is Number) { "Invalid bitrate." }; it.toDouble() }
             require(value["audioOnly"] == null || value["audioOnly"] is Boolean) { "Invalid audio-only flag." }
             require(value["audioFormat"] == null || value["audioFormat"] is String) { "Invalid audio format." }
+            require(value["stem"] == null || value["stem"] is String) { "Invalid stem." }
             fun long(key: String): Long? {
                 val raw = value[key] ?: return null
                 require(raw is Number && raw.toDouble().isFinite() && raw.toDouble() == raw.toLong().toDouble()) { "Invalid export range." }
@@ -61,7 +69,7 @@ data class ExportOptions(
             }
             return ExportOptions(integer("resolution") ?: 1080, value["quality"] as? String ?: "balanced", integer("maxFrameRate"),
                 value["codec"] as? String ?: "h264", mbps, value["audioOnly"] as? Boolean ?: false,
-                value["audioFormat"] as? String ?: "m4a", long("rangeStartMs"), long("rangeEndMs"))
+                value["audioFormat"] as? String ?: "m4a", long("rangeStartMs"), long("rangeEndMs"), value["stem"] as? String)
         }
     }
 }

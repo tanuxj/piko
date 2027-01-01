@@ -39,6 +39,7 @@ class _ExportSheetState extends State<ExportSheet> {
   }
 
   late final bool _hasSound = projectHasSound(widget.project);
+  late final List<AudioStem> _stems = stemsWithSound(widget.project);
 
   @override
   void initState() {
@@ -212,6 +213,37 @@ class _ExportSheetState extends State<ExportSheet> {
                   _draft.audioFormat.note,
                   style: const TextStyle(color: pikoMuted, fontSize: 11),
                 ),
+                if (_stems.length >= 2) ...[
+                  const SizedBox(height: 12),
+                  const Text('Files', style: TextStyle(fontSize: 12)),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        key: const ValueKey('export-one-mix'),
+                        label: const Text('One mix'),
+                        selected: !_draft.stems,
+                        onSelected: (_) => setState(
+                          () => _draft = _draft.copyWith(stems: false),
+                        ),
+                      ),
+                      ChoiceChip(
+                        key: const ValueKey('export-stems'),
+                        label: const Text('Stems'),
+                        selected: _draft.stems,
+                        onSelected: (_) => setState(
+                          () => _draft = _draft.copyWith(stems: true),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    _draft.stems
+                        ? 'One file each for ${_stems.map((s) => s.label.toLowerCase()).join(', ')}. They leave out the master effects, so together they add up to the mix before them.'
+                        : 'Everything in one file, with the master effects.',
+                    style: const TextStyle(color: pikoMuted, fontSize: 11),
+                  ),
+                ],
               ],
               const SizedBox(height: 12),
               const Text('Range', style: TextStyle(fontSize: 12)),
@@ -439,12 +471,14 @@ class _ExportSheetState extends State<ExportSheet> {
                 style: const TextStyle(color: pikoLime, fontSize: 12),
               ),
               Text(
-                'About ${_draft.estimatedMegabytes(frame, widget.project.durationMs).toStringAsFixed(1)} MB. Actual size varies with footage.',
+                'About ${_draft.estimatedMegabytes(frame, widget.project.durationMs).toStringAsFixed(1)} MB${_draft.audioOnly && _draft.stems && _stems.length >= 2 ? ' each' : ''}. Actual size varies with footage.',
                 style: const TextStyle(color: pikoMuted, fontSize: 11),
               ),
               const SizedBox(height: 16),
               Text(
-                _draft.audioOnly
+                _draft.audioOnly && _draft.stems && _stems.length >= 2
+                    ? 'Saves ${_stems.length} ${_draft.audioFormat.label} files to Music/Piko. Keep Piko open until they finish.'
+                    : _draft.audioOnly
                     ? 'Saves ${_draft.audioFormat == AudioFormat.wav ? 'a WAV' : 'an M4A'} to Music/Piko. Keep Piko open until it finishes.'
                     : 'Saves an MP4 to Movies/Piko. Keep Piko open until it finishes.',
                 style: const TextStyle(color: pikoMuted, fontSize: 11),
@@ -452,11 +486,21 @@ class _ExportSheetState extends State<ExportSheet> {
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: () {
-                  _draft.validate();
-                  Navigator.pop(context, _draft);
+                  // Stems only make sense with more than one group of sounds.
+                  final out = _draft.audioOnly && _stems.length >= 2
+                      ? _draft
+                      : _draft.copyWith(stems: false);
+                  out.validate();
+                  Navigator.pop(context, out);
                 },
                 icon: const Icon(Icons.file_upload_outlined),
-                label: Text(_draft.audioOnly ? 'Export audio' : 'Export video'),
+                label: Text(
+                  !_draft.audioOnly
+                      ? 'Export video'
+                      : _draft.stems && _stems.length >= 2
+                      ? 'Export ${_stems.length} stems'
+                      : 'Export audio',
+                ),
               ),
             ],
           ),

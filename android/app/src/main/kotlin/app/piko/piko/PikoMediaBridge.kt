@@ -641,13 +641,17 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
         val height = canvas.height
         val clips = requireNotNull(call.argument<List<Map<String, Any?>>>("clips"))
         require(clips.isNotEmpty()) { "There are no clips to export." }
-        val originalVolume = (call.argument<Number>("originalAudioVolume")?.toFloat() ?: 1f)
-        require(originalVolume.isFinite() && originalVolume in 0f..1f) { "Invalid original audio volume." }
+        val askedVolume = (call.argument<Number>("originalAudioVolume")?.toFloat() ?: 1f)
+        require(askedVolume.isFinite() && askedVolume in 0f..1f) { "Invalid original audio volume." }
+        // A stem keeps one group of sounds: the others are left out after the mix is planned, so music
+        // stays ducked under the voice-over even in a music-only stem.
+        val stemOptions = if (audioOnly) options else ExportOptions()
+        val originalVolume = if (stemOptions.hears("clips")) askedVolume else 0f
         val timing = TransitionTimeline.fromClips(clips)
         val overlays = OverlayPlan.readAll(call.argument<Any?>("overlays"), width, height, timing.durationUs)
             .filter { it.visibleUs > 0 && (it.opacity > 0 || it.volume > 0) }
             // An audio-only mix has no use for a layer that makes no sound.
-            .filter { !audioOnly || (it.volume > 0f && hasAudioTrack(ownedFile(it.path))) }
+            .filter { !audioOnly || (stemOptions.hears("layers") && it.volume > 0f && hasAudioTrack(ownedFile(it.path))) }
         val videoDurationMs = timing.durationMs
         val audioTracks = listOf("audioClips", "voiceClips").associateWith {
             AudioSequencePlan.read(call.argument<Any?>(it), videoDurationMs)
@@ -790,6 +794,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
             sequences.add(minOf(position, sequences.size), sequence.build())
         }
         for (track in listOf("audioClips", "voiceClips")) {
+            if (!stemOptions.hears(if (track == "audioClips") "music" else "voice")) continue
             val sounds = audioTracks.getValue(track)
             for (row in AudioSequencePlan.pack(sounds)) {
                 val sequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
@@ -812,7 +817,8 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
             }
         }
         if (audioOnly) require(sequences.any { seq -> seq.editedMediaItems.isNotEmpty() }) {
-            "There is no sound to export. Add music or a voice-over, or use a video clip that has its own sound."
+            if (stemOptions.stem != null) "This part of the mix has no sound."
+            else "There is no sound to export. Add music or a voice-over, or use a video clip that has its own sound."
         }
         val finalEffects = mutableListOf<Effect>(Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT))
         finalEffects.addAll(Adjustments.effects(AdjustmentLayer.listFromMap(call.argument<Any?>("adjustments"))))
@@ -835,7 +841,8 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
         if (!exporting) finalEffects.add(ScopeTap())
         val masterChain = AudioChain.fromMap(call.argument<Any?>("masterAudio"))
         val builder = Composition.Builder(sequences).setEffects(Effects(
-            AudioChain.processors(masterChain, PropTracks(emptyMap()), 0, 1f) +
+            // Stems leave out the master effects, so together they add up to the mix before the master.
+            (if (stemOptions.stem != null) StemFormat.processors() else AudioChain.processors(masterChain, PropTracks(emptyMap()), 0, 1f)) +
                 (if (exporting) emptyList() else listOf(MeterProcessor("master"))), if (audioOnly) emptyList() else finalEffects))
         if (audioOnly) Unit
         else if (overlayRows.isNotEmpty()) builder.setVideoCompositorSettings(PikoOverlayCompositor(overlayRows, timing, width, height,
