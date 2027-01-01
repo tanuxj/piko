@@ -74,7 +74,23 @@ void main() {
         }
       }
       expect(stickerShelfFor('words')!.words, isTrue);
+      expect(stickerShelfFor('social')!.words, isTrue);
       expect(stickerShelfFor('nope'), isNull);
+    });
+
+    test('no sticker sits on two shelves, so its tint rule is clear', () {
+      final seen = <String, String>{};
+      for (final shelf in stickerShelves) {
+        for (final g in shelf.glyphs) {
+          expect(seen[g], isNull, reason: '$g in ${seen[g]} and ${shelf.id}');
+          seen[g] = shelf.id;
+        }
+      }
+      expect(
+        stickerShelves.map((s) => s.id).toSet().length,
+        stickerShelves.length,
+      );
+      expect(seen.length, greaterThan(250));
     });
   });
 

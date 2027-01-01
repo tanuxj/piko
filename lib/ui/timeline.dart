@@ -132,12 +132,18 @@ class ProjectTimeline extends StatefulWidget {
     this.onMoveVideo,
     this.onSelectSticker,
     this.selectedStickerId,
+    this.onStickerDrag,
   });
   final TimelineViewportController? viewport;
 
   /// Tap a sticker tile on its row (null leaves the row read-only).
   final ValueChanged<String>? onSelectSticker;
   final String? selectedStickerId;
+
+  /// Drag the selected sticker tile. kind: 'move', 'left', 'right'; the travel
+  /// is in timeline milliseconds since the drag began.
+  final void Function(String id, String kind, DragPhase, double deltaMs)?
+  onStickerDrag;
   final void Function(String id, int startMs)? onMoveVideo;
 
   /// Tap the ruler flag: add (or remove) a marker at the playhead. Long press opens the list.
@@ -1625,39 +1631,84 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
       child: Stack(
         children: [
           for (var l = 0; l < lanes.length; l++)
-            for (final s in lanes[l])
-              Positioned(
-                left: _x(s.startMs),
-                top: l * _stickerLaneH + 2,
-                height: _stickerLaneH - 4,
-                width: max(28.0, _x(s.endMs - s.startMs)),
-                child: GestureDetector(
-                  key: ValueKey('sticker-tile-${s.id}'),
-                  onTap: widget.enabled && widget.onSelectSticker != null
-                      ? () => widget.onSelectSticker!(s.id)
-                      : null,
-                  child: Container(
-                    alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    decoration: BoxDecoration(
-                      color: pikoOverlayTrack.withValues(alpha: .55),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: s.id == widget.selectedStickerId
-                            ? pikoLime
-                            : Colors.transparent,
-                        width: 1.5,
-                      ),
-                    ),
-                    child: Text(
-                      s.glyph,
-                      maxLines: 1,
-                      overflow: TextOverflow.clip,
-                      style: const TextStyle(fontSize: 12, color: Colors.white),
-                    ),
+            for (final s in lanes[l]) _stickerTile(s, l),
+        ],
+      ),
+    );
+  }
+
+  Widget _stickerTile(Sticker s, int lane) {
+    final drag = widget.enabled ? widget.onStickerDrag : null;
+    final selected = s.id == widget.selectedStickerId;
+    final canDrag = selected && drag != null;
+    void report(String kind, DragPhase phase) =>
+        drag!(s.id, kind, phase, _edgeTravel / _scale * 1000);
+    return Positioned(
+      // Keyed so a tile that changes lane mid-drag keeps its gesture.
+      key: ValueKey('sticker-slot-${s.id}'),
+      left: _x(s.startMs),
+      top: lane * _stickerLaneH + 2,
+      height: _stickerLaneH - 4,
+      width: max(28.0, _x(s.endMs - s.startMs)),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              key: ValueKey('sticker-tile-${s.id}'),
+              onTap: widget.enabled && widget.onSelectSticker != null
+                  ? () => widget.onSelectSticker!(s.id)
+                  : null,
+              onHorizontalDragStart: canDrag
+                  ? (_) {
+                      _edgeTravel = 0;
+                      report('move', DragPhase.start);
+                    }
+                  : null,
+              onHorizontalDragUpdate: canDrag
+                  ? (d) {
+                      _edgeTravel += d.delta.dx;
+                      report('move', DragPhase.update);
+                    }
+                  : null,
+              onHorizontalDragEnd: canDrag
+                  ? (_) => report('move', DragPhase.end)
+                  : null,
+              onHorizontalDragCancel: canDrag
+                  ? () => report('move', DragPhase.end)
+                  : null,
+              child: Container(
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                decoration: BoxDecoration(
+                  color: pikoOverlayTrack.withValues(alpha: .55),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: selected ? pikoLime : Colors.transparent,
+                    width: 1.5,
                   ),
                 ),
+                child: Text(
+                  s.glyph,
+                  maxLines: 1,
+                  overflow: TextOverflow.clip,
+                  style: const TextStyle(fontSize: 12, color: Colors.white),
+                ),
               ),
+            ),
+          ),
+          if (canDrag) ...[
+            _edgeHandle(
+              leading: true,
+              onDrag: (p, d) => drag(s.id, 'left', p, d),
+              label: 'Trim start of sticker',
+            ),
+            _edgeHandle(
+              leading: false,
+              onDrag: (p, d) => drag(s.id, 'right', p, d),
+              label: 'Trim end of sticker',
+            ),
+          ],
         ],
       ),
     );

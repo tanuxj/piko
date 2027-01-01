@@ -30,7 +30,13 @@ class NativeMedia {
   bool get supported => Platform.isAndroid;
   Stream<Map<String, dynamic>> get events => _eventStream;
 
-  Map<String, Object?> projectPayload(PikoProject project) => {
+  /// What the native side needs to build the composition. [proxies] maps an
+  /// asset id to a lighter preview copy; only the preview passes it, so export
+  /// always reads the originals.
+  Map<String, Object?> projectPayload(
+    PikoProject project, {
+    Map<String, String> proxies = const {},
+  }) => {
     'width': project.frame.width,
     'height': project.frame.height,
     'originalAudioVolume': project.originalAudioVolume,
@@ -42,7 +48,7 @@ class NativeMedia {
       for (final layer in project.overlays)
         {
           ...layer.toJson(),
-          'path': project.assetOfOverlay(layer).path,
+          'path': proxies[layer.assetId] ?? project.assetOfOverlay(layer).path,
           'sourceDurationMs': project.assetOfOverlay(layer).durationMs,
           'sourceWidth': project.assetOfOverlay(layer).width,
           'sourceHeight': project.assetOfOverlay(layer).height,
@@ -71,7 +77,7 @@ class NativeMedia {
     'clips': project.clips
         .map(
           (clip) => {
-            'path': project.assetFor(clip).path,
+            'path': proxies[clip.assetId] ?? project.assetFor(clip).path,
             'gapBeforeMs': clip.gapBeforeMs,
             'transitionInMs': project.clips.indexOf(clip) == 0
                 ? 0
@@ -238,6 +244,7 @@ class NativeMedia {
     int positionMs, {
     PreviewQuality quality = PreviewQuality.clear,
     String? positioningOverlayId,
+    Map<String, String> proxies = const {},
   }) {
     loadRequestId = ++_nextLoadId;
     final requestId = loadRequestId;
@@ -246,7 +253,7 @@ class NativeMedia {
       await cancelWaveforms();
       if (requestId != loadRequestId) return;
       await _channel.invokeMethod<void>('load', {
-        ...projectPayload(project),
+        ...projectPayload(project, proxies: proxies),
         'positionMs': positionMs,
         'previewQuality': quality.name,
         'positioningOverlayId': positioningOverlayId,
@@ -355,6 +362,20 @@ class NativeMedia {
       rethrow;
     }
   }
+
+  /// Makes the lighter preview copy of [source] at [target] (see [Proxies]).
+  /// Progress arrives as `{'type': 'proxy', 'progress': 0..1}` events.
+  /// Throws a [PlatformException] with code `CANCELLED` after [cancelProxy].
+  Future<void> makeProxy({required MediaAsset source, required File target}) =>
+      _ordered<void>(() async {
+        await cancelWaveforms();
+        await _channel.invokeMethod<void>('makeProxy', {
+          'path': source.path,
+          'targetPath': target.path,
+        });
+      });
+
+  Future<void> cancelProxy() => _channel.invokeMethod<void>('cancelProxy');
 
   /// Plays a short sound file (inside Piko's storage) on its own, for the sound library's preview button.
   Future<void> previewSound(String path) =>

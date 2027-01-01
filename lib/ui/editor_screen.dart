@@ -10,6 +10,7 @@ import '../application/editor_controller.dart';
 import '../data/project_repository.dart';
 import '../domain/project.dart';
 import '../media/native_media.dart';
+import '../media/proxies.dart';
 import '../media/preview_scrubber.dart';
 import '../media/waveforms.dart';
 import '../domain/export_options.dart';
@@ -33,6 +34,7 @@ import 'kit.dart';
 import 'studio_components.dart';
 import 'studio_workspace.dart';
 import 'panels.dart';
+import 'preview_copies_sheet.dart';
 import 'audio_fx_panel.dart';
 import 'composite_panel.dart';
 import 'canvas_layer.dart';
@@ -305,6 +307,7 @@ class _EditorScreenState extends State<EditorScreen>
         _positionMs,
         quality: _previewQuality,
         positioningOverlayId: _positionOverlay ? _selOverlayId : null,
+        proxies: Proxies.existing(revision, _projectDirectory),
       );
       final requestId = _media.loadRequestId;
       load.catchError((Object error) {
@@ -385,6 +388,114 @@ class _EditorScreenState extends State<EditorScreen>
       _transportCommands--;
     }
     if (!play && mounted) _syncPositioning();
+  }
+
+  Directory get _projectDirectory =>
+      widget.repository.directoryFor(_editor.project.id);
+
+  /// Makes lighter preview copies of the big videos, or removes them.
+  Future<void> _previewCopies() async {
+    await _run(_media.pause);
+    if (!mounted) return;
+    final dir = _projectDirectory;
+    final all = Proxies.candidates(_editor.project);
+    final made = Proxies.existing(_editor.project, dir);
+    final missing = [
+      for (final a in all)
+        if (!made.containsKey(a.id)) a,
+    ];
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => PreviewCopiesSheet(
+        bigVideos: all.length,
+        made: made.length,
+        bytesOnDisk: Proxies.sizeOnDisk(dir),
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'remove') {
+      final freed = await Proxies.removeAll(dir);
+      if (!mounted) return;
+      _loaded = null;
+      _onEdit();
+      showMessage(
+        context,
+        'Preview copies removed (${formatBytes(freed)} freed). The preview plays the originals.',
+      );
+      return;
+    }
+    if (missing.isEmpty) return;
+    final progress = ValueNotifier<(int, double)>((0, 0));
+    final sub = _media.events
+        .where((e) => e['type'] == 'proxy')
+        .listen(
+          (e) => progress.value = (
+            progress.value.$1,
+            (e['progress'] as num).toDouble(),
+          ),
+        );
+    var cancelled = false;
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialog) => ValueListenableBuilder<(int, double)>(
+          valueListenable: progress,
+          builder: (_, v, _) => AlertDialog(
+            title: const Text('Making preview copies'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Video ${v.$1 + 1} of ${missing.length}'),
+                const SizedBox(height: sp12),
+                LinearProgressIndicator(value: v.$2 <= 0 ? null : v.$2),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  cancelled = true;
+                  _media.cancelProxy();
+                },
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    var done = 0;
+    String? failure;
+    try {
+      for (final asset in missing) {
+        if (cancelled) break;
+        progress.value = (done, 0);
+        await _media.makeProxy(
+          source: asset,
+          target: Proxies.fileFor(dir, asset.id),
+        );
+        done++;
+      }
+    } catch (error) {
+      if (!cancelled) failure = _plain(error);
+    } finally {
+      await sub.cancel();
+      if (mounted) Navigator.of(context, rootNavigator: true).pop();
+      progress.dispose();
+    }
+    if (!mounted) return;
+    _loaded = null;
+    _onEdit();
+    showMessage(
+      context,
+      failure != null
+          ? 'A preview copy could not be made: $failure'
+          : cancelled
+          ? 'Stopped. $done of ${missing.length} preview copies made.'
+          : 'Preview copies ready. Editing uses them; export still uses your originals.',
+    );
   }
 
   void _setPreviewQuality(PreviewQuality quality) {
@@ -581,20 +692,20 @@ class _EditorScreenState extends State<EditorScreen>
     }
   }
 
-  /// Swaps the video of the selected layer for another one, keeping its place and look.
+  /// Swaps the video or picture of the selected layer for another one, keeping its place and look.
   Future<void> _replaceOverlay() async {
     final id = _selOverlayId;
     if (id == null) return;
     setState(() => _importing = true);
     try {
       await _media.pause();
-      final files = await FilePicker.pickFiles(type: FileType.video);
+      final files = await FilePicker.pickFiles(type: FileType.media);
       if (files.isEmpty || !mounted) return;
       final file = files.first;
       if (file.path == null) {
         throw StateError('This file is not available on the device.');
       }
-      final asset = await _media.importVideo(
+      final asset = await _media.importVisual(
         sourcePath: file.path!,
         name: file.name,
         projectDirectory: widget.repository.directoryFor(_editor.project.id),
@@ -603,7 +714,9 @@ class _EditorScreenState extends State<EditorScreen>
       if (!_editor.replaceOverlayAsset(id, asset)) {
         showMessage(
           context,
-          'That video does not fit here. Try a longer one or free the space after this layer.',
+          asset.kind == MediaKind.image
+              ? 'That picture does not fit here. Free the space after this layer.'
+              : 'That video does not fit here. Try a longer one or free the space after this layer.',
         );
       }
       await _editor.flush();
@@ -1818,6 +1931,30 @@ class _EditorScreenState extends State<EditorScreen>
     }
   }
 
+  Sticker? _stickerBase;
+  void _onStickerDrag(String id, String kind, DragPhase phase, double deltaMs) {
+    if (phase == DragPhase.start) {
+      _stickerBase = _editor.project.stickers
+          .where((s) => s.id == id)
+          .firstOrNull;
+      if (_stickerBase != null) _gestureBegin();
+      return;
+    }
+    final base = _stickerBase;
+    if (base == null) return;
+    _editor.dragSticker(base, kind, deltaMs.round());
+    if (phase == DragPhase.end) {
+      _gestureEnd();
+      _stickerBase = null;
+      _flushReload();
+      final s = _editor.project.stickers.where((s) => s.id == id).firstOrNull;
+      if (s != null) {
+        // Show the frame at the edge that moved.
+        _seekTo(kind == 'right' ? max(s.startMs, s.endMs - 1) : s.startMs);
+      }
+    }
+  }
+
   void _onTitleEdge(String id, bool leading, DragPhase phase, double deltaMs) {
     final p = _editor.project;
     final clip = p.clips.where((c) => c.id == id).firstOrNull;
@@ -2412,6 +2549,7 @@ class _EditorScreenState extends State<EditorScreen>
                               _stickerSel.value = id;
                               _seekTo(min(s.startMs + 600, s.endMs - 1));
                             },
+                            onStickerDrag: _onStickerDrag,
                             onSelectSound: (voice, id) => _select(
                               TimelineSelection.sound,
                               id: id,
@@ -3017,9 +3155,10 @@ class _EditorScreenState extends State<EditorScreen>
           icon: Icons.skip_next_rounded,
           onPressed: ready ? () => _seekTo(_positionMs + 34) : null,
         ),
-        PopupMenuButton<PreviewQuality>(
+        PopupMenuButton<Object>(
           tooltip: 'Aspect ratio and preview quality',
-          onSelected: _setPreviewQuality,
+          onSelected: (v) =>
+              v is PreviewQuality ? _setPreviewQuality(v) : _previewCopies(),
           enabled: ready,
           itemBuilder: (_) => const [
             PopupMenuItem(
@@ -3029,6 +3168,12 @@ class _EditorScreenState extends State<EditorScreen>
             PopupMenuItem(
               value: PreviewQuality.clear,
               child: Text('Clear preview'),
+            ),
+            PopupMenuDivider(),
+            PopupMenuItem(
+              key: ValueKey('preview-copies'),
+              value: 'copies',
+              child: Text('Preview copies…'),
             ),
           ],
           child: Container(

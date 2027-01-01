@@ -70,6 +70,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
     private val speechWorker = Executors.newSingleThreadExecutor()
     private val synth = SpeechSynth(activity)
     private val speechCancel = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val proxyCancel = java.util.concurrent.atomic.AtomicBoolean(false)
     private val waveforms=WaveformService(activity.cacheDir)
     private var sink: EventChannel.EventSink? = null
     private var player: CompositionPlayer? = null
@@ -314,6 +315,25 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
                         } catch (error: Exception) {
                             target.delete()
                             handler.post { if (!disposed) result.error("REVERSE_ERROR", error.message ?: "The clip could not be reversed.", null) }
+                        }
+                    }
+                }
+                "cancelProxy" -> { proxyCancel.set(true); result.success(null) }
+                "makeProxy" -> {
+                    check(exportResult == null) { "Finish export before making preview copies." }
+                    val source = ownedFile(requireNotNull(call.argument<String>("path")))
+                    val target = ownedFile(requireNotNull(call.argument<String>("targetPath")))
+                    proxyCancel.set(false)
+                    worker.execute {
+                        try {
+                            ProxyMaker.make(activity, source, target, proxyCancel) { p ->
+                                handler.post { emit(mapOf("type" to "proxy", "progress" to p.toDouble())) }
+                            }
+                            handler.post { if (!disposed) result.success(null) else target.delete() }
+                        } catch (error: ProxyMaker.CancelledException) {
+                            handler.post { if (!disposed) result.error("CANCELLED", "Cancelled.", null) }
+                        } catch (error: Exception) {
+                            handler.post { if (!disposed) result.error("PROXY_ERROR", error.message ?: "The preview copy could not be made.", null) }
                         }
                     }
                 }
@@ -1051,6 +1071,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
             finally {
                 worker.shutdown()
                 speechCancel.set(true)
+                proxyCancel.set(true)
                 speechWorker.shutdown()
                 handler.post { synth.shutdown() }
                 exportThread.quitSafely()

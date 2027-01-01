@@ -456,20 +456,22 @@ class EditorController extends ChangeNotifier {
     return project.overlayById(copy.id);
   }
 
-  /// Swaps the video of a layer, keeping its place, size and animation.
+  /// Swaps the video or picture of a layer, keeping its place, size and
+  /// animation. A video plays from its start for as long as it fits; a
+  /// picture keeps the layer's current length.
   bool replaceOverlayAsset(String id, MediaAsset asset) {
     final layer = project.overlayById(id);
-    if (layer == null || asset.kind != MediaKind.video) return false;
+    if (layer == null || asset.kind == MediaKind.audio) return false;
     if (project.assets.any((a) => a.id == asset.id)) return false;
     final aspect = project.frame.width / project.frame.height;
     final sourceAspect = asset.width / asset.height;
     final room = _overlaySpans(layer.track, except: id)
         .where((s) => s.$1 >= layer.startMs)
         .fold<int?>(null, (m, s) => m == null ? s.$1 : min(m, s.$1));
-    final length = min(
-      asset.durationMs,
-      room == null ? asset.durationMs : room - layer.startMs,
-    );
+    final wanted = asset.kind == MediaKind.image
+        ? min(layer.durationMs, asset.durationMs)
+        : asset.durationMs;
+    final length = min(wanted, room == null ? wanted : room - layer.startMs);
     if (length < 100) return false;
     final next = layer
         .copyWith(sourceInMs: 0, sourceOutMs: length)
@@ -1695,6 +1697,34 @@ class EditorController extends ChangeNotifier {
       ),
     );
     return true;
+  }
+
+  /// Moves or trims a sticker from where it was when a timeline drag began.
+  /// [kind] is 'move', 'left' or 'right'; [deltaMs] is the finger travel.
+  /// The result stays inside the project and at least [Sticker.minDurationMs] long.
+  bool dragSticker(Sticker base, String kind, int deltaMs) {
+    final end = project.durationMs;
+    final len = base.endMs - base.startMs;
+    final (int start, int stop) = switch (kind) {
+      'left' => (
+        (base.startMs + deltaMs)
+            .clamp(0, base.endMs - Sticker.minDurationMs)
+            .toInt(),
+        base.endMs,
+      ),
+      'right' => (
+        base.startMs,
+        (base.endMs + deltaMs)
+            .clamp(base.startMs + Sticker.minDurationMs, max(end, base.endMs))
+            .toInt(),
+      ),
+      'move' => () {
+        final s = (base.startMs + deltaMs).clamp(0, max(0, end - len)).toInt();
+        return (s, s + len);
+      }(),
+      _ => throw ArgumentError.value(kind, 'kind'),
+    };
+    return updateSticker(base.copyWith(startMs: start, endMs: stop));
   }
 
   void removeSticker(String id) {

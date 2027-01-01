@@ -85,6 +85,48 @@ void main() {
       );
       expect(() => editor.addOverlay(sound, 0), throwsArgumentError);
     });
+
+    test('Replace swaps in a picture and keeps the layer length', () {
+      final editor = make();
+      final layer = editor.addOverlay(photo('p1'), 1000);
+      editor.updateOverlay(layer.copyWith(sourceOutMs: 2500));
+      expect(editor.replaceOverlayAsset(layer.id, photo('p2', w: 800)), isTrue);
+      final next = editor.project.overlays.single;
+      expect(next.id, layer.id);
+      expect(next.assetId, 'p2');
+      expect(next.startMs, 1000);
+      expect(next.durationMs, 2500);
+      editor.project.validate();
+    });
+
+    test('Replace puts a video over a picture layer, and refuses sound', () {
+      final editor = make();
+      final layer = editor.addOverlay(photo('p1'), 0);
+      final video = MediaAsset(
+        id: 'v9',
+        name: 'v9.mp4',
+        path: '/owned/v9.mp4',
+        durationMs: 6000,
+        width: 1920,
+        height: 1080,
+        kind: MediaKind.video,
+      );
+      expect(editor.replaceOverlayAsset(layer.id, video), isTrue);
+      final next = editor.project.overlays.single;
+      expect(editor.project.assetOfOverlay(next).kind, MediaKind.video);
+      expect(next.durationMs, lessThanOrEqualTo(6000));
+      editor.project.validate();
+      final sound = MediaAsset(
+        id: 's2',
+        name: 's2.m4a',
+        path: '/owned/s2.m4a',
+        durationMs: 3000,
+        width: 0,
+        height: 0,
+        kind: MediaKind.audio,
+      );
+      expect(editor.replaceOverlayAsset(layer.id, sound), isFalse);
+    });
   });
 
   test('Ken Burns on a photo clip stays inside the four seconds shown', () {
