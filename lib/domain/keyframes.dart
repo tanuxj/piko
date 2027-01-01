@@ -101,6 +101,11 @@ const animProps = <AnimProp>[
   AnimProp('opacity', 'Opacity', 0, 1, 1, ''),
 ];
 
+/// What a text, sticker or overlay layer can animate. Values are absolute: position is the item's
+/// centre (text: its anchor) from -1 to 1 across the frame, scale multiplies its size, rotation is
+/// clockwise degrees, opacity 0..1.
+const itemAnimPropIds = {'x', 'y', 'scale', 'rotation', 'opacity'};
+
 /// Audio automation: a gain multiplier on the clip volume, and stereo position.
 const audioAnimProps = <AnimProp>[
   AnimProp('volume', 'Volume', 0, 2, 1, '×'),
@@ -311,6 +316,16 @@ class ClipAnim {
     }
   }
 
+  /// Every key of [prop] moved by [delta], kept inside [lo]..[hi]. Used when an item is nudged as a whole.
+  ClipAnim offset(String prop, double delta, double lo, double hi) {
+    final k = keys(prop);
+    if (k.isEmpty || delta == 0) return this;
+    return withTrack(prop, [
+      for (final e in k)
+        e.copyWith(value: (e.value + delta).clamp(lo, hi).toDouble()),
+    ]);
+  }
+
   ClipAnim withTrack(String prop, List<Keyframe> keys) {
     final next = {...tracks};
     if (keys.isEmpty) {
@@ -332,6 +347,14 @@ class ClipAnim {
       k.sort((a, b) => a.ms.compareTo(b.ms));
     }
     return withTrack(prop, k);
+  }
+
+  /// Checks an item's animation (text, sticker, overlay layer): only position, scale, rotation and opacity.
+  void validateItem() {
+    if (tracks.keys.any((k) => !itemAnimPropIds.contains(k))) {
+      throw const FormatException('Unknown animated property.');
+    }
+    validate();
   }
 
   void validate() {

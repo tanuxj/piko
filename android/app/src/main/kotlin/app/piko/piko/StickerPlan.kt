@@ -41,7 +41,9 @@ object StickerPlan {
                 animInMs = 350, animOutMs = 250, easing = if (anim == "pop") "overshoot" else "easeOut",
                 weight = if (label) 900 else null, strokeWidth = if (label) 6f else 0f,
             )
-            specs.add(TitleSpec(TitleWindow(a, b), glyph, size, x, y, "white", label, false, look, emptyList(), rotation, centered = true))
+            val keys = PropTracks.forItem(m["keys"])
+            specs.add(TitleSpec(TitleWindow(a, b), glyph, size, x, y, "white", label, false, look, emptyList(), rotation, centered = true,
+                keys = keys, keyMs = if (keys.isEmpty) null else { t -> (t - a) / 1000.0 }))
         }
         val rows = ArrayList<MutableList<TitleSpec>>()
         for (spec in specs.sortedBy { it.window.startUs }) {

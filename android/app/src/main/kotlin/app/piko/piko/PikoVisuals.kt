@@ -111,7 +111,11 @@ data class TitleSpec(val window: TitleWindow, val text: String, val size: Float,
     val x: Float, val y: Float, val color: String, val bold: Boolean, val background: Boolean,
     val look: TitleLook = TitleLook.DEFAULT, val marks: List<WordMark> = emptyList(), val rotation: Float = 0f,
     /** True for stickers: x and y are the centre of the item (-1..1 across the frame), not an edge-hugging anchor. */
-    val centered: Boolean = false)
+    val centered: Boolean = false,
+    /** Keyframes for x, y, scale, rotation and opacity; [keyMs] turns composition time into their time base. */
+    val keys: PropTracks = PropTracks.NONE, val keyMs: ((Long) -> Double)? = null) {
+    init { require(keys.isEmpty || keyMs != null) { "Keyframes need a clock." } }
+}
 
 /** Words [from] until [to] (indexes of the whitespace-separated words) drawn in [argb]; alpha 0 hides them. */
 data class WordMark(val from: Int, val to: Int, val argb: Int)
@@ -350,18 +354,28 @@ class PikoTitleOverlay(private val specs: List<TitleSpec>, width: Int, height: I
         val index = timing.activeAt(presentationTimeUs)
         if (index < 0) return hidden
         val spec = specs[index]
-        if (spec.look.plain) return plainSettings[index]
+        val keyed = !spec.keys.isEmpty
+        if (spec.look.plain && !keyed) return plainSettings[index]
         val pose = poseAt(index, presentationTimeUs)
+        var x = spec.x; var y = spec.y; var rotation = spec.rotation; var scale = pose.scale; var alpha = pose.alpha
+        if (keyed) {
+            val ms = spec.keyMs!!(presentationTimeUs)
+            x = spec.keys.at("x", ms, x).coerceIn(-1f, 1f)
+            y = spec.keys.at("y", ms, y).coerceIn(-1f, 1f)
+            rotation = spec.keys.at("rotation", ms, rotation)
+            scale *= spec.keys.at("scale", ms, 1f)
+            alpha *= spec.keys.at("opacity", ms, 1f)
+        }
         return StaticOverlaySettings.Builder()
-            .setBackgroundFrameAnchor((anchorX(spec) + pose.dx * 2f).coerceIn(-1f, 1f), (anchorY(spec) - pose.dy * 2f).coerceIn(-1f, 1f))
-            .setOverlayFrameAnchor(if (spec.centered) 0f else spec.x, if (spec.centered) 0f else -spec.y)
-            .setScale(pose.scale, pose.scale)
-            .setRotationDegrees(-spec.rotation)
-            .setAlphaScale(pose.alpha.coerceIn(0f, 1f)).build()
+            .setBackgroundFrameAnchor((anchorX(spec, x) + pose.dx * 2f).coerceIn(-1f, 1f), (anchorY(spec, y) - pose.dy * 2f).coerceIn(-1f, 1f))
+            .setOverlayFrameAnchor(if (spec.centered) 0f else x, if (spec.centered) 0f else -y)
+            .setScale(scale, scale)
+            .setRotationDegrees(-rotation)
+            .setAlphaScale(alpha.coerceIn(0f, 1f)).build()
     }
 
-    private fun anchorX(spec: TitleSpec) = if (spec.centered) spec.x else spec.x * 0.9f
-    private fun anchorY(spec: TitleSpec) = if (spec.centered) -spec.y else -spec.y * 0.9f
+    private fun anchorX(spec: TitleSpec, x: Float = spec.x) = if (spec.centered) x else x * 0.9f
+    private fun anchorY(spec: TitleSpec, y: Float = spec.y) = if (spec.centered) -y else -y * 0.9f
 
     private val plainSettings = specs.map {
         StaticOverlaySettings.Builder().setBackgroundFrameAnchor(anchorX(it), anchorY(it))

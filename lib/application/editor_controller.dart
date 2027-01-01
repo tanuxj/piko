@@ -578,6 +578,26 @@ class EditorController extends ChangeNotifier {
   /// The longest part of a clip that can be reversed in one go (matches ClipReverser.MAX_MS).
   static const maxReverseMs = 60000;
 
+  /// A clip's title moved onto new footage: [map] turns an old source time into the new one (it may run
+  /// backwards), [keys] moves its keyframes the same way. Null when nothing of the title is left.
+  ClipTitle? _titleOnNewSource(
+    ClipTitle? title,
+    int lengthMs,
+    int Function(int) map,
+    ClipAnim Function(ClipAnim) keys,
+  ) {
+    if (title == null) return null;
+    final a = map(title.sourceInMs), b = map(title.sourceOutMs);
+    final lo = min(a, b).clamp(0, lengthMs).toInt();
+    final hi = max(a, b).clamp(0, lengthMs).toInt();
+    if (hi - lo < 100) return null;
+    return title.copyWith(
+      sourceInMs: lo,
+      sourceOutMs: hi,
+      keys: keys(title.keys),
+    );
+  }
+
   /// Why the clip cannot be reversed, or null when it can.
   String? reverseProblem(TimelineClip clip) {
     if (project.assetFor(clip).kind != MediaKind.video) {
@@ -607,11 +627,19 @@ class EditorController extends ChangeNotifier {
     if ((reversed.durationMs - length).abs() > 500) {
       throw ArgumentError('The reversed video has the wrong length.');
     }
+    final title = _titleOnNewSource(
+      clip.title,
+      min(length, reversed.durationMs),
+      (ms) => clip.sourceOutMs - ms,
+      (keys) => keys.mirrored(clip.sourceOutMs),
+    );
     final next = clip.copyWith(
       assetId: reversed.id,
       sourceInMs: 0,
       sourceOutMs: min(length, reversed.durationMs),
       anim: clip.anim.mirrored(clip.sourceOutMs),
+      title: title,
+      removeTitle: title == null,
     );
     _commit(
       project.copyWith(
@@ -641,11 +669,19 @@ class EditorController extends ChangeNotifier {
     }
     final length = min(clip.sourceDurationMs, asset.durationMs);
     if (length < 100) throw ArgumentError('That file is too short to use.');
+    final title = _titleOnNewSource(
+      clip.title,
+      length,
+      (ms) => ms - clip.sourceInMs,
+      (keys) => keys.shifted(-clip.sourceInMs),
+    );
     final next = clip.copyWith(
       assetId: asset.id,
       sourceInMs: 0,
       sourceOutMs: length,
       anim: clip.anim.shifted(-clip.sourceInMs),
+      title: title,
+      removeTitle: title == null,
       clearCompound: true,
     );
     _commit(
@@ -1749,7 +1785,11 @@ class EditorController extends ChangeNotifier {
       }(),
       _ => throw ArgumentError.value(kind, 'kind'),
     };
-    return updateSticker(base.copyWith(startMs: start, endMs: stop));
+    return updateSticker(
+      kind == 'left'
+          ? base.trimmedStart(start)
+          : base.copyWith(startMs: start, endMs: stop),
+    );
   }
 
   void removeSticker(String id) {
@@ -1780,6 +1820,7 @@ class EditorController extends ChangeNotifier {
       colorArgb: s.colorArgb,
       anim: s.anim,
       label: s.label,
+      keys: s.keys.offset('x', .15, -1, 1).offset('y', .1, -1, 1),
     );
     _commit(project.copyWith(stickers: [...project.stickers, copy]));
     return copy;

@@ -1991,7 +1991,7 @@ const _textColors = <(String, int)>[
   ('Purple', 0xFFB18CFF),
 ];
 
-enum TextTab { text, templates, font, style, color, animate, time }
+enum TextTab { text, templates, font, style, color, animate, keyframes, time }
 
 class TextPanel extends StatefulWidget {
   const TextPanel({
@@ -1999,10 +1999,14 @@ class TextPanel extends StatefulWidget {
     required this.editor,
     required this.clip,
     this.initialTab = TextTab.text,
+    this.keyframes,
   });
   final EditorController editor;
   final TimelineClip clip;
   final TextTab initialTab;
+
+  /// The Keyframes tab's content (null hides the tab).
+  final Widget? keyframes;
   @override
   State<TextPanel> createState() => _TextPanelState();
 }
@@ -2051,6 +2055,7 @@ class _TextPanelState extends State<TextPanel> {
       TextTab.style: 'Style',
       TextTab.color: 'Color',
       TextTab.animate: 'Animation',
+      if (widget.keyframes != null) TextTab.keyframes: 'Keyframes',
       TextTab.time: 'Duration',
     };
     Widget body() => switch (_tab) {
@@ -2359,6 +2364,7 @@ class _TextPanelState extends State<TextPanel> {
           ),
         ],
       ),
+      TextTab.keyframes => widget.keyframes ?? const SizedBox.shrink(),
       TextTab.time => _TextTime(
         editor: widget.editor,
         clip: widget.clip,
@@ -2371,7 +2377,7 @@ class _TextPanelState extends State<TextPanel> {
       children: [
         ChipStrip(
           children: [
-            for (final t in TextTab.values)
+            for (final t in TextTab.values.where(labels.containsKey))
               PickChip(
                 label: labels[t]!,
                 selected: t == _tab,
@@ -2553,10 +2559,14 @@ class OverlayPanel extends StatefulWidget {
     required this.frameAspect,
     required this.sourceAspect,
     this.initialTab = 0,
+    this.keyframes,
   });
   final int initialTab;
   final EditorController editor;
   final VideoOverlay overlay;
+
+  /// The Keyframes tab's content (null hides the tab).
+  final Widget? keyframes;
   final double frameAspect, sourceAspect;
   @override
   State<OverlayPanel> createState() => _OverlayPanelState();
@@ -2569,7 +2579,7 @@ class _OverlayPanelState extends State<OverlayPanel> {
     final o = widget.overlay;
     void set(VideoOverlay v) => widget.editor.updateOverlay(v);
     final max = VideoOverlay.maxWidth(widget.frameAspect, widget.sourceAspect);
-    const tabs = [
+    const baseTabs = [
       'Opacity',
       'Size',
       'Animation',
@@ -2577,6 +2587,7 @@ class _OverlayPanelState extends State<OverlayPanel> {
       'Green screen',
       'Mask',
     ];
+    final tabs = [...baseTabs, if (widget.keyframes != null) 'Keyframes'];
     final anim = o.animation;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2687,6 +2698,7 @@ class _OverlayPanelState extends State<OverlayPanel> {
             onChanged: (m) => set(o.copyWith(mask: m, clearMask: m == null)),
             hint: 'The overlay mask is fixed for the whole clip.',
           ),
+        if (_tab == 6 && widget.keyframes != null) widget.keyframes!,
       ],
     );
   }

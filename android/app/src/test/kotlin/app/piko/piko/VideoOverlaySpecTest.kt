@@ -44,4 +44,37 @@ class VideoOverlaySpecTest {
         assertEquals(false,VideoOverlaySpec.read(fixture()+("kind" to "video"),1920,1080,8000000)!!.image)
         assertThrows(IllegalArgumentException::class.java) { VideoOverlaySpec.read(fixture()+("kind" to "audio"),1920,1080,8000000) }
     }
+    @Test fun keyframesMoveScaleTurnAndFadeTheLayerInSourceTime() {
+        // Source 500..3500 ms plays from 2000 ms on the timeline; keys are in source ms.
+        val keys=mapOf("x" to listOf(mapOf("ms" to 500,"v" to -.5),mapOf("ms" to 1500,"v" to .5)),
+            "scale" to listOf(mapOf("ms" to 500,"v" to 1.0),mapOf("ms" to 1500,"v" to 2.0)),
+            "rotation" to listOf(mapOf("ms" to 1500,"v" to 90.0)),
+            "opacity" to listOf(mapOf("ms" to 500,"v" to 0.0),mapOf("ms" to 1500,"v" to 1.0)))
+        val s=VideoOverlaySpec.read(fixture()+("keys" to keys),1920,1080,8000000)!!
+        val start=s.pose(2_000_000)
+        assertEquals(-.5,2*(start.x+start.width/2)-1,1e-6)
+        assertEquals(.35,start.width,1e-6)
+        assertEquals(0.0,start.alpha,1e-6)
+        val mid=s.pose(2_500_000) // source 1000: halfway
+        assertEquals(0.0,2*(mid.x+mid.width/2)-1,1e-6)
+        assertEquals(.35*1.5,mid.width,1e-6)
+        assertEquals(.5,mid.alpha,1e-6)
+        assertEquals(90.0,mid.rotation,1e-6)
+        // The vertical centre stays where the layer rests: y .1 plus half its height.
+        assertEquals(2*(.1+s.height/2)-1,2*(mid.y+mid.height/2)-1,1e-5)
+        val end=s.pose(3_400_000)
+        assertEquals(.5,2*(end.x+end.width/2)-1,1e-6)
+        assertEquals(1.0,end.alpha,1e-6)
+    }
+    @Test fun layersWithoutKeysKeepTheirOldPose() {
+        val s=VideoOverlaySpec.read(fixture(),1920,1080,8000000)!!
+        val p=s.pose(2_500_000)
+        assertEquals(.6,p.x,1e-6); assertEquals(.1,p.y,1e-6); assertEquals(0.0,p.rotation,0.0)
+    }
+    @Test fun layerKeysMayOnlyAnimateItemProperties() {
+        val bad=mapOf("mask.x" to listOf(mapOf("ms" to 0,"v" to .5)))
+        assertThrows(IllegalArgumentException::class.java) { VideoOverlaySpec.read(fixture()+("keys" to bad),1920,1080,8000000) }
+        val outOfRange=mapOf("opacity" to listOf(mapOf("ms" to 0,"v" to 2.0)))
+        assertThrows(IllegalArgumentException::class.java) { VideoOverlaySpec.read(fixture()+("keys" to outOfRange),1920,1080,8000000) }
+    }
 }

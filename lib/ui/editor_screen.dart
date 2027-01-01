@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../application/editor_controller.dart';
 import '../data/project_repository.dart';
+import '../domain/item_keys.dart';
 import '../domain/project.dart';
 import '../media/native_media.dart';
 import '../media/proxies.dart';
@@ -2221,7 +2222,9 @@ class _EditorScreenState extends State<EditorScreen>
     if (clip == null) return;
     double cl(double v) => v.clamp(-1.0, 1.0).toDouble();
     double cz(double v) => v.clamp(.5, 3.0).toDouble();
-    if (_tool == Tool.keyframes) {
+    final keyed = const ['x', 'y', 'scale'].any(clip.anim.animated);
+    if (_tool == Tool.keyframes || (_tool == Tool.transform && keyed)) {
+      // Once a clip's position or size is keyed, dragging it adds keys instead of moving its rest.
       _poseToKeyframes(clip, dx, dy, zoomFactor);
     } else if (_tool == Tool.motion) {
       final motion = clip.transform.motion;
@@ -2248,6 +2251,152 @@ class _EditorScreenState extends State<EditorScreen>
         ),
       );
     }
+  }
+
+  /// What the ◆ button keys at playhead [ms]: the sticker being edited, the selected overlay layer,
+  /// the selected text, or the selected clip. Null when nothing keyable is under the playhead.
+  _QuickKey? _quickKeyFor(int ms) {
+    final p = _editor.project;
+    Map<String, double> now(ClipAnim k, int t, Map<String, double> rest) => {
+      for (final e in rest.entries) e.key: k.valueAt(e.key, t.toDouble(), e.value),
+    };
+    if (_tool == Tool.stickers) {
+      final s = p.stickers.where((s) => s.id == _stickerSel.value).firstOrNull;
+      if (s == null || ms < s.startMs || ms > s.endMs) return null;
+      final local = ms - s.startMs;
+      return _QuickKey(
+        'sticker',
+        s.keys,
+        local,
+        now(s.keys, local, {
+          'x': s.x,
+          'y': s.y,
+          'scale': 1,
+          'rotation': s.rotation.toDouble(),
+          'opacity': 1,
+        }),
+        (k) => _editor.updateSticker(s.copyWith(keys: k)),
+      );
+    }
+    if (_sel == TimelineSelection.overlay) {
+      final o = p.overlayById(_selOverlayId ?? '');
+      if (o == null || ms < o.startMs || ms >= o.startMs + o.visibleMs(p.durationMs)) {
+        return null;
+      }
+      final asset = p.assetOfOverlay(o);
+      final pa = p.frame.width / p.frame.height;
+      final sa = asset.width / max(1, asset.height);
+      final src = o.sourceInMs + ms - o.startMs;
+      return _QuickKey(
+        'layer',
+        o.keys,
+        src,
+        now(o.keys, src, {
+          'x': o.centerX(),
+          'y': o.centerY(pa, sa),
+          'scale': 1,
+          'rotation': 0,
+          'opacity': o.opacity,
+        }),
+        (k) => _editor.updateOverlay(o.copyWith(keys: k)),
+      );
+    }
+    final clip = _editor.selected;
+    if (clip == null) return null;
+    final (a, b) = _visibleSpan(clip.id);
+    if (ms < a || ms > b) return null;
+    final src = _sourceMsAtPlayhead(clip);
+    final title = clip.title;
+    if ((_tool == Tool.text || _sel == TimelineSelection.text) && title != null) {
+      if (src < title.sourceInMs || src > title.sourceOutMs) return null;
+      return _QuickKey(
+        'text',
+        title.keys,
+        src,
+        now(title.keys, src, {
+          'x': title.x,
+          'y': title.y,
+          'scale': 1,
+          'rotation': 0,
+          'opacity': 1,
+        }),
+        (k) => _editor.updateTitle(clip.id, title.copyWith(keys: k)),
+      );
+    }
+    if (_sel != TimelineSelection.clip && _tool == null) return null;
+    final t = clip.transform;
+    final pose = t.motion?.at(src);
+    return _QuickKey(
+      'clip',
+      clip.anim,
+      src,
+      now(clip.anim, src, {
+        'x': pose?.x ?? t.x,
+        'y': pose?.y ?? t.y,
+        'scale': pose?.zoom ?? t.zoom,
+        'rotation': 0,
+        'opacity': 1,
+      }),
+      (k) => _editor.updateAnim(clip.id, k),
+    );
+  }
+
+  /// ◆ under the preview: pins the selected item's position, size, turn and opacity at the playhead
+  /// (or removes those keys when it is already on one). After that, dragging the item at another
+  /// moment adds a key there, so animating is: ◆, move the playhead, drag.
+  Widget _quickKeyButton(bool ready) => ValueListenableBuilder<int>(
+    valueListenable: _positionNotifier,
+    builder: (_, ms, _) {
+      final q = _quickKeyFor(ms);
+      final on =
+          q != null && q.now.keys.any((p) => q.keys.indexAt(p, q.ms) != null);
+      return PikoIconButton(
+        key: const ValueKey('quick-key'),
+        label: q == null
+            ? 'Keyframe: select a clip, text, sticker or layer first'
+            : on
+            ? 'Remove the keyframe here'
+            : 'Add a keyframe here',
+        selected: on,
+        icon: on ? Icons.diamond_rounded : Icons.diamond_outlined,
+        onPressed: ready && q != null && !_playing
+            ? () => _quickKey(q, on)
+            : null,
+      );
+    },
+  );
+
+  void _quickKey(_QuickKey q, bool on) {
+    if (on) {
+      var k = q.keys;
+      for (final prop in q.now.keys) {
+        final i = k.indexAt(prop, q.ms);
+        if (i != null) k = k.withTrack(prop, [...k.keys(prop)]..removeAt(i));
+      }
+      q.write(k);
+      return;
+    }
+    final first = !q.now.keys.any(q.keys.animated);
+    // A clip can only be dragged on the preview inside Keyframes, so the key is written there.
+    if (q.what == 'clip' && _tool == null) _openTool(Tool.keyframes);
+    q.write(keyAllAt(q.keys, q.ms, q.now));
+    _flushReload();
+    if (first) {
+      showMessage(
+        context,
+        'Keyframe added. Move the playhead, then drag or pinch the ${q.what} on the preview: Piko adds a keyframe there and animates between them.',
+      );
+    }
+  }
+
+  /// Moves the playhead to source time [src] of [clip] (speed aware).
+  void _seekClipSource(TimelineClip clip, int src) {
+    final project = _editor.project;
+    final i = project.clips.indexWhere((c) => c.id == clip.id);
+    if (i < 0) return;
+    final local = (clip.timelineUsFor((src - clip.sourceInMs) * 1000) / 1000)
+        .round();
+    _seekTo(project.timeline.startsMs[i] + local);
   }
 
   /// Playhead in the clip's source time (speed aware), clamped to the trimmed footage.
@@ -2321,11 +2470,15 @@ class _EditorScreenState extends State<EditorScreen>
     final clip = _editor.selected;
     final title = clip?.title;
     if (clip == null || title == null) return;
+    final src = _sourceMsAtPlayhead(clip);
+    final shown = title.at(src);
     _editor.updateTitle(
       clip.id,
-      title.copyWith(
-        x: (title.x + dx / .9).clamp(-1.0, 1.0).toDouble(),
-        y: (title.y + dy / .9).clamp(-1.0, 1.0).toDouble(),
+      title.movedTo(
+        (shown.x + dx / .9).clamp(-1.0, 1.0).toDouble(),
+        (shown.y + dy / .9).clamp(-1.0, 1.0).toDouble(),
+        src,
+        _autoKey.value,
       ),
     );
   }
@@ -3027,32 +3180,55 @@ class _EditorScreenState extends State<EditorScreen>
                       ),
                     ),
                   if (overlayGuide)
-                    OverlayGuide(
-                      project: project,
-                      layer: positioned,
-                      onBegin: _gestureBegin,
-                      onApply: (v) {
-                        _editor.updateOverlay(v);
-                        _gestureEnd();
+                    ValueListenableBuilder<int>(
+                      valueListenable: _positionNotifier,
+                      builder: (_, ms, _) {
+                        final pa = project.frame.width / project.frame.height;
+                        final asset = project.assetOfOverlay(positioned);
+                        final sa = asset.width / max(1, asset.height);
+                        final src = positioned.sourceInMs + ms - positioned.startMs;
+                        final shown = positioned.at(src, pa, sa);
+                        return OverlayGuide(
+                          project: project,
+                          layer: shown,
+                          onBegin: _gestureBegin,
+                          onApply: (v) {
+                            _editor.updateOverlay(
+                              positioned.placed(shown, v, src, _autoKey.value, pa, sa),
+                            );
+                            _gestureEnd();
+                          },
+                        );
                       },
                     ),
                   if (tool == Tool.stickers && stickerOnStage != null)
-                    StickerGuide(
-                      key: ValueKey('guide-${stickerOnStage.id}'),
-                      sticker: stickerOnStage,
-                      frameHeight: project.frame.height,
-                      onBegin: _gestureBegin,
-                      onApply: (v) {
-                        _editor.updateSticker(v);
-                        _gestureEnd();
-                        _flushReload();
+                    ValueListenableBuilder<int>(
+                      valueListenable: _positionNotifier,
+                      builder: (_, ms, _) {
+                        final local = (ms - stickerOnStage.startMs)
+                            .clamp(0, stickerOnStage.durationMs)
+                            .toInt();
+                        final shown = stickerOnStage.at(local);
+                        return StickerGuide(
+                          key: ValueKey('guide-${stickerOnStage.id}'),
+                          sticker: shown,
+                          frameHeight: project.frame.height,
+                          onBegin: _gestureBegin,
+                          onApply: (v) {
+                            _editor.updateSticker(
+                              stickerOnStage.placed(shown, v, local, _autoKey.value),
+                            );
+                            _gestureEnd();
+                            _flushReload();
+                          },
+                        );
                       },
                     ),
                   if (mode != CanvasMode.none)
                     CanvasLayer(
                       mode: mode,
                       hint: hint,
-                      title: selected?.title,
+                      title: selected?.title?.at(_sourceMsAtPlayhead(selected)),
                       crop: selected?.transform,
                       onGestureStart: _gestureBegin,
                       onGestureEnd: () {
@@ -3293,6 +3469,7 @@ class _EditorScreenState extends State<EditorScreen>
             child: Text(project.frame.ratio, style: pikoCaption),
           ),
         ),
+        _quickKeyButton(ready),
         const Spacer(),
         PikoIconButton(
           label: _doubleTapCut
@@ -3911,20 +4088,17 @@ class _EditorScreenState extends State<EditorScreen>
               );
       case Tool.keyframes:
         title = 'Keyframes';
-        child = KeyframePanel(
-          editor: editor,
-          clip: clip!,
-          sourceMs: _sourceMsAtPlayhead(clip),
-          autoKey: _autoKey,
-          onSeekSource: (src) {
-            final i = project.clips.indexWhere((c) => c.id == clip.id);
-            final local =
-                (clip.timelineUsFor((src - clip.sourceInMs) * 1000) / 1000)
-                    .round();
-            _seekTo(project.timeline.startsMs[i] + local);
-          },
+        child = ValueListenableBuilder<int>(
+          valueListenable: _positionNotifier,
+          builder: (_, _, _) => KeyframePanel(
+            editor: editor,
+            clip: clip!,
+            sourceMs: _sourceMsAtPlayhead(clip),
+            autoKey: _autoKey,
+            onSeekSource: (src) => _seekClipSource(clip, src),
+          ),
         );
-        reset = () => editor.updateAnim(clip.id, const ClipAnim());
+        reset = () => editor.updateAnim(clip!.id, const ClipAnim());
       case Tool.mask:
         title = 'Mask';
         child = MaskEditor(
@@ -4035,6 +4209,22 @@ class _EditorScreenState extends State<EditorScreen>
           editor: editor,
           clip: clip!,
           initialTab: _textTab,
+          keyframes: clip.title == null
+              ? null
+              : ValueListenableBuilder<int>(
+                  valueListenable: _positionNotifier,
+                  builder: (_, _, _) {
+                    final c = _editor.project.clips
+                        .where((c) => c.id == clip.id)
+                        .firstOrNull;
+                    if (c?.title == null) return const SizedBox.shrink();
+                    return KeyframeEditor(
+                      target: titleKeyTarget(editor, c!, _sourceMsAtPlayhead(c)),
+                      autoKey: _autoKey,
+                      onSeek: (src) => _seekClipSource(c, src),
+                    );
+                  },
+                ),
         );
       case Tool.overlay:
         final layer = project.overlayById(_selOverlayId ?? '');
@@ -4048,6 +4238,24 @@ class _EditorScreenState extends State<EditorScreen>
           initialTab: _overlayTab,
           frameAspect: project.frame.width / project.frame.height,
           sourceAspect: asset.width / max(1, asset.height),
+          keyframes: ValueListenableBuilder<int>(
+            valueListenable: _positionNotifier,
+            builder: (_, ms, _) {
+              final o = _editor.project.overlayById(layer.id);
+              if (o == null) return const SizedBox.shrink();
+              return KeyframeEditor(
+                target: overlayKeyTarget(
+                  editor,
+                  o,
+                  ms,
+                  project.frame.width / project.frame.height,
+                  asset.width / max(1, asset.height),
+                ),
+                autoKey: _autoKey,
+                onSeek: (src) => _seekTo(o.startMs + src - o.sourceInMs),
+              );
+            },
+          ),
         );
       case Tool.sound:
         final sound = _selectedSound;
@@ -4097,6 +4305,7 @@ class _EditorScreenState extends State<EditorScreen>
         child = StickerPanel(
           editor: editor,
           selection: _stickerSel,
+          autoKey: _autoKey,
           position: _positionNotifier,
           onSeek: _seekTo,
           onPickPicture: _importing ? null : _importOverlay,
@@ -4237,4 +4446,15 @@ class _EditorScreenState extends State<EditorScreen>
       ],
     );
   }
+}
+
+/// The ◆ button's target: keys in the item's own time base, the playhead in it, the current value of
+/// each property there, and how to store new keys.
+class _QuickKey {
+  const _QuickKey(this.what, this.keys, this.ms, this.now, this.write);
+  final String what;
+  final ClipAnim keys;
+  final int ms;
+  final Map<String, double> now;
+  final void Function(ClipAnim) write;
 }

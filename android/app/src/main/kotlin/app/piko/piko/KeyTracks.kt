@@ -98,6 +98,13 @@ class PropTracks(val tracks: Map<String, List<Key>>) {
 
     companion object {
         val NONE = PropTracks(emptyMap())
+        /** What a text, sticker or overlay layer may animate. */
+        val ITEM_PROPS = setOf("x", "y", "scale", "rotation", "opacity")
+
+        /** Keyframes of a text, sticker or overlay layer: only [ITEM_PROPS]. */
+        fun forItem(raw: Any?): PropTracks = fromMap(raw).also { t ->
+            require(t.tracks.keys.all { it in ITEM_PROPS }) { "Unknown animated property." }
+        }
         @Suppress("UNCHECKED_CAST")
         fun fromMap(raw: Any?): PropTracks {
             val m = raw as? Map<String, Any?> ?: return NONE

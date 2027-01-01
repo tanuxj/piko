@@ -30,7 +30,8 @@ class PikoOverlayCompositor(private val rows: List<List<VideoOverlaySpec>>, priv
         val pose = layer.pose(presentationTimeUs, layer.id == positioningId)
         val settings = StaticOverlaySettings.Builder().setAlphaScale(pose.alpha.toFloat())
             .setBackgroundFrameAnchor(pose.backgroundX.toFloat(), pose.backgroundY.toFloat())
-            .setOverlayFrameAnchor(pose.anchorX.toFloat(), pose.anchorY.toFloat()).build()
+            .setOverlayFrameAnchor(pose.anchorX.toFloat(), pose.anchorY.toFloat())
+            .setRotationDegrees(-pose.rotation.toFloat()).build()
         return object : OverlaySettings {
             // Java default interface methods are not forwarded by Kotlin's
             // `by` delegation. Keep alpha/anchors explicit as well as scale.

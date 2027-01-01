@@ -2,6 +2,8 @@
 /// They are drawn natively by the same text layer as titles and captions, so preview and export match.
 library;
 
+import 'keyframes.dart';
+
 enum StickerAnim {
   none('None'),
   pop('Pop'),
@@ -26,6 +28,7 @@ class Sticker {
     this.colorArgb = 0xFFFFFFFF,
     this.anim = StickerAnim.pop,
     this.label = false,
+    this.keys = const ClipAnim(),
   });
 
   static const maxStickers = 30;
@@ -55,6 +58,10 @@ class Sticker {
   /// Bold lettering with an outline, for word labels.
   final bool label;
 
+  /// Keyframes for x, y, scale, rotation and opacity. Times are ms from [startMs], so moving the
+  /// sticker keeps its animation; trimming its start shifts them (see [trimmedStart]).
+  final ClipAnim keys;
+
   int get durationMs => endMs - startMs;
 
   void validate() {
@@ -74,7 +81,14 @@ class Sticker {
         colorArgb > 0xFFFFFFFF) {
       throw const FormatException('Invalid sticker.');
     }
+    keys.validateItem();
   }
+
+  /// The sticker starting at [newStartMs] with the same end: keys keep their place on the timeline.
+  Sticker trimmedStart(int newStartMs) => copyWith(
+    startMs: newStartMs,
+    keys: keys.shifted(startMs - newStartMs),
+  );
 
   Sticker copyWith({
     String? glyph,
@@ -87,6 +101,7 @@ class Sticker {
     int? colorArgb,
     StickerAnim? anim,
     bool? label,
+    ClipAnim? keys,
   }) => Sticker(
     id: id,
     glyph: glyph ?? this.glyph,
@@ -99,6 +114,7 @@ class Sticker {
     colorArgb: colorArgb ?? this.colorArgb,
     anim: anim ?? this.anim,
     label: label ?? this.label,
+    keys: keys ?? this.keys,
   );
 
   Map<String, Object?> toJson() => {
@@ -113,6 +129,7 @@ class Sticker {
     if (colorArgb != 0xFFFFFFFF) 'color': colorArgb,
     'anim': anim.name,
     if (label) 'label': true,
+    if (!keys.isEmpty) 'keys': keys.toJson(),
   };
 
   factory Sticker.fromJson(Map<String, dynamic> j) => Sticker(
@@ -127,13 +144,16 @@ class Sticker {
     colorArgb: (j['color'] as int?) ?? 0xFFFFFFFF,
     anim: StickerAnim.values.byName(j['anim'] as String),
     label: (j['label'] as bool?) ?? false,
+    keys: ClipAnim.fromJson(j['keys']),
   );
 
   @override
   bool operator ==(Object other) =>
-      other is Sticker && _same(other.toJson(), toJson());
+      other is Sticker &&
+      other.keys == keys &&
+      _same(other.toJson()..remove('keys'), toJson()..remove('keys'));
   @override
-  int get hashCode => Object.hashAll(toJson().values);
+  int get hashCode => Object.hashAll((toJson()..remove('keys')).values);
 
   static bool _same(Map<String, Object?> a, Map<String, Object?> b) =>
       a.length == b.length && a.keys.every((k) => a[k] == b[k]);

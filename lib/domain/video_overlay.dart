@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'clip_composite.dart';
+import 'keyframes.dart';
 import 'overlay_animation.dart';
 import 'track_layout.dart';
 export 'overlay_animation.dart';
@@ -22,8 +23,18 @@ class VideoOverlay {
     this.animation = const OverlayAnimation(),
     this.mask,
     this.key,
+    this.keys = const ClipAnim(),
   });
   final OverlayAnimation animation;
+
+  /// Keyframes for x, y (the layer's centre, -1..1 across the canvas), scale (times its width),
+  /// rotation and opacity. Timed in the layer's source ms, so trims and splits keep them in place.
+  final ClipAnim keys;
+
+  /// The layer's resting centre in keyframe units (-1..1).
+  double centerX() => 2 * (x + width / 2) - 1;
+  double centerY(double projectAspect, double sourceAspect) =>
+      2 * (y + height(projectAspect, sourceAspect) / 2) - 1;
 
   /// Stable identity, so several overlays can be told apart.
   final String id;
@@ -54,7 +65,8 @@ class VideoOverlay {
       volume == other.volume &&
       animation == other.animation &&
       mask == other.mask &&
-      key == other.key;
+      key == other.key &&
+      keys == other.keys;
   @override
   int get hashCode => Object.hash(
     id,
@@ -71,6 +83,7 @@ class VideoOverlay {
     animation,
     mask,
     key,
+    keys.hashCode,
   );
   int get durationMs => sourceOutMs - sourceInMs;
 
@@ -99,6 +112,7 @@ class VideoOverlay {
     animation.validate();
     mask?.validate();
     key?.validate();
+    keys.validateItem();
     final h = height(projectAspect, sourceAspect);
     if (assetId.isEmpty ||
         id.isEmpty ||
@@ -140,6 +154,7 @@ class VideoOverlay {
     ChromaKey? key,
     bool clearMask = false,
     bool clearKey = false,
+    ClipAnim? keys,
   }) => VideoOverlay(
     id: id ?? this.id,
     track: track ?? this.track,
@@ -155,6 +170,7 @@ class VideoOverlay {
     animation: animation ?? this.animation,
     mask: clearMask ? null : mask ?? this.mask,
     key: clearKey ? null : key ?? this.key,
+    keys: keys ?? this.keys,
   );
   Map<String, Object?> toJson() => {
     'id': id,
@@ -171,6 +187,7 @@ class VideoOverlay {
     'animation': animation.toJson(),
     if (mask != null) 'mask': mask!.toJson(),
     if (key != null) 'key': key!.toJson(),
+    if (!keys.isEmpty) 'keys': keys.toJson(),
   };
   factory VideoOverlay.fromJson(Map<String, dynamic> j) => VideoOverlay(
     id: j['id'] as String? ?? 'overlay',
@@ -187,6 +204,7 @@ class VideoOverlay {
     animation: OverlayAnimation.fromJson(j['animation']),
     mask: ClipMask.fromJson(j['mask']),
     key: ChromaKey.fromJson(j['key']),
+    keys: ClipAnim.fromJson(j['keys']),
   );
 }
 

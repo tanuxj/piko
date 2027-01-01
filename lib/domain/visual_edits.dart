@@ -1,3 +1,4 @@
+import 'keyframes.dart';
 import 'motion.dart';
 import 'title_style.dart';
 export 'clip_fx.dart';
@@ -169,8 +170,13 @@ class ClipTitle {
     this.bold = true,
     this.background = true,
     this.look = const TitleLook(),
+    this.keys = const ClipAnim(),
   });
   final String text;
+
+  /// Keyframes for x, y, scale, rotation and opacity, timed in the clip's source ms like clip
+  /// keyframes, so trims, splits and speed changes keep them on the same footage.
+  final ClipAnim keys;
   final int sourceInMs, sourceOutMs;
   final double size, x, y;
   final TitleColor color;
@@ -191,6 +197,7 @@ class ClipTitle {
       throw const FormatException('Invalid title text, timing, or style.');
     }
     look.validate();
+    keys.validateItem();
   }
 
   ClipTitle copyWith({
@@ -204,6 +211,7 @@ class ClipTitle {
     bool? bold,
     bool? background,
     TitleLook? look,
+    ClipAnim? keys,
   }) => ClipTitle(
     text: text ?? this.text,
     sourceInMs: sourceInMs ?? this.sourceInMs,
@@ -215,6 +223,7 @@ class ClipTitle {
     bold: bold ?? this.bold,
     background: background ?? this.background,
     look: look ?? this.look,
+    keys: keys ?? this.keys,
   );
   Map<String, Object?> toJson() => {
     'text': text,
@@ -227,6 +236,7 @@ class ClipTitle {
     'bold': bold,
     'background': background,
     'look': look.toJson(),
+    if (!keys.isEmpty) 'keys': keys.toJson(),
   };
   factory ClipTitle.fromJson(Map<String, dynamic> json) => ClipTitle(
     text: json['text'] as String,
@@ -243,5 +253,6 @@ class ClipTitle {
           ? null
           : Map<String, dynamic>.from(json['look'] as Map),
     ),
+    keys: ClipAnim.fromJson(json['keys']),
   );
 }

@@ -610,6 +610,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
             val clipStartUs = timing.startsUs[index]
             val speed = ClipTime.fromClip(clip)
             val clipTitles = mutableListOf<TitleSpec>()
+            val clock = ClipClock(clipStartUs, sourceIn, speed)
             @Suppress("UNCHECKED_CAST")
             val transform = clip["transform"] as? Map<String, Any?>
             @Suppress("UNCHECKED_CAST")
@@ -623,7 +624,8 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
                     val spec = TitleSpec(window, title["text"] as String, (title["size"] as Number).toFloat(),
                         (title["x"] as Number).toFloat(), (title["y"] as Number).toFloat(),
                         title["color"] as String, title["bold"] as Boolean, title["background"] as Boolean,
-                        TitleLook.fromMap(title["look"]))
+                        TitleLook.fromMap(title["look"]),
+                        keys = PropTracks.forItem(title["keys"]), keyMs = { t -> clock.sourceMs(t) })
                     if (timing.hasDissolves || overlays.isNotEmpty()) clipTitles.add(spec) else titles.add(spec)
                 }
             }
@@ -637,7 +639,6 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
             @Suppress("UNCHECKED_CAST")
             val grade = ClipGrade.fromMap(clip["grade"] as? Map<String, Any?>) { ownedFile(it).path }
             val anim = PropTracks.fromMap(clip["anim"])
-            val clock = ClipClock(clipStartUs, sourceIn, speed)
             val videoEffects = (PikoVisuals.color(color) + PikoFx.look(fx) + PikoFx.grade(grade) + Compositing.qualifier(ClipQualifier.fromMap(clip["qual"])) + PikoVisuals.transform(transform, width, height,
                 clipStartMs, sourceIn, duration, speed, clipStartUs, anim) +
                 PikoFx.finish(fx, width, height, 1000L + index, EffectInstance.listFromJson(clip["stack"]), anim, clock)).toMutableList()

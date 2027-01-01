@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../application/editor_controller.dart';
+import '../domain/item_keys.dart';
 import '../domain/project.dart';
 import 'key_graph.dart';
 import 'kit.dart';
@@ -47,6 +48,34 @@ List<AnimProp> animatablePropsFor(TimelineClip clip) {
   return out;
 }
 
+/// What the keyframe editor works on: a clip, a text, a sticker or an overlay layer. Key times are in
+/// the item's own time base ([inMs]..[outMs]; [nowMs] is the playhead in it).
+class KeyTarget {
+  const KeyTarget({
+    required this.anim,
+    required this.props,
+    required this.inMs,
+    required this.outMs,
+    required this.nowMs,
+    required this.base,
+    required this.onChanged,
+    this.writeRest,
+  });
+  final ClipAnim anim;
+  final List<AnimProp> props;
+  final int inMs, outMs, nowMs;
+
+  /// The value a property has when it is not animated.
+  final double Function(AnimProp p) base;
+  final ValueChanged<ClipAnim> onChanged;
+
+  /// Sets the resting value of a property that is not animated (used when auto-key is off). Returns
+  /// false when the property has no resting value of its own; then a key is written instead.
+  final bool Function(AnimProp p, double v)? writeRest;
+
+  double value(AnimProp p) => anim.valueAt(p.id, nowMs.toDouble(), base(p));
+}
+
 /// Keyframe editing for the selected clip: pick a property, move the playhead, change the value,
 /// and a diamond marks the key. Everything is written through the editor's open transaction.
 class KeyframePanel extends StatefulWidget {
@@ -69,19 +98,15 @@ class KeyframePanel extends StatefulWidget {
   State<KeyframePanel> createState() => _KeyframePanelState();
 }
 
-class _KeyframePanelState extends State<KeyframePanel> {
-  String _prop = 'x';
-  int? _sel;
-  PresetGroup _group = PresetGroup.entry;
-  double _intensity = 1;
-  Keyframe? _clipboard;
-
-  ClipAnim get _anim => widget.clip.anim;
-  void _set(ClipAnim a) => widget.editor.updateAnim(widget.clip.id, a);
-
-  double _base(AnimProp p) {
-    final t = widget.clip.transform;
-    final pose = t.motion?.at(widget.sourceMs);
+/// The keyframe target for a clip: transform, opacity, mask and effect settings in source time.
+KeyTarget clipKeyTarget(
+  EditorController editor,
+  TimelineClip clip,
+  int sourceMs,
+) {
+  double base(AnimProp p) {
+    final t = clip.transform;
+    final pose = t.motion?.at(sourceMs);
     return switch (p.id) {
       'x' => pose?.x ?? t.x,
       'y' => pose?.y ?? t.y,
@@ -90,22 +115,224 @@ class _KeyframePanelState extends State<KeyframePanel> {
     };
   }
 
-  double _value(AnimProp p) =>
-      _anim.valueAt(p.id, widget.sourceMs.toDouble(), _base(p));
+  return KeyTarget(
+    anim: clip.anim,
+    props: animatablePropsFor(clip),
+    inMs: clip.sourceInMs,
+    outMs: clip.sourceOutMs,
+    nowMs: sourceMs,
+    base: base,
+    onChanged: (a) => editor.updateAnim(clip.id, a),
+    writeRest: (p, v) {
+      if (p.id != 'x' && p.id != 'y' && p.id != 'scale') return false;
+      final t = clip.transform;
+      editor.updateTransform(clip.id, switch (p.id) {
+        'x' => t.copyWith(x: v.clamp(-1.0, 1.0).toDouble()),
+        'y' => t.copyWith(y: v.clamp(-1.0, 1.0).toDouble()),
+        _ => t.copyWith(zoom: v.clamp(.5, 3.0).toDouble()),
+      });
+      return true;
+    },
+  );
+}
+
+/// Keys for a sticker: times count from its start; position, turn and size have resting values.
+KeyTarget stickerKeyTarget(
+  EditorController editor,
+  Sticker s,
+  int positionMs,
+) {
+  final rest = {
+    'x': s.x,
+    'y': s.y,
+    'scale': 1.0,
+    'rotation': s.rotation.toDouble(),
+    'opacity': 1.0,
+  };
+  return KeyTarget(
+    anim: s.keys,
+    props: itemAnimProps(rest),
+    inMs: 0,
+    outMs: s.durationMs,
+    nowMs: (positionMs - s.startMs).clamp(0, s.durationMs).toInt(),
+    base: (p) => rest[p.id] ?? p.neutral,
+    onChanged: (a) => editor.updateSticker(s.copyWith(keys: a)),
+    writeRest: (p, v) => switch (p.id) {
+      'x' => editor.updateSticker(s.copyWith(x: v.clamp(-1.0, 1.0).toDouble())),
+      'y' => editor.updateSticker(s.copyWith(y: v.clamp(-1.0, 1.0).toDouble())),
+      'rotation' => editor.updateSticker(
+        s.copyWith(rotation: v.round().clamp(-180, 180).toInt()),
+      ),
+      _ => false,
+    },
+  );
+}
+
+/// Keys for a clip's text, in the clip's source time.
+KeyTarget titleKeyTarget(
+  EditorController editor,
+  TimelineClip clip,
+  int sourceMs,
+) {
+  final t = clip.title!;
+  final rest = {'x': t.x, 'y': t.y, 'scale': 1.0, 'rotation': 0.0, 'opacity': 1.0};
+  return KeyTarget(
+    anim: t.keys,
+    props: itemAnimProps(rest),
+    inMs: t.sourceInMs,
+    outMs: t.sourceOutMs,
+    nowMs: sourceMs.clamp(t.sourceInMs, t.sourceOutMs).toInt(),
+    base: (p) => rest[p.id] ?? p.neutral,
+    onChanged: (a) => editor.updateTitle(clip.id, t.copyWith(keys: a)),
+    writeRest: (p, v) {
+      if (p.id != 'x' && p.id != 'y') return false;
+      final c = v.clamp(-1.0, 1.0).toDouble();
+      editor.updateTitle(
+        clip.id,
+        p.id == 'x' ? t.copyWith(x: c) : t.copyWith(y: c),
+      );
+      return true;
+    },
+  );
+}
+
+/// Keys for an overlay layer, in its source time. Position is the layer's centre.
+KeyTarget overlayKeyTarget(
+  EditorController editor,
+  VideoOverlay o,
+  int positionMs,
+  double projectAspect,
+  double sourceAspect,
+) {
+  final rest = {
+    'x': o.centerX(),
+    'y': o.centerY(projectAspect, sourceAspect),
+    'scale': 1.0,
+    'rotation': 0.0,
+    'opacity': o.opacity,
+  };
+  return KeyTarget(
+    anim: o.keys,
+    props: itemAnimProps(rest),
+    inMs: o.sourceInMs,
+    outMs: o.sourceOutMs,
+    nowMs: (o.sourceInMs + positionMs - o.startMs)
+        .clamp(o.sourceInMs, o.sourceOutMs)
+        .toInt(),
+    base: (p) => rest[p.id] ?? p.neutral,
+    onChanged: (a) => editor.updateOverlay(o.copyWith(keys: a)),
+    writeRest: (p, v) {
+      if (p.id == 'opacity') {
+        return editor.updateOverlay(o.copyWith(opacity: v.clamp(0.0, 1.0).toDouble()));
+      }
+      if (p.id == 'x') {
+        final left = (v + 1) / 2 - o.width / 2;
+        return editor.updateOverlay(
+          o.copyWith(x: left.clamp(0.0, 1 - o.width).toDouble()),
+        );
+      }
+      if (p.id == 'y') {
+        final h = o.height(projectAspect, sourceAspect);
+        final top = (v + 1) / 2 - h / 2;
+        return editor.updateOverlay(
+          o.copyWith(y: top.clamp(0.0, max(0.0, 1 - h)).toDouble()),
+        );
+      }
+      return false;
+    },
+  );
+}
+
+class _KeyframePanelState extends State<KeyframePanel> {
+  PresetGroup _group = PresetGroup.entry;
+  double _intensity = 1;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      KeyframeEditor(
+        target: clipKeyTarget(widget.editor, widget.clip, widget.sourceMs),
+        autoKey: widget.autoKey,
+        onSeek: widget.onSeekSource,
+      ),
+      const Divider(height: sp16, color: pikoBorder),
+      ChipStrip(
+        children: [
+          for (final g in PresetGroup.values)
+            PickChip(
+              label: g.label,
+              selected: g == _group,
+              onTap: () => setState(() => _group = g),
+            ),
+        ],
+      ),
+      Wrap(
+        spacing: sp8,
+        children: [
+          for (final p in motionPresets.where((p) => p.group == _group))
+            ActionChip(
+              label: Text(p.label),
+              onPressed: () => widget.editor.applyMotionPreset(
+                widget.clip.id,
+                p.id,
+                intensity: _intensity,
+              ),
+            ),
+        ],
+      ),
+      LabeledSlider(
+        label: 'Intensity',
+        value: _intensity,
+        min: 0,
+        max: 1,
+        display: '${(_intensity * 100).round()}%',
+        onChanged: (v) => setState(() => _intensity = v),
+      ),
+    ],
+  );
+}
+
+/// Graph, value slider, key strip and key buttons for any [KeyTarget].
+class KeyframeEditor extends StatefulWidget {
+  const KeyframeEditor({
+    super.key,
+    required this.target,
+    required this.autoKey,
+    required this.onSeek,
+  });
+  final KeyTarget target;
+  final ValueNotifier<bool> autoKey;
+
+  /// Moves the playhead to a time in the target's time base.
+  final ValueChanged<int> onSeek;
+  @override
+  State<KeyframeEditor> createState() => _KeyframeEditorState();
+}
+
+class _KeyframeEditorState extends State<KeyframeEditor> {
+  String _prop = 'x';
+  int? _sel;
+  Keyframe? _clipboard;
+
+  KeyTarget get _t => widget.target;
+  ClipAnim get _anim => _t.anim;
+  void _set(ClipAnim a) => _t.onChanged(a);
 
   @override
   Widget build(BuildContext context) {
-    final props = animatablePropsFor(widget.clip);
+    final props = _t.props;
     final prop = props.firstWhere(
       (p) => p.id == _prop,
       orElse: () => props.first,
     );
+    final now = _t.nowMs;
     final keys = _anim.keys(prop.id);
-    final onKey = _anim.indexAt(prop.id, widget.sourceMs);
+    final onKey = _anim.indexAt(prop.id, now);
     if (onKey != null) _sel = onKey;
     if (_sel != null && _sel! >= keys.length) _sel = null;
     final selKey = _sel == null ? null : keys[_sel!];
-    final value = _value(prop);
+    final value = _t.value(prop);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -114,6 +341,7 @@ class _KeyframePanelState extends State<KeyframePanel> {
           children: [
             for (final p in props)
               PickChip(
+                key: ValueKey('key-prop-${p.id}'),
                 label: p.label,
                 selected: p.id == prop.id,
                 icon: _anim.animated(p.id) ? Icons.diamond_outlined : null,
@@ -128,13 +356,13 @@ class _KeyframePanelState extends State<KeyframePanel> {
         KeyGraph(
           anim: _anim,
           prop: prop,
-          fallback: _base(prop),
-          inMs: widget.clip.sourceInMs,
-          outMs: widget.clip.sourceOutMs,
-          sourceMs: widget.sourceMs,
+          fallback: _t.base(prop),
+          inMs: _t.inMs,
+          outMs: _t.outMs,
+          sourceMs: now,
           selected: _sel,
           format: (v) => _fmt(prop, v),
-          onSeek: widget.onSeekSource,
+          onSeek: widget.onSeek,
           onSelect: (i) => setState(() => _sel = i),
           onMove: (i, ms, v) {
             final k = [...keys];
@@ -144,7 +372,7 @@ class _KeyframePanelState extends State<KeyframePanel> {
           },
           onAdd: (ms, v) {
             _set(_anim.withKey(prop.id, ms, v));
-            widget.onSeekSource(ms);
+            widget.onSeek(ms);
           },
           onBezier: (i, bz) => _set(
             _anim.withTrack(prop.id, [...keys]..[i] = keys[i].copyWith(bz: bz)),
@@ -160,12 +388,12 @@ class _KeyframePanelState extends State<KeyframePanel> {
         ),
         KeyStrip(
           anim: _anim,
-          inMs: widget.clip.sourceInMs,
-          outMs: widget.clip.sourceOutMs,
+          inMs: _t.inMs,
+          outMs: _t.outMs,
           prop: prop.id,
-          sourceMs: widget.sourceMs,
+          sourceMs: now,
           selected: _sel,
-          onSeek: widget.onSeekSource,
+          onSeek: widget.onSeek,
           onSelect: (i) => setState(() => _sel = i),
           onMove: (i, ms) {
             final k = [...keys];
@@ -180,12 +408,13 @@ class _KeyframePanelState extends State<KeyframePanel> {
           children: [
             IconButton(
               tooltip: 'Previous keyframe',
-              onPressed: keys.any((k) => k.ms < widget.sourceMs - 1)
+              onPressed: keys.any((k) => k.ms < now - 1)
                   ? () => _jump(keys, -1)
                   : null,
               icon: const Icon(Icons.skip_previous_rounded),
             ),
             IconButton.filled(
+              key: const ValueKey('key-toggle'),
               tooltip: onKey == null ? 'Add keyframe' : 'Remove keyframe',
               onPressed: () => _toggleKey(prop, onKey),
               style: IconButton.styleFrom(
@@ -198,7 +427,7 @@ class _KeyframePanelState extends State<KeyframePanel> {
             ),
             IconButton(
               tooltip: 'Next keyframe',
-              onPressed: keys.any((k) => k.ms > widget.sourceMs + 1)
+              onPressed: keys.any((k) => k.ms > now + 1)
                   ? () => _jump(keys, 1)
                   : null,
               icon: const Icon(Icons.skip_next_rounded),
@@ -225,14 +454,7 @@ class _KeyframePanelState extends State<KeyframePanel> {
                   : () {
                       final c = _clipboard!;
                       final v = c.value.clamp(prop.min, prop.max).toDouble();
-                      _set(
-                        _anim.withKey(
-                          prop.id,
-                          widget.sourceMs,
-                          v,
-                          interp: c.interp,
-                        ),
-                      );
+                      _set(_anim.withKey(prop.id, now, v, interp: c.interp));
                     },
               icon: const Icon(Icons.content_paste_rounded, size: 20),
             ),
@@ -250,7 +472,7 @@ class _KeyframePanelState extends State<KeyframePanel> {
         ),
         if (selKey != null) ...[
           Text(
-            'Keyframe at ${_t(selKey.ms - widget.clip.sourceInMs)} · ${_fmt(prop, selKey.value)} · easing to the next key',
+            'Keyframe at ${_time(selKey.ms - _t.inMs)} · ${_fmt(prop, selKey.value)} · easing to the next key',
             style: const TextStyle(color: pikoMuted, fontSize: 12),
           ),
           ChipStrip(
@@ -283,39 +505,6 @@ class _KeyframePanelState extends State<KeyframePanel> {
               style: TextStyle(color: pikoFaint, fontSize: 12),
             ),
           ),
-        const Divider(height: sp16, color: pikoBorder),
-        ChipStrip(
-          children: [
-            for (final g in PresetGroup.values)
-              PickChip(
-                label: g.label,
-                selected: g == _group,
-                onTap: () => setState(() => _group = g),
-              ),
-          ],
-        ),
-        Wrap(
-          spacing: sp8,
-          children: [
-            for (final p in motionPresets.where((p) => p.group == _group))
-              ActionChip(
-                label: Text(p.label),
-                onPressed: () => widget.editor.applyMotionPreset(
-                  widget.clip.id,
-                  p.id,
-                  intensity: _intensity,
-                ),
-              ),
-          ],
-        ),
-        LabeledSlider(
-          label: 'Intensity',
-          value: _intensity,
-          min: 0,
-          max: 1,
-          display: '${(_intensity * 100).round()}%',
-          onChanged: (v) => setState(() => _intensity = v),
-        ),
       ],
     );
   }
@@ -327,13 +516,14 @@ class _KeyframePanelState extends State<KeyframePanel> {
     _ => v.toStringAsFixed(2),
   };
 
-  String _t(int ms) => '${(ms / 1000).toStringAsFixed(2)}s';
+  String _time(int ms) => '${(ms / 1000).toStringAsFixed(2)}s';
 
   void _jump(List<Keyframe> keys, int dir) {
+    final now = _t.nowMs;
     final ms = dir < 0
-        ? keys.lastWhere((k) => k.ms < widget.sourceMs - 1).ms
-        : keys.firstWhere((k) => k.ms > widget.sourceMs + 1).ms;
-    widget.onSeekSource(ms);
+        ? keys.lastWhere((k) => k.ms < now - 1).ms
+        : keys.firstWhere((k) => k.ms > now + 1).ms;
+    widget.onSeek(ms);
   }
 
   void _toggleKey(AnimProp prop, int? onKey) {
@@ -345,26 +535,20 @@ class _KeyframePanelState extends State<KeyframePanel> {
       _set(
         _anim.withKey(
           prop.id,
-          widget.sourceMs,
-          _value(prop).clamp(prop.min, prop.max).toDouble(),
+          _t.nowMs,
+          _t.value(prop).clamp(prop.min, prop.max).toDouble(),
         ),
       );
     }
   }
 
   void _writeValue(AnimProp prop, double v) {
-    final animated = _anim.animated(prop.id);
-    final staticProp = prop.id == 'x' || prop.id == 'y' || prop.id == 'scale';
-    if (animated || widget.autoKey.value || !staticProp) {
-      _set(_anim.withKey(prop.id, widget.sourceMs, v));
-    } else {
-      final t = widget.clip.transform;
-      widget.editor.updateTransform(widget.clip.id, switch (prop.id) {
-        'x' => t.copyWith(x: v.clamp(-1.0, 1.0).toDouble()),
-        'y' => t.copyWith(y: v.clamp(-1.0, 1.0).toDouble()),
-        _ => t.copyWith(zoom: v.clamp(.5, 3.0).toDouble()),
-      });
+    if (_anim.animated(prop.id) || widget.autoKey.value) {
+      _set(_anim.withKey(prop.id, _t.nowMs, v));
+      return;
     }
+    if (_t.writeRest?.call(prop, v) ?? false) return;
+    _set(_anim.withKey(prop.id, _t.nowMs, v));
   }
 }
 

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../application/editor_controller.dart';
 import '../domain/stickers.dart';
+import 'keyframe_panel.dart';
 import 'kit.dart';
 import 'theme.dart';
 
@@ -36,8 +37,12 @@ class StickerPanel extends StatefulWidget {
     required this.position,
     required this.onSeek,
     this.onPickPicture,
+    this.autoKey,
   });
   final EditorController editor;
+
+  /// Shared auto-key switch; when given, a Keyframes view animates the selected sticker.
+  final ValueNotifier<bool>? autoKey;
 
   /// Opens the gallery to use a photo or PNG as a sticker layer (null hides the button).
   final VoidCallback? onPickPicture;
@@ -56,6 +61,7 @@ class StickerPanel extends StatefulWidget {
 class _StickerPanelState extends State<StickerPanel> {
   var _shelf = stickerShelves.first;
   var _editing = false;
+  var _keys = false;
 
   EditorController get editor => widget.editor;
 
@@ -120,15 +126,32 @@ class _StickerPanelState extends State<StickerPanel> {
                 label: 'Add',
                 icon: Icons.add_reaction_outlined,
                 selected: !_editing,
-                onTap: () => setState(() => _editing = false),
+                onTap: () => setState(() {
+                  _editing = false;
+                  _keys = false;
+                }),
               ),
               PickChip(
                 key: const ValueKey('sticker-mode-edit'),
                 label: 'Edit (${all.length})',
                 icon: Icons.tune_rounded,
-                selected: _editing,
-                onTap: () => setState(() => _editing = true),
+                selected: _editing && !_keys,
+                onTap: () => setState(() {
+                  _editing = true;
+                  _keys = false;
+                }),
               ),
+              if (widget.autoKey != null && selected != null)
+                PickChip(
+                  key: const ValueKey('sticker-mode-keys'),
+                  label: 'Keyframes',
+                  icon: Icons.diamond_outlined,
+                  selected: _editing && _keys,
+                  onTap: () => setState(() {
+                    _editing = true;
+                    _keys = true;
+                  }),
+                ),
             ],
           ),
           const SizedBox(height: sp8),
@@ -230,7 +253,19 @@ class _StickerPanelState extends State<StickerPanel> {
                 ],
               ),
             ],
-            if (selected != null) ..._controls(selected, project.durationMs),
+            if (selected != null && _keys && widget.autoKey != null) ...[
+              const SizedBox(height: sp8),
+              ValueListenableBuilder<int>(
+                valueListenable: widget.position,
+                builder: (_, ms, _) => KeyframeEditor(
+                  key: ValueKey('sticker-keys-${selected.id}'),
+                  target: stickerKeyTarget(editor, selected, ms),
+                  autoKey: widget.autoKey!,
+                  onSeek: (local) => widget.onSeek(selected.startMs + local),
+                ),
+              ),
+            ] else if (selected != null)
+              ..._controls(selected, project.durationMs),
           ],
         ],
       );

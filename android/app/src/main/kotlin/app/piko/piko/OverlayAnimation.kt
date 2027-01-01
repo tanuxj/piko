@@ -66,7 +66,9 @@ data class OverlayAnimation(val enter: String = "none", val exit: String = "none
     }
 }
 
-data class OverlayPose(val x: Double, val y: Double, val width: Double, val height: Double, val alpha: Double) {
+data class OverlayPose(val x: Double, val y: Double, val width: Double, val height: Double, val alpha: Double,
+    /** Clockwise degrees, from keyframes. */
+    val rotation: Double = 0.0) {
     val centerX get() = 2*(x+width/2)-1
     val centerY get() = 1-2*(y+height/2)
     val backgroundX get() = centerX.coerceIn(-1.0,1.0)

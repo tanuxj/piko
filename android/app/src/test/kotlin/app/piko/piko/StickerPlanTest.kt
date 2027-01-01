@@ -76,4 +76,27 @@ class StickerPlanTest {
         assertThrows(IllegalArgumentException::class.java) { StickerPlan.read(listOf(sticker("a", 0, 1000, extra = mapOf("anim" to "explode"))), tenSeconds) }
         assertThrows(IllegalArgumentException::class.java) { StickerPlan.read(List(31) { sticker("s$it", 0, 1000) }, tenSeconds) }
     }
+
+    @Test fun stickerKeysCountFromTheStickersStart() {
+        val keys = mapOf("x" to listOf(mapOf("ms" to 0, "v" to -.5), mapOf("ms" to 1000, "v" to .5)))
+        val spec = StickerPlan.read(listOf(sticker("a", 2000, 5000, extra = mapOf("keys" to keys))), tenSeconds).single().single()
+        assertFalse(spec.keys.isEmpty)
+        val clock = spec.keyMs!!
+        assertEquals(0.0, clock(2_000_000), 1e-9)
+        assertEquals(500.0, clock(2_500_000), 1e-9)
+        assertEquals(0f, spec.keys.at("x", clock(2_500_000), 0f), 1e-6f)
+    }
+
+    @Test fun aStickerWithoutKeysHasNoClock() {
+        val spec = StickerPlan.read(listOf(sticker("a", 0, 1000)), tenSeconds).single().single()
+        assertTrue(spec.keys.isEmpty)
+        assertEquals(null, spec.keyMs)
+    }
+
+    @Test fun stickerKeysForOtherPropertiesAreRefused() {
+        val keys = mapOf("fx0.a" to listOf(mapOf("ms" to 0, "v" to .5)))
+        assertThrows(IllegalArgumentException::class.java) {
+            StickerPlan.read(listOf(sticker("a", 0, 1000, extra = mapOf("keys" to keys))), tenSeconds)
+        }
+    }
 }

@@ -239,15 +239,13 @@ Grade → **HSL** tab with four curves: Hue vs Sat, Hue vs Hue, Hue vs Lum, Lum 
 - **Not measured:** real-phone frame times. The emulator has no GPU and its frame stats are not representative, so there is no on-device before/after number. A profile build on a mid-range phone is the right next check.
 - Known remaining costs: every edit reloads the whole preview composition (decoders are re-prepared), and dragging a clip rebuilds the timeline on each move.
 
-## Blocked / not built (honest list)
+## Blocked / not built (honest list, updated 2027-01-01)
 
-These need engine work that is not available in Media3 or is too large to do safely without the device to test on:
-- **MP3 output** (no Android MP3 encoder; needs a bundled LAME build).
-- **Speech-to-text** for auto-captions (captions are typed or imported; no recogniser is bundled; Android's on-device recogniser only takes a file source from API 33 and cannot be verified on this emulator).
-- **Reverse clip, proxy/render cache, compound/nested clips, motion tracking.**
+Since this list was first written, speech-to-text (Vosk), reverse, preview copies (proxies), grouped (compound) clips, smooth speed curves and audio-only export were built; see their sections below. Still not built:
+- **MP3 output** (no Android MP3 encoder; needs a bundled LAME build; M4A and WAV exist).
+- **Motion tracking** (text or stickers following something in the picture, tracked masks).
 - **Blend modes** (the Media3 compositor has no per-layer blend equation).
 - **Colour nodes, colour management / HDR output** (HDR cannot be checked on this emulator).
-- **Smooth speed ramps** (only stepped ramps exist; a continuous ramp needs a variable-speed timing refactor touching titles, captions, keyframes and audio sync).
 - **Unverified on this emulator**: H.265, 1440p and 4K encodes; EQ / gate / chorus / echo / reverb audio effects (unit-tested only); the Curves / Light / LUT grade tabs; the speed-ramp UI.
 
 ## Test status at the end of this pass (2026-12-26)
@@ -404,3 +402,26 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
 - Tried and dropped: drawing the preview into a TextureView (fixed resizes but showed pictures one step late inside Flutter) and re-seeking after a resize (worked only sometimes).
 - Not checked: grouping on the phone; a grouped project exported frame by frame beyond two frames; the preview change on the phone (the bug was seen on the emulator).
 - Not built: MP3 export. Android has no MP3 encoder, so it would mean bundling a third-party encoder (LAME, LGPL) as native code; M4A (AAC) and WAV cover sound-only export.
+
+## Built: Keyframes for text, stickers and overlay layers + the ◆ button (2027-01-01)
+
+**What exists**
+- Text (the clip title), stickers and overlay layers each have their own keyframes for **position, scale, rotation and opacity** (`keys` in their JSON, only written when non-empty; schema unchanged). Same easings, Bezier handles and graph as clip keyframes.
+  - Text and overlay keys are in **source time** (like clip keys), so trims, splits, speed changes and moves keep them on the same footage. Reverse mirrors a title and its keys; Replace shifts them (both used to leave the title on the old source times, which could point past the new footage).
+  - Sticker keys count from the sticker's start: moving it keeps its animation, trimming its start keeps each key at its moment on the timeline, Duplicate offsets the keyed path with the copy.
+  - Overlay position keys are the layer's **centre** (-1..1); scale multiplies its width; rotation is new for overlays (they could not turn before).
+- Native: `TitleSpec.keys` + a clock per item, evaluated in `PikoTitleOverlay.getOverlaySettings` (so preview and export share it); `VideoOverlaySpec.pose` applies keys before the enter/exit animation, and the compositor now passes rotation. `PropTracks.forItem` refuses any other property.
+- UI:
+  - **◆ button** under the preview (next to the ratio menu): with a clip, text, sticker or layer selected, one tap pins its position, size, turn and opacity at the playhead (filled when on a key; tapping again removes those keys). After that, dragging or pinching the item at another moment adds a key there; Piko animates between them. For a clip it opens Keyframes first (clips can only be dragged there).
+  - **Keyframes tab** in Text, in Overlay, and a **Keyframes** mode in Stickers: the same graph editor as clips (`KeyframeEditor` on a `KeyTarget`; `KeyframePanel` for clips is now a thin wrapper).
+  - Guides follow the animation: the sticker outline, overlay placing box and text box are drawn where the item is at the playhead, and a drag keys the properties that are animated (or all of them with Auto-key); others move the resting value as before (`item_keys.dart`).
+  - In Transform, a clip whose position or size is keyed now gets keys when dragged (before, the drag changed an invisible resting value).
+
+**Verified**
+- `test/item_keys_test.dart` (13: JSON, validation, sticker trim/move/duplicate, drag-to-key incl. auto-key and turning past 180, text reverse, overlay split/evaluation/drag, the ◆ helper, the sticker panel's Keyframes mode). Kotlin: 6 new (overlay pose with keys, sticker clock, property refusal). Totals: Flutter 568, Kotlin 312, all passing; `dart analyze` clean.
+- Emulator, real UI on the 1:1 Fg project: added a sticker, ◆ at 0.6 s, moved to 2.5 s and dragged it; at 1.5 s the sticker was drawn half-way and the outline sat on it; at 2.5 s it was at the dragged place and ◆ was filled. Text: ◆ at 2.5 s, dragged up at 3.6 s, at 3.0 s it was part-way up. The Text Keyframes tab and sticker Keyframes mode show the graph.
+
+**Not verified / not built**
+- Overlay-layer keys were not driven on the emulator (the test project has no layer); unit tests only. No exported file was compared (preview and export use the same overlay code).
+- Not on the real phone.
+- Still not built here: keyframes for the grade/colour, for crop, for the overlay mask, for text size/colour/letters; multi-select and zoom in the graph; keyframes on adjustment layers.
