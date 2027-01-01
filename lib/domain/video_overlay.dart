@@ -23,6 +23,7 @@ class VideoOverlay {
     this.animation = const OverlayAnimation(),
     this.mask,
     this.key,
+    this.cutout,
     this.keys = const ClipAnim(),
   });
   final OverlayAnimation animation;
@@ -46,6 +47,9 @@ class VideoOverlay {
   /// Shape mask and chroma key for the overlay layer (static: not keyframed).
   final ClipMask? mask;
   final ChromaKey? key;
+
+  /// Background removal (a person matte made on this phone); null when off.
+  final ClipCutout? cutout;
   final String assetId;
   final int sourceInMs, sourceOutMs, startMs;
   final double x, y, width, opacity, volume;
@@ -66,6 +70,7 @@ class VideoOverlay {
       animation == other.animation &&
       mask == other.mask &&
       key == other.key &&
+      cutout == other.cutout &&
       keys == other.keys;
   @override
   int get hashCode => Object.hash(
@@ -84,6 +89,7 @@ class VideoOverlay {
     mask,
     key,
     keys.hashCode,
+    cutout,
   );
   int get durationMs => sourceOutMs - sourceInMs;
 
@@ -112,6 +118,7 @@ class VideoOverlay {
     animation.validate();
     mask?.validate();
     key?.validate();
+    cutout?.validate();
     keys.validateItem(extra: maskAnimProps.map((p) => p.id));
     final h = height(projectAspect, sourceAspect);
     if (assetId.isEmpty ||
@@ -154,6 +161,8 @@ class VideoOverlay {
     ChromaKey? key,
     bool clearMask = false,
     bool clearKey = false,
+    ClipCutout? cutout,
+    bool clearCutout = false,
     ClipAnim? keys,
   }) => VideoOverlay(
     id: id ?? this.id,
@@ -170,6 +179,7 @@ class VideoOverlay {
     animation: animation ?? this.animation,
     mask: clearMask ? null : mask ?? this.mask,
     key: clearKey ? null : key ?? this.key,
+    cutout: clearCutout ? null : cutout ?? this.cutout,
     keys: keys ?? this.keys,
   );
   Map<String, Object?> toJson() => {
@@ -187,6 +197,7 @@ class VideoOverlay {
     'animation': animation.toJson(),
     if (mask != null) 'mask': mask!.toJson(),
     if (key != null) 'key': key!.toJson(),
+    if (cutout != null) 'cutout': cutout!.toJson(),
     if (!keys.isEmpty) 'keys': keys.toJson(),
   };
   factory VideoOverlay.fromJson(Map<String, dynamic> j) => VideoOverlay(
@@ -204,6 +215,7 @@ class VideoOverlay {
     animation: OverlayAnimation.fromJson(j['animation']),
     mask: ClipMask.fromJson(j['mask']),
     key: ChromaKey.fromJson(j['key']),
+    cutout: ClipCutout.fromJson(j['cutout']),
     keys: ClipAnim.fromJson(j['keys']),
   );
 }

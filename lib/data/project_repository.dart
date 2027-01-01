@@ -168,7 +168,7 @@ class ProjectRepository {
       final newPrefix = target.path.replaceAll('\\', '/');
       Object? relocate(Object? value, {String? key}) {
         if (value is String &&
-            const {'path', 'thumbnailPath', 'lut', 'fontFile'}.contains(key)) {
+            const {'path', 'thumbnailPath', 'lut', 'fontFile', 'matte'}.contains(key)) {
           final normal = value.replaceAll('\\', '/');
           if (normal.startsWith('$oldPrefix/')) {
             return '$newPrefix${normal.substring(oldPrefix.length)}';

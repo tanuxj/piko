@@ -39,6 +39,7 @@ import 'preview_copies_sheet.dart';
 import 'group_clips_sheet.dart';
 import 'audio_fx_panel.dart';
 import 'composite_panel.dart';
+import 'cutout_panel.dart';
 import 'canvas_layer.dart';
 import 'export_sheet.dart';
 import 'brand_kit_screen.dart';
@@ -70,6 +71,7 @@ enum Tool {
   clipAudio,
   mask,
   chromaKey,
+  cutout,
   qualifier,
   filters,
   effects,
@@ -156,6 +158,10 @@ class _EditorScreenState extends State<EditorScreen>
   Tool? _tool;
   TextTab _textTab = TextTab.text;
   int _overlayTab = 1;
+
+  /// Progress (0..1) of Remove background while it runs, and the clip or layer it is for.
+  final _cutoutProgress = ValueNotifier<double?>(null);
+  String? _cutoutFor;
   String? _selSoundId;
   String? _selOverlayId;
   String? _positionedId;
@@ -535,6 +541,8 @@ class _EditorScreenState extends State<EditorScreen>
     _waveforms.removeListener(_onWaveforms);
     _waveforms.dispose();
     _stickerSel.dispose();
+    if (_cutoutProgress.value != null) unawaited(_media.cancelMatte());
+    _cutoutProgress.dispose();
     _scrubber.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _subscription?.cancel();
@@ -1601,6 +1609,106 @@ class _EditorScreenState extends State<EditorScreen>
     }
   }
 
+  /// Finds the people in a clip or overlay layer on the phone and turns background removal on,
+  /// keeping the current background settings when it is run again.
+  Future<void> _removeBackground({String? clipId, String? overlayId}) async {
+    if (_cutoutProgress.value != null) {
+      showMessage(
+        context,
+        'Already removing a background. Wait for it or cancel it.',
+      );
+      return;
+    }
+    final base = _editor.project;
+    final clip = clipId == null
+        ? null
+        : base.clips.where((c) => c.id == clipId).firstOrNull;
+    final layer = overlayId == null ? null : base.overlayById(overlayId);
+    if (clip == null && layer == null) return;
+    final asset = clip != null
+        ? base.assetFor(clip)
+        : base.assetOfOverlay(layer!);
+    final inMs = clip?.sourceInMs ?? layer!.sourceInMs;
+    final outMs = clip?.sourceOutMs ?? layer!.sourceOutMs;
+    final problem = _editor.cutoutProblem(asset, inMs, outMs);
+    if (problem != null) {
+      showMessage(context, problem);
+      return;
+    }
+    _scrubber.cancel();
+    await _run(_media.pause);
+    if (!mounted) return;
+    _cutoutFor = clipId ?? overlayId;
+    _cutoutProgress.value = 0;
+    final sub = _media.events.where((e) => e['type'] == 'matte').listen((e) {
+      if (mounted) {
+        _cutoutProgress.value = (e['progress'] as num).toDouble();
+      }
+    });
+    File? made;
+    var committed = false;
+    try {
+      made = await _media.makeMatte(
+        source: asset,
+        startMs: inMs,
+        endMs: outMs,
+        projectDirectory: widget.repository.directoryFor(base.id),
+      );
+      if (!mounted) return;
+      final now = _editor.project;
+      final old = clipId != null
+          ? now.clips.where((c) => c.id == clipId).firstOrNull?.cutout
+          : now.overlayById(overlayId!)?.cutout;
+      final next = ClipCutout(
+        matte: made.path,
+        fromMs: inMs,
+        toMs: outMs,
+        background: old?.background ?? CutoutBackground.none,
+        color: old?.color ?? cutoutColors.first,
+        feather: old?.feather ?? .3,
+        invert: old?.invert ?? false,
+      );
+      if (clipId != null) {
+        if (!now.clips.any((c) => c.id == clipId)) return;
+        _editor.updateCutout(clipId, next);
+      } else {
+        if (now.overlayById(overlayId!) == null) return;
+        _editor.updateOverlayCutout(overlayId, next);
+      }
+      committed = true;
+      await _editor.flush();
+      if (mounted) {
+        showMessage(
+          context,
+          clipId != null
+              ? 'Background removed. Choose what shows behind the person.'
+              : 'Background removed. The clip underneath now shows around the person.',
+        );
+      }
+    } on PlatformException catch (error) {
+      if (mounted && error.code != 'CANCELLED') {
+        showMessage(
+          context,
+          'Could not remove the background: ${error.message ?? error.code}',
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        showMessage(
+          context,
+          'Could not remove the background: ${_plain(error)}',
+        );
+      }
+    } finally {
+      await sub.cancel();
+      if (mounted) _cutoutProgress.value = null;
+      _cutoutFor = null;
+      if (!committed && made != null && await made.exists()) {
+        await made.delete();
+      }
+    }
+  }
+
   String _plain(Object error) =>
       error is PlatformException ? (error.message ?? '$error') : '$error';
 
@@ -1830,6 +1938,7 @@ class _EditorScreenState extends State<EditorScreen>
       Tool.clipAudio,
       Tool.mask,
       Tool.chromaKey,
+      Tool.cutout,
       Tool.qualifier,
       Tool.filters,
       Tool.effects,
@@ -2258,7 +2367,8 @@ class _EditorScreenState extends State<EditorScreen>
   _QuickKey? _quickKeyFor(int ms) {
     final p = _editor.project;
     Map<String, double> now(ClipAnim k, int t, Map<String, double> rest) => {
-      for (final e in rest.entries) e.key: k.valueAt(e.key, t.toDouble(), e.value),
+      for (final e in rest.entries)
+        e.key: k.valueAt(e.key, t.toDouble(), e.value),
     };
     if (_tool == Tool.stickers) {
       final s = p.stickers.where((s) => s.id == _stickerSel.value).firstOrNull;
@@ -2280,7 +2390,9 @@ class _EditorScreenState extends State<EditorScreen>
     }
     if (_sel == TimelineSelection.overlay) {
       final o = p.overlayById(_selOverlayId ?? '');
-      if (o == null || ms < o.startMs || ms >= o.startMs + o.visibleMs(p.durationMs)) {
+      if (o == null ||
+          ms < o.startMs ||
+          ms >= o.startMs + o.visibleMs(p.durationMs)) {
         return null;
       }
       final asset = p.assetOfOverlay(o);
@@ -2307,7 +2419,8 @@ class _EditorScreenState extends State<EditorScreen>
     if (ms < a || ms > b) return null;
     final src = _sourceMsAtPlayhead(clip);
     final title = clip.title;
-    if ((_tool == Tool.text || _sel == TimelineSelection.text) && title != null) {
+    if ((_tool == Tool.text || _sel == TimelineSelection.text) &&
+        title != null) {
       if (src < title.sourceInMs || src > title.sourceOutMs) return null;
       return _QuickKey(
         'text',
@@ -3186,7 +3299,8 @@ class _EditorScreenState extends State<EditorScreen>
                         final pa = project.frame.width / project.frame.height;
                         final asset = project.assetOfOverlay(positioned);
                         final sa = asset.width / max(1, asset.height);
-                        final src = positioned.sourceInMs + ms - positioned.startMs;
+                        final src =
+                            positioned.sourceInMs + ms - positioned.startMs;
                         final shown = positioned.at(src, pa, sa);
                         return OverlayGuide(
                           project: project,
@@ -3194,7 +3308,14 @@ class _EditorScreenState extends State<EditorScreen>
                           onBegin: _gestureBegin,
                           onApply: (v) {
                             _editor.updateOverlay(
-                              positioned.placed(shown, v, src, _autoKey.value, pa, sa),
+                              positioned.placed(
+                                shown,
+                                v,
+                                src,
+                                _autoKey.value,
+                                pa,
+                                sa,
+                              ),
                             );
                             _gestureEnd();
                           },
@@ -3216,7 +3337,12 @@ class _EditorScreenState extends State<EditorScreen>
                           onBegin: _gestureBegin,
                           onApply: (v) {
                             _editor.updateSticker(
-                              stickerOnStage.placed(shown, v, local, _autoKey.value),
+                              stickerOnStage.placed(
+                                shown,
+                                v,
+                                local,
+                                _autoKey.value,
+                              ),
                             );
                             _gestureEnd();
                             _flushReload();
@@ -3591,6 +3717,14 @@ class _EditorScreenState extends State<EditorScreen>
         selected: selected.key != null,
         onTap: canEdit ? () => _openTool(Tool.chromaKey) : null,
       ),
+      if (project.assetFor(selected).kind == MediaKind.video)
+        DockButton(
+          key: const ValueKey('dock-cutout'),
+          icon: Icons.person_rounded,
+          label: 'Remove BG',
+          selected: selected.cutout != null,
+          onTap: canEdit ? () => _openTool(Tool.cutout) : null,
+        ),
       DockButton(
         icon: Icons.graphic_eq_rounded,
         label: 'Clip audio',
@@ -3801,6 +3935,23 @@ class _EditorScreenState extends State<EditorScreen>
               label: 'Sound',
               onTap: canEdit
                   ? () => _openTool(Tool.overlay, overlayTab: 3)
+                  : null,
+            ),
+          if (project
+                  .assetOfOverlay(project.overlayById(_selOverlayId ?? '')!)
+                  .kind ==
+              MediaKind.video)
+            DockButton(
+              key: const ValueKey('dock-layer-cutout'),
+              icon: Icons.person_rounded,
+              label: 'Remove BG',
+              selected:
+                  project.overlayById(_selOverlayId ?? '')!.cutout != null,
+              onTap: canEdit
+                  ? () => _openTool(
+                      Tool.overlay,
+                      overlayTab: OverlayPanel.cutoutTab,
+                    )
                   : null,
             ),
           DockButton(
@@ -4047,7 +4198,10 @@ class _EditorScreenState extends State<EditorScreen>
                 group: switch (t.label) {
                   'Grade' || 'Adjust' || 'Filters' || 'Pick colour' => 'Color',
                   'Motion' || 'Keyframes' => 'Motion',
-                  'Mask' || 'Green screen' || 'Effects' => 'Effects',
+                  'Mask' ||
+                  'Green screen' ||
+                  'Remove BG' ||
+                  'Effects' => 'Effects',
                   'Clip audio' || 'Silence' => 'Audio',
                   _ => 'Edit',
                 },
@@ -4121,6 +4275,21 @@ class _EditorScreenState extends State<EditorScreen>
           onChanged: (k) => editor.updateChromaKey(clip.id, k),
         );
         reset = () => editor.updateChromaKey(clip.id, null);
+      case Tool.cutout:
+        title = 'Remove background';
+        child = ValueListenableBuilder<double?>(
+          valueListenable: _cutoutProgress,
+          builder: (_, p, _) => CutoutPanel(
+            cutout: clip!.cutout,
+            progress: _cutoutFor == clip.id ? p : null,
+            stale:
+                clip.cutout?.stale(clip.sourceInMs, clip.sourceOutMs) ?? false,
+            onStart: () => _removeBackground(clipId: clip.id),
+            onCancel: _media.cancelMatte,
+            onChanged: (c) => editor.updateCutout(clip.id, c),
+          ),
+        );
+        reset = () => editor.updateCutout(clip!.id, null);
       case Tool.clipAudio:
         title = 'Clip audio';
         child = ClipAudioPanel(
@@ -4239,7 +4408,11 @@ class _EditorScreenState extends State<EditorScreen>
                         .firstOrNull;
                     if (c?.title == null) return const SizedBox.shrink();
                     return KeyframeEditor(
-                      target: titleKeyTarget(editor, c!, _sourceMsAtPlayhead(c)),
+                      target: titleKeyTarget(
+                        editor,
+                        c!,
+                        _sourceMsAtPlayhead(c),
+                      ),
                       autoKey: _autoKey,
                       onSeek: (src) => _seekClipSource(c, src),
                     );
@@ -4276,6 +4449,25 @@ class _EditorScreenState extends State<EditorScreen>
               );
             },
           ),
+          cutout: asset.kind != MediaKind.video
+              ? null
+              : ValueListenableBuilder<double?>(
+                  valueListenable: _cutoutProgress,
+                  builder: (_, p, _) {
+                    final o = _editor.project.overlayById(layer.id);
+                    if (o == null) return const SizedBox.shrink();
+                    return CutoutPanel(
+                      cutout: o.cutout,
+                      progress: _cutoutFor == o.id ? p : null,
+                      stale:
+                          o.cutout?.stale(o.sourceInMs, o.sourceOutMs) ?? false,
+                      onStart: () => _removeBackground(overlayId: o.id),
+                      onCancel: _media.cancelMatte,
+                      onChanged: (c) => editor.updateOverlayCutout(o.id, c),
+                      onMain: false,
+                    );
+                  },
+                ),
         );
       case Tool.sound:
         final sound = _selectedSound;

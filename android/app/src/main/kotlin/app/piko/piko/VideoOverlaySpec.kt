@@ -13,7 +13,9 @@ data class VideoOverlaySpec(val path: String, val sourceInMs: Long, val sourceOu
     /** A photo or PNG: shown for [visibleUs] with no sound, instead of playing a video. */
     val image: Boolean = false,
     /** Keyframes in source ms: x/y are the layer's centre (-1..1), scale times its size, rotation, opacity. */
-    val keys: PropTracks = PropTracks.NONE) {
+    val keys: PropTracks = PropTracks.NONE,
+    /** Background removal settings as sent ("matte" is resolved by the bridge); null when off. */
+    val cutout: Map<*, *>? = null) {
     val startUs get() = startMs * 1000
     val endUs get() = startUs + visibleUs
 
@@ -63,7 +65,8 @@ data class VideoOverlaySpec(val path: String, val sourceInMs: Long, val sourceOu
                 (value["id"] as? String)?.takeIf { it.isNotEmpty() } ?: "overlay",
                 (value["track"] as? Number)?.toInt()?.also { require(it in 0 until OverlayPlan.MAX_TRACKS) { "Invalid overlay track." } } ?: 0,
                 image = when (value["kind"] as? String ?: "video") { "image" -> true; "video" -> false; else -> throw IllegalArgumentException("Invalid overlay source.") },
-                keys = PropTracks.forItem(value["keys"], PropTracks.MASK_PROPS))
+                keys = PropTracks.forItem(value["keys"], PropTracks.MASK_PROPS),
+                cutout = value["cutout"] as? Map<*, *>)
         }
     }
 }

@@ -71,6 +71,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
     private val synth = SpeechSynth(activity)
     private val speechCancel = java.util.concurrent.atomic.AtomicBoolean(false)
     private val proxyCancel = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val matteCancel = java.util.concurrent.atomic.AtomicBoolean(false)
     private val waveforms=WaveformService(activity.cacheDir)
     private var sink: EventChannel.EventSink? = null
     private var player: CompositionPlayer? = null
@@ -326,6 +327,29 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
                         } catch (error: Exception) {
                             target.delete()
                             handler.post { if (!disposed) result.error("REVERSE_ERROR", error.message ?: "The clip could not be reversed.", null) }
+                        }
+                    }
+                }
+                "cancelMatte" -> { matteCancel.set(true); result.success(null) }
+                "makeMatte" -> {
+                    check(exportResult == null) { "Finish export before removing a background." }
+                    val source = ownedFile(requireNotNull(call.argument<String>("path")))
+                    val target = ownedFile(requireNotNull(call.argument<String>("targetPath")))
+                    val startMs = requireNotNull(call.argument<Number>("startMs")).toLong()
+                    val endMs = requireNotNull(call.argument<Number>("endMs")).toLong()
+                    matteCancel.set(false)
+                    worker.execute {
+                        try {
+                            MatteMaker.make(activity, source, target, startMs, endMs, matteCancel) { p ->
+                                handler.post { emit(mapOf("type" to "matte", "progress" to p.toDouble())) }
+                            }
+                            handler.post { if (!disposed) result.success(null) else target.delete() }
+                        } catch (error: MatteMaker.CancelledException) {
+                            target.delete()
+                            handler.post { if (!disposed) result.error("CANCELLED", "Cancelled.", null) }
+                        } catch (error: Throwable) {
+                            target.delete()
+                            handler.post { if (!disposed) result.error("MATTE_ERROR", error.message ?: "The background could not be removed.", null) }
                         }
                     }
                 }
@@ -642,6 +666,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
             val videoEffects = (PikoVisuals.color(color, anim, clock) + PikoFx.look(fx) + PikoFx.grade(grade) + Compositing.qualifier(ClipQualifier.fromMap(clip["qual"])) + PikoVisuals.transform(transform, width, height,
                 clipStartMs, sourceIn, duration, speed, clipStartUs, anim) +
                 PikoFx.finish(fx, width, height, 1000L + index, EffectInstance.listFromJson(clip["stack"]), anim, clock)).toMutableList()
+            Cutout.fromMap(clip["cutout"]) { ownedFile(it) }?.let { videoEffects.add(MatteFx(it, clock, premultiply = true)) }
             videoEffects.addAll(Compositing.effects(ClipMask.fromMap(clip["mask"]), ChromaKey.fromMap(clip["key"]), anim, clock))
             if (clipTitles.isNotEmpty()) videoEffects.add(OverlayEffect(listOf(PikoTitleOverlay(clipTitles, width, height, canvas.scale))))
             // Last in the chain, so titles are wiped, blurred or split along with the picture.
@@ -704,7 +729,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
                     sequence.addItem(EditedMediaItem.Builder(still).setDurationUs(layer.visibleUs).setFrameRate(30)
                         .setRemoveAudio(true)
                         .setEffects(Effects(emptyList(),
-                            Compositing.effects(layer.mask, layer.key, layer.keys, layer.clock, premultiply = false) +
+                            layerCutout(layer) + Compositing.effects(layer.mask, layer.key, layer.keys, layer.clock, premultiply = false) +
                                 listOf<Effect>(Presentation.createForHeight(height)))).build())
                     cursor = layer.endUs
                     continue
@@ -719,7 +744,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
                     .setEffects(Effects(listOf(ClipDurationAudioProcessor(layer.visibleUs)) +
                         volumeEffects(layer.volume).audioProcessors,
                         if (audioOnly) emptyList() else
-                        Compositing.effects(layer.mask, layer.key, layer.keys, layer.clock, premultiply = false) +
+                        layerCutout(layer) + Compositing.effects(layer.mask, layer.key, layer.keys, layer.clock, premultiply = false) +
                             listOf<Effect>(Presentation.createForHeight(height)))).build())
                 cursor = layer.endUs
             }
@@ -783,6 +808,10 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
             .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
             .build()
     }
+
+    /** The background removal pass of an overlay layer, if it has one. */
+    private fun layerCutout(layer: VideoOverlaySpec): List<Effect> =
+        Cutout.fromMap(layer.cutout) { ownedFile(it) }?.let { listOf(MatteFx(it, layer.clock, premultiply = false)) } ?: emptyList()
 
     private fun soundProcessors(sound: AudioClipSpec, ducking: DuckingPlan? = null): List<androidx.media3.common.audio.AudioProcessor> {
         val gain = DefaultGainProvider.Builder(sound.volume)

@@ -452,3 +452,18 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
 - Every keyframe editor (clip Keyframes tool, text, sticker and layer Keyframes tabs) has **Copy animation** and **Paste animation (n)**. Copy takes every keyed property of the item. Paste writes those tracks over the matching ones on another item, at the same times from its start. A motion longer than the new item is squeezed to fit. Values are clamped to each property's range. The copy stays while the app is open (`animClipboard`).
 - Positions (x/y) only paste onto the same kind of item, because a clip's x is an offset and a sticker's x is its centre. Effect settings only paste onto an effect with the same name at the same slot. Scale, rotation, opacity, mask and colour paste wherever the property exists.
 - Domain: `AnimCopy` in `item_keys.dart`. Tests: 4 unit tests and 1 widget test in `item_keys_test.dart`.
+
+## Built: Remove background (AI, on the phone) (2027-01-01)
+
+- **Remove BG** in the clip dock (video clips) and as a tab and dock button on overlay layers. One tap, **Remove background**, finds the people in the part of the clip in use. It runs on this phone with ML Kit's selfie segmenter (`com.google.mlkit:segmentation-selfie`, model bundled in the APK, nothing uploaded). It shows progress and can be cancelled; up to 180 s at a time.
+- Then: what shows behind the person (**Black / See-through** on a layer, **Colour** with swatches, **Blur** of the same frame), **Soft edge**, **Remove the person instead** (invert), **Find again**, **Turn off**. Trimming the clip wider than the processed part shows "Update". Reverse and Replace media drop the cut-out, since the matte belongs to the old footage.
+- How: `MatteMaker` plays the clip through Transformer once (HDR tone-mapped to SDR). A capture GL pass draws each frame at 256 px on the long side and reads it back. About every 66 ms, the segmenter's confidence mask is stored. The masks are deflated into a `.pkm` matte file in the project's `mattes/` folder; the throwaway video is deleted. At preview and export, `MatteFx` samples the two masks around the frame's source time (blended) and applies the edge, background and invert, premultiplied on the main track and straight alpha on layers, before the mask and chroma key. Project JSON: `cutout {matte, from, to, bg?, color?, feather, invert?}` on clips and overlays (schema unchanged, key written only when on). Duplicating a project relocates `matte` paths.
+- Limits: people only (that is what the segmenter finds). The matte is 256 px, so edges are soft rather than hair-accurate. Old matte files are not cleaned up when the background is found again (undo can still use them).
+- Tests: Kotlin `MatteTest` (8: file round trip, blending between masks, damaged files, sizes, source times, confidence bytes, settings, shader uniforms); Dart `cutout_test.dart` (12).
+- Checked on the emulator (API 35, x86_64, software GPU), 2027-01-01, with a 4 s trailer clip of a footballer on a busy field:
+  - Remove background ran in about 8 s; progress and the Done state showed.
+  - The person is cut out upright and in place. Black, blue Colour, and Blur (28-tap spiral; the first 13-tap ring showed a dotted pattern and was replaced) all render.
+  - At 3.3 s the matte follows him as he turns, and keeps the referee (also a person).
+  - The setting is saved (`cutout` in project.json; the matte is 150 KB for 4 s, and the scratch video was deleted). It reloads after an app restart.
+  - The exported 1080p MP4 shows the blur with the person sharp.
+  - Not checked: the overlay-layer path on the emulator (same effect, straight alpha), Cancel mid-run, and speed on a real phone.

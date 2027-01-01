@@ -169,11 +169,7 @@ KeyTarget clipKeyTarget(
 }
 
 /// Keys for a sticker: times count from its start; position, turn and size have resting values.
-KeyTarget stickerKeyTarget(
-  EditorController editor,
-  Sticker s,
-  int positionMs,
-) {
+KeyTarget stickerKeyTarget(EditorController editor, Sticker s, int positionMs) {
   final rest = {
     'x': s.x,
     'y': s.y,
@@ -208,7 +204,13 @@ KeyTarget titleKeyTarget(
   int sourceMs,
 ) {
   final t = clip.title!;
-  final rest = {'x': t.x, 'y': t.y, 'scale': 1.0, 'rotation': 0.0, 'opacity': 1.0};
+  final rest = {
+    'x': t.x,
+    'y': t.y,
+    'scale': 1.0,
+    'rotation': 0.0,
+    'opacity': 1.0,
+  };
   return KeyTarget(
     kind: 'text',
     anim: t.keys,
@@ -274,7 +276,9 @@ KeyTarget overlayKeyTarget(
     onChanged: (a) => editor.updateOverlay(o.copyWith(keys: a)),
     writeRest: (p, v) {
       if (p.id == 'opacity') {
-        return editor.updateOverlay(o.copyWith(opacity: v.clamp(0.0, 1.0).toDouble()));
+        return editor.updateOverlay(
+          o.copyWith(opacity: v.clamp(0.0, 1.0).toDouble()),
+        );
       }
       if (p.id == 'x') {
         final left = (v + 1) / 2 - o.width / 2;

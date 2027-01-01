@@ -263,3 +263,111 @@ class ClipQualifier {
   @override
   int get hashCode => Object.hashAll(toJson().values);
 }
+
+/// What shows where a cut-out removed the background.
+enum CutoutBackground {
+  /// Transparent: the layers underneath show through (black on the main track with nothing below).
+  none('None'),
+  color('Colour'),
+  blur('Blur');
+
+  const CutoutBackground(this.label);
+  final String label;
+}
+
+/// Background removal: [matte] is a person matte this phone made for the source between [fromMs]
+/// and [toMs] (see NativeMedia.makeMatte). The matte keeps people; [invert] keeps the rest instead.
+class ClipCutout {
+  const ClipCutout({
+    required this.matte,
+    required this.fromMs,
+    required this.toMs,
+    this.background = CutoutBackground.none,
+    this.color = 0xFF101014,
+    this.feather = .3,
+    this.invert = false,
+  });
+
+  /// Absolute path of the matte file, inside the project folder.
+  final String matte;
+  final int fromMs, toMs;
+  final CutoutBackground background;
+
+  /// 0xAARRGGBB, for [CutoutBackground.color].
+  final int color;
+
+  /// Edge softness, 0..1.
+  final double feather;
+  final bool invert;
+
+  /// True when the clip uses footage outside the part the matte was made for.
+  bool stale(int sourceInMs, int sourceOutMs) =>
+      sourceInMs < fromMs - 50 || sourceOutMs > toMs + 50;
+
+  ClipCutout copyWith({
+    CutoutBackground? background,
+    int? color,
+    double? feather,
+    bool? invert,
+  }) => ClipCutout(
+    matte: matte,
+    fromMs: fromMs,
+    toMs: toMs,
+    background: background ?? this.background,
+    color: color ?? this.color,
+    feather: feather ?? this.feather,
+    invert: invert ?? this.invert,
+  );
+
+  void validate() {
+    if (matte.isEmpty ||
+        fromMs < 0 ||
+        toMs <= fromMs ||
+        !feather.isFinite ||
+        feather < 0 ||
+        feather > 1 ||
+        color < 0 ||
+        color > 0xFFFFFFFF) {
+      throw const FormatException('Invalid background removal settings.');
+    }
+  }
+
+  Map<String, Object?> toJson() => {
+    'matte': matte,
+    'from': fromMs,
+    'to': toMs,
+    if (background != CutoutBackground.none) 'bg': background.name,
+    if (background == CutoutBackground.color) 'color': color,
+    'feather': feather,
+    if (invert) 'invert': true,
+  };
+
+  static ClipCutout? fromJson(Object? json) {
+    if (json is! Map || json['matte'] is! String) return null;
+    if (json['from'] is! num || json['to'] is! num) return null;
+    final c = ClipCutout(
+      matte: json['matte'] as String,
+      fromMs: (json['from'] as num).toInt(),
+      toMs: (json['to'] as num).toInt(),
+      background: CutoutBackground.values.firstWhere(
+        (b) => b.name == json['bg'],
+        orElse: () => CutoutBackground.none,
+      ),
+      color: (json['color'] as num?)?.toInt() ?? 0xFF101014,
+      feather: (json['feather'] as num?)?.toDouble() ?? .3,
+      invert: json['invert'] == true,
+    );
+    try {
+      c.validate();
+    } on FormatException {
+      return null;
+    }
+    return c;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ClipCutout && mapEquals(toJson(), other.toJson());
+  @override
+  int get hashCode => Object.hashAll(toJson().values);
+}

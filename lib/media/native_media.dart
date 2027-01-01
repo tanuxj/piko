@@ -142,6 +142,7 @@ class NativeMedia {
             'muted': clip.muted ? true : null,
             'mask': clip.mask?.toJson(),
             'key': clip.key?.toJson(),
+            'cutout': clip.cutout?.toJson(),
             'qual': clip.qual?.toJson(),
             'stack': clip.stack.isEmpty
                 ? null
@@ -376,6 +377,40 @@ class NativeMedia {
       });
 
   Future<void> cancelProxy() => _channel.invokeMethod<void>('cancelProxy');
+
+  /// Finds the people in [source] between [startMs] and [endMs] (on this phone, nothing is uploaded)
+  /// and writes a matte file into the project for [ClipCutout]. Returns the file.
+  /// Progress arrives as `{'type': 'matte', 'progress': 0..1}` events; [cancelMatte] throws `CANCELLED`.
+  Future<File> makeMatte({
+    required MediaAsset source,
+    required int startMs,
+    required int endMs,
+    required Directory projectDirectory,
+  }) async {
+    if (source.kind != MediaKind.video || startMs < 0 || endMs <= startMs) {
+      throw ArgumentError('Choose a part of a video.');
+    }
+    final directory = await Directory('${projectDirectory.path}/mattes')
+        .create(recursive: true);
+    final target = File('${directory.path}/${newId()}.pkm');
+    try {
+      await _ordered<void>(() async {
+        await cancelWaveforms();
+        await _channel.invokeMethod<void>('makeMatte', {
+          'path': source.path,
+          'targetPath': target.path,
+          'startMs': startMs,
+          'endMs': endMs,
+        });
+      });
+      return target;
+    } catch (_) {
+      if (await target.exists()) await target.delete();
+      rethrow;
+    }
+  }
+
+  Future<void> cancelMatte() => _channel.invokeMethod<void>('cancelMatte');
 
   /// Plays a short sound file (inside Piko's storage) on its own, for the sound library's preview button.
   Future<void> previewSound(String path) =>

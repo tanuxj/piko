@@ -2620,6 +2620,7 @@ class OverlayPanel extends StatefulWidget {
     required this.sourceAspect,
     this.initialTab = 0,
     this.keyframes,
+    this.cutout,
   });
   final int initialTab;
   final EditorController editor;
@@ -2627,6 +2628,12 @@ class OverlayPanel extends StatefulWidget {
 
   /// The Keyframes tab's content (null hides the tab).
   final Widget? keyframes;
+
+  /// The Remove BG tab's content (null hides the tab).
+  final Widget? cutout;
+
+  /// Tab index of Remove BG when both optional tabs are shown.
+  static const cutoutTab = 7;
   final double frameAspect, sourceAspect;
   @override
   State<OverlayPanel> createState() => _OverlayPanelState();
@@ -2647,7 +2654,11 @@ class _OverlayPanelState extends State<OverlayPanel> {
       'Green screen',
       'Mask',
     ];
-    final tabs = [...baseTabs, if (widget.keyframes != null) 'Keyframes'];
+    final tabs = [
+      ...baseTabs,
+      if (widget.keyframes != null) 'Keyframes',
+      if (widget.cutout != null) 'Remove BG',
+    ];
     final anim = o.animation;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2758,7 +2769,8 @@ class _OverlayPanelState extends State<OverlayPanel> {
             onChanged: (m) => set(o.copyWith(mask: m, clearMask: m == null)),
             hint: 'Animate the shape in the Keyframes tab.',
           ),
-        if (_tab == 6 && widget.keyframes != null) widget.keyframes!,
+        if (_tab < tabs.length && tabs[_tab] == 'Keyframes') widget.keyframes!,
+        if (_tab < tabs.length && tabs[_tab] == 'Remove BG') widget.cutout!,
       ],
     );
   }

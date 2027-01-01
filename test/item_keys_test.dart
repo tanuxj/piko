@@ -51,12 +51,12 @@ void main() {
     });
 
     test('only position, scale, rotation and opacity may be keyed', () {
-      final bad = const Sticker(
-        id: 'a',
-        glyph: '🔥',
-        startMs: 0,
-        endMs: 2000,
-      ).copyWith(keys: const ClipAnim({'fx0.a': [Keyframe(0, .5)]}));
+      final bad = const Sticker(id: 'a', glyph: '🔥', startMs: 0, endMs: 2000)
+          .copyWith(
+            keys: const ClipAnim({
+              'fx0.a': [Keyframe(0, .5)],
+            }),
+          );
       expect(bad.validate, throwsFormatException);
     });
 
@@ -110,25 +110,32 @@ void main() {
     });
 
     test('turning past 180 degrees keeps going the same way', () {
-      final s = const Sticker(
-        id: 'a',
-        glyph: '🔥',
-        startMs: 0,
-        endMs: 4000,
-        rotation: 170,
-      ).copyWith(keys: const ClipAnim({'rotation': [Keyframe(0, 170)]}));
+      final s =
+          const Sticker(
+            id: 'a',
+            glyph: '🔥',
+            startMs: 0,
+            endMs: 4000,
+            rotation: 170,
+          ).copyWith(
+            keys: const ClipAnim({
+              'rotation': [Keyframe(0, 170)],
+            }),
+          );
       final shown = s.at(1000);
-      final placed = s.placed(shown, shown.copyWith(rotation: -170), 1000, false);
+      final placed = s.placed(
+        shown,
+        shown.copyWith(rotation: -170),
+        1000,
+        false,
+      );
       expect(placed.keys.valueAt('rotation', 1000, 0), closeTo(190, 1e-9));
     });
   });
 
   group('text keyframes', () {
-    ClipTitle title() => const ClipTitle(
-      text: 'Hello',
-      sourceInMs: 2000,
-      sourceOutMs: 6000,
-    );
+    ClipTitle title() =>
+        const ClipTitle(text: 'Hello', sourceInMs: 2000, sourceOutMs: 6000);
 
     test('round-trip inside the clip and are checked', () {
       final t = title().copyWith(keys: _x([(2000, -.5), (4000, .5)]));
@@ -138,7 +145,11 @@ void main() {
       expect(title().toJson().containsKey('keys'), isFalse);
       expect(
         () => title()
-            .copyWith(keys: const ClipAnim({'volume': [Keyframe(0, 1)]}))
+            .copyWith(
+              keys: const ClipAnim({
+                'volume': [Keyframe(0, 1)],
+              }),
+            )
             .validate(10000),
         throwsFormatException,
       );
@@ -208,7 +219,9 @@ void main() {
       final target = overlayKeyTarget(editor, masked, 500, 16 / 9, 16 / 9);
       expect(target.props.map((p) => p.id), contains('mask.w'));
       final keyed = masked.copyWith(
-        keys: const ClipAnim({'mask.w': [Keyframe(0, .3), Keyframe(1000, .9)]}),
+        keys: const ClipAnim({
+          'mask.w': [Keyframe(0, .3), Keyframe(1000, .9)],
+        }),
       );
       expect(editor.updateOverlay(keyed), isTrue);
       expect(
@@ -217,7 +230,13 @@ void main() {
       );
       // Without a mask the shape is not offered.
       expect(
-        overlayKeyTarget(editor, layer, 500, 16 / 9, 16 / 9).props.map((p) => p.id),
+        overlayKeyTarget(
+          editor,
+          layer,
+          500,
+          16 / 9,
+          16 / 9,
+        ).props.map((p) => p.id),
         isNot(contains('mask.w')),
       );
     });
@@ -243,11 +262,16 @@ void main() {
       'rotation': 0,
       'opacity': 1,
     });
-    expect(k.tracks.keys, containsAll(['x', 'y', 'scale', 'rotation', 'opacity']));
+    expect(
+      k.tracks.keys,
+      containsAll(['x', 'y', 'scale', 'rotation', 'opacity']),
+    );
     expect(k.keys('x').single.value, .3);
   });
 
-  testWidgets('the sticker panel animates the selected sticker', (tester) async {
+  testWidgets('the sticker panel animates the selected sticker', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(900, 3200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -318,46 +342,52 @@ void main() {
       expect(editor.project.clips.single.color.contrast, .6);
     });
 
-    testWidgets('Adjust keys a setting at the playhead and then edits that key', (
-      tester,
-    ) async {
-      final editor =
-          await tester.runAsync(() => controller(tester)) as EditorController;
-      final id = editor.project.clips.first.id;
-      editor.updateColor(id, const ClipColor(exposure: .5));
-      Widget panel(int at) => MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: AdjustPanel(
-              editor: editor,
-              clip: editor.project.clips.first,
-              sourceMs: at,
+    testWidgets(
+      'Adjust keys a setting at the playhead and then edits that key',
+      (tester) async {
+        final editor =
+            await tester.runAsync(() => controller(tester)) as EditorController;
+        final id = editor.project.clips.first.id;
+        editor.updateColor(id, const ClipColor(exposure: .5));
+        Widget panel(int at) => MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: AdjustPanel(
+                editor: editor,
+                clip: editor.project.clips.first,
+                sourceMs: at,
+              ),
             ),
           ),
-        ),
-      );
-      final start = editor.project.clips.first.sourceInMs;
-      await tester.pumpWidget(panel(start + 100));
-      await tester.tap(find.byKey(const ValueKey('adjust-key')));
-      await tester.pumpWidget(panel(start + 100));
-      var keys = editor.project.clips.first.anim.keys('color.exposure');
-      expect(keys.map((k) => (k.ms, k.value)), [(start + 100, .5)]);
-      expect(find.byIcon(Icons.diamond_rounded), findsOneWidget);
-      await tester.pumpWidget(panel(start + 900));
-      expect(find.textContaining('Animated'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('adjust-key')));
-      await tester.pumpWidget(panel(start + 900));
-      keys = editor.project.clips.first.anim.keys('color.exposure');
-      expect(keys.length, 2);
-      // Tapping the filled diamond removes the key under the playhead.
-      await tester.tap(find.byKey(const ValueKey('adjust-key')));
-      await tester.pumpWidget(panel(start + 900));
-      expect(editor.project.clips.first.anim.keys('color.exposure').length, 1);
-    });
+        );
+        final start = editor.project.clips.first.sourceInMs;
+        await tester.pumpWidget(panel(start + 100));
+        await tester.tap(find.byKey(const ValueKey('adjust-key')));
+        await tester.pumpWidget(panel(start + 100));
+        var keys = editor.project.clips.first.anim.keys('color.exposure');
+        expect(keys.map((k) => (k.ms, k.value)), [(start + 100, .5)]);
+        expect(find.byIcon(Icons.diamond_rounded), findsOneWidget);
+        await tester.pumpWidget(panel(start + 900));
+        expect(find.textContaining('Animated'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('adjust-key')));
+        await tester.pumpWidget(panel(start + 900));
+        keys = editor.project.clips.first.anim.keys('color.exposure');
+        expect(keys.length, 2);
+        // Tapping the filled diamond removes the key under the playhead.
+        await tester.tap(find.byKey(const ValueKey('adjust-key')));
+        await tester.pumpWidget(panel(start + 900));
+        expect(
+          editor.project.clips.first.anim.keys('color.exposure').length,
+          1,
+        );
+      },
+    );
   });
 
   group('keyframe editor zoom and ease-all', () {
-    Future<(List<int>, ValueNotifier<ClipAnim>)> open(WidgetTester tester) async {
+    Future<(List<int>, ValueNotifier<ClipAnim>)> open(
+      WidgetTester tester,
+    ) async {
       tester.view.physicalSize = const Size(420, 1400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -394,7 +424,9 @@ void main() {
       return (seeks, anim);
     }
 
-    testWidgets('zooming in shows a window around the playhead', (tester) async {
+    testWidgets('zooming in shows a window around the playhead', (
+      tester,
+    ) async {
       final (seeks, _) = await open(tester);
       final graph = tester.getRect(find.byType(KeyGraph));
       // Empty graph near the right edge: the whole item first, then a quarter of it.
@@ -463,7 +495,9 @@ void main() {
       const glow = AnimProp('fx0.a', 'Glow · Amount', 0, 1, 0, '');
       const blur = AnimProp('fx0.a', 'Blur · Amount', 0, 1, 0, '');
       final fx = AnimCopy.of(
-        const ClipAnim({'fx0.a': [Keyframe(0, .2), Keyframe(900, .8)]}),
+        const ClipAnim({
+          'fx0.a': [Keyframe(0, .2), Keyframe(900, .8)],
+        }),
         [glow],
         0,
         1000,
@@ -477,7 +511,9 @@ void main() {
       expect(AnimCopy.of(moving, props, 4000, 6000, 'sticker'), isNull);
     });
 
-    testWidgets('Copy animation on one item, Paste animation on another', (tester) async {
+    testWidgets('Copy animation on one item, Paste animation on another', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(420, 1600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -531,4 +567,3 @@ void main() {
     });
   });
 }
-

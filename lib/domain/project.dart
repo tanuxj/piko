@@ -292,6 +292,7 @@ class TimelineClip {
     this.afx = const AudioFx(),
     this.mask,
     this.key,
+    this.cutout,
     this.qual,
     this.muted = false,
     this.compound,
@@ -329,6 +330,9 @@ class TimelineClip {
   /// Shape mask and chroma key (green screen); null when off.
   final ClipMask? mask;
   final ChromaKey? key;
+
+  /// Background removal (a person matte made on this phone); null when off.
+  final ClipCutout? cutout;
 
   /// Secondary colour correction (change only a chosen range of colours); null when off.
   final ClipQualifier? qual;
@@ -397,6 +401,8 @@ class TimelineClip {
     AudioFx? afx,
     ClipMask? mask,
     ChromaKey? key,
+    ClipCutout? cutout,
+    bool clearCutout = false,
     ClipQualifier? qual,
     bool clearQual = false,
     bool clearMask = false,
@@ -422,6 +428,7 @@ class TimelineClip {
     afx: afx ?? this.afx,
     mask: clearMask ? null : mask ?? this.mask,
     key: clearKey ? null : key ?? this.key,
+    cutout: clearCutout ? null : cutout ?? this.cutout,
     qual: clearQual ? null : qual ?? this.qual,
     muted: muted ?? this.muted,
     compound: clearCompound ? null : compound ?? this.compound,
@@ -445,6 +452,7 @@ class TimelineClip {
     if (!afx.isDefault) 'afx': afx.toJson(),
     if (mask != null) 'mask': mask!.toJson(),
     if (key != null) 'key': key!.toJson(),
+    if (cutout != null) 'cutout': cutout!.toJson(),
     if (qual != null) 'qual': qual!.toJson(),
     if (compound != null) 'compound': compound!.toJson(),
   };
@@ -480,6 +488,7 @@ class TimelineClip {
     afx: AudioFx.fromJson(json['afx']),
     mask: ClipMask.fromJson(json['mask']),
     key: ChromaKey.fromJson(json['key']),
+    cutout: ClipCutout.fromJson(json['cutout']),
     qual: ClipQualifier.fromJson(json['qual']),
     muted: json['muted'] == true,
     compound: CompoundSource.fromJson(json['compound']),
@@ -698,6 +707,7 @@ class PikoProject {
       clip.afx.validate();
       clip.mask?.validate();
       clip.key?.validate();
+      clip.cutout?.validate();
       clip.qual?.validate();
       clip.title?.validate(asset.durationMs);
       clip.compound?.validate(assetMap);

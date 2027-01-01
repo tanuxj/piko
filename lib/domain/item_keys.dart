@@ -70,7 +70,11 @@ extension StickerKeyframes on Sticker {
     }
     if (moved.rotation != shown.rotation) {
       // Keep turning in the same direction as the previous key rather than jumping round.
-      final from = k.valueAt('rotation', localMs.toDouble(), rotation.toDouble());
+      final from = k.valueAt(
+        'rotation',
+        localMs.toDouble(),
+        rotation.toDouble(),
+      );
       var delta = (moved.rotation - shown.rotation).toDouble();
       if (delta > 180) delta -= 360;
       if (delta < -180) delta += 360;
@@ -173,7 +177,9 @@ extension OverlayKeyframes on VideoOverlay {
         k = w;
       } else {
         next = next.copyWith(
-          y: ((my + 1) / 2 - rh / 2).clamp(0.0, math.max(0.0, 1 - rh)).toDouble(),
+          y: ((my + 1) / 2 - rh / 2)
+              .clamp(0.0, math.max(0.0, 1 - rh))
+              .toDouble(),
         );
       }
     }
@@ -303,7 +309,9 @@ class AnimCopy {
     String kind,
   ) {
     final length = outMs - inMs;
-    final span = tracks.values.expand((k) => k).fold(0, (a, k) => math.max(a, k.ms));
+    final span = tracks.values
+        .expand((k) => k)
+        .fold(0, (a, k) => math.max(a, k.ms));
     final f = span > length && span > 0 ? length / span : 1.0;
     var out = anim;
     for (final p in props) {

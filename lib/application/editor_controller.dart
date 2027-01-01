@@ -640,6 +640,8 @@ class EditorController extends ChangeNotifier {
       anim: clip.anim.mirrored(clip.sourceOutMs),
       title: title,
       removeTitle: title == null,
+      // The matte was made for the old footage.
+      clearCutout: true,
     );
     _commit(
       project.copyWith(
@@ -683,6 +685,7 @@ class EditorController extends ChangeNotifier {
       title: title,
       removeTitle: title == null,
       clearCompound: true,
+      clearCutout: true,
     );
     _commit(
       project.copyWith(
@@ -1415,6 +1418,46 @@ class EditorController extends ChangeNotifier {
             .toList(),
       ),
     );
+  }
+
+  /// The longest part of a clip whose background can be removed in one go (matches MatteMaker.MAX_MS).
+  static const maxCutoutMs = 180000;
+
+  /// Why the background of a clip or layer showing [asset] between [inMs] and [outMs] cannot be
+  /// removed, or null when it can.
+  String? cutoutProblem(MediaAsset asset, int inMs, int outMs) {
+    if (asset.kind != MediaKind.video) {
+      return 'Remove background works on videos. For a photo, use Mask or Green screen.';
+    }
+    if (outMs - inMs > maxCutoutMs) {
+      return 'Remove background works on up to ${maxCutoutMs ~/ 1000} seconds at a time. Split the clip first.';
+    }
+    return null;
+  }
+
+  /// Turns background removal on, changes its settings, or (with null) turns it off.
+  void updateCutout(String id, ClipCutout? cutout) {
+    cutout?.validate();
+    final clip = project.clips.firstWhere((clip) => clip.id == id);
+    if (clip.cutout == cutout) return;
+    _commit(
+      project.copyWith(
+        clips: [
+          for (final c in project.clips)
+            c.id == id
+                ? c.copyWith(cutout: cutout, clearCutout: cutout == null)
+                : c,
+        ],
+      ),
+    );
+  }
+
+  /// [updateCutout] for an overlay layer.
+  void updateOverlayCutout(String id, ClipCutout? cutout) {
+    cutout?.validate();
+    final layer = project.overlays.firstWhere((o) => o.id == id);
+    if (layer.cutout == cutout) return;
+    updateOverlay(layer.copyWith(cutout: cutout, clearCutout: cutout == null));
   }
 
   void updateChromaKey(String id, ChromaKey? key) {
