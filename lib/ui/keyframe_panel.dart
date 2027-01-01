@@ -26,6 +26,16 @@ List<AnimProp> animatablePropsFor(TimelineClip clip) {
       out.add(AnimProp(p.id, p.label, p.min, p.max, neutral[p.id]!, p.unit));
     }
   }
+  final c = clip.color;
+  final colorRest = {
+    'color.exposure': c.exposure,
+    'color.contrast': c.contrast,
+    'color.saturation': c.saturation,
+    'color.warmth': c.warmth,
+  };
+  for (final p in colorAnimProps) {
+    out.add(AnimProp(p.id, p.label, p.min, p.max, colorRest[p.id]!, p.unit));
+  }
   for (final (i, e) in clip.stack.indexed) {
     final def = effectDef(e.id);
     if (def == null) continue;
@@ -60,8 +70,12 @@ class KeyTarget {
     required this.base,
     required this.onChanged,
     this.writeRest,
+    this.kind = 'clip',
   });
   final ClipAnim anim;
+
+  /// 'clip', 'text', 'sticker' or 'layer', for pasting animations between items.
+  final String kind;
   final List<AnimProp> props;
   final int inMs, outMs, nowMs;
 
@@ -115,15 +129,33 @@ KeyTarget clipKeyTarget(
     };
   }
 
+  // Resting values for mask, colour and effect settings come from the property list.
+  final props = animatablePropsFor(clip);
+  double rest(AnimProp p) => switch (p.id) {
+    'x' || 'y' || 'scale' => base(p),
+    _ => props.where((q) => q.id == p.id).firstOrNull?.neutral ?? p.neutral,
+  };
+
   return KeyTarget(
+    kind: 'clip',
     anim: clip.anim,
-    props: animatablePropsFor(clip),
+    props: props,
     inMs: clip.sourceInMs,
     outMs: clip.sourceOutMs,
     nowMs: sourceMs,
-    base: base,
+    base: rest,
     onChanged: (a) => editor.updateAnim(clip.id, a),
     writeRest: (p, v) {
+      if (p.id.startsWith('color.')) {
+        final c = clip.color;
+        editor.updateColor(clip.id, switch (p.id) {
+          'color.exposure' => c.copyWith(exposure: v),
+          'color.contrast' => c.copyWith(contrast: v),
+          'color.saturation' => c.copyWith(saturation: v),
+          _ => c.copyWith(warmth: v),
+        });
+        return true;
+      }
       if (p.id != 'x' && p.id != 'y' && p.id != 'scale') return false;
       final t = clip.transform;
       editor.updateTransform(clip.id, switch (p.id) {
@@ -150,6 +182,7 @@ KeyTarget stickerKeyTarget(
     'opacity': 1.0,
   };
   return KeyTarget(
+    kind: 'sticker',
     anim: s.keys,
     props: itemAnimProps(rest),
     inMs: 0,
@@ -177,6 +210,7 @@ KeyTarget titleKeyTarget(
   final t = clip.title!;
   final rest = {'x': t.x, 'y': t.y, 'scale': 1.0, 'rotation': 0.0, 'opacity': 1.0};
   return KeyTarget(
+    kind: 'text',
     anim: t.keys,
     props: itemAnimProps(rest),
     inMs: t.sourceInMs,
@@ -211,15 +245,32 @@ KeyTarget overlayKeyTarget(
     'rotation': 0.0,
     'opacity': o.opacity,
   };
+  final m = o.mask;
+  final maskRest = m == null
+      ? const <String, double>{}
+      : {
+          'mask.x': m.x,
+          'mask.y': m.y,
+          'mask.w': m.w,
+          'mask.h': m.h,
+          'mask.rot': m.rotation,
+          'mask.feather': m.feather,
+        };
   return KeyTarget(
+    kind: 'layer',
     anim: o.keys,
-    props: itemAnimProps(rest),
+    props: [
+      ...itemAnimProps(rest),
+      for (final p in maskAnimProps)
+        if (maskRest.containsKey(p.id))
+          AnimProp(p.id, p.label, p.min, p.max, maskRest[p.id]!, p.unit),
+    ],
     inMs: o.sourceInMs,
     outMs: o.sourceOutMs,
     nowMs: (o.sourceInMs + positionMs - o.startMs)
         .clamp(o.sourceInMs, o.sourceOutMs)
         .toInt(),
-    base: (p) => rest[p.id] ?? p.neutral,
+    base: (p) => rest[p.id] ?? maskRest[p.id] ?? p.neutral,
     onChanged: (a) => editor.updateOverlay(o.copyWith(keys: a)),
     writeRest: (p, v) {
       if (p.id == 'opacity') {
@@ -293,6 +344,10 @@ class _KeyframePanelState extends State<KeyframePanel> {
   );
 }
 
+/// The animation last copied with "Copy animation"; it stays while the editor is open, so it can be
+/// pasted on another clip, text, sticker or layer.
+final animClipboard = ValueNotifier<AnimCopy?>(null);
+
 /// Graph, value slider, key strip and key buttons for any [KeyTarget].
 class KeyframeEditor extends StatefulWidget {
   const KeyframeEditor({
@@ -315,6 +370,20 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
   int? _sel;
   Keyframe? _clipboard;
 
+  /// Time zoom of the graph and strip: 1 shows the whole item, 2/4/8 a window that follows the playhead.
+  int _zoom = 1;
+  static const _maxZoom = 8;
+
+  /// The visible stretch of the item's time for the current zoom, centred on the playhead.
+  (int, int) _window() {
+    final a = _t.inMs, b = _t.outMs;
+    if (_zoom <= 1) return (a, b);
+    final span = max(200, (b - a) ~/ _zoom);
+    if (span >= b - a) return (a, b);
+    final start = (_t.nowMs - span ~/ 2).clamp(a, b - span).toInt();
+    return (start, start + span);
+  }
+
   KeyTarget get _t => widget.target;
   ClipAnim get _anim => _t.anim;
   void _set(ClipAnim a) => _t.onChanged(a);
@@ -333,6 +402,7 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
     if (_sel != null && _sel! >= keys.length) _sel = null;
     final selKey = _sel == null ? null : keys[_sel!];
     final value = _t.value(prop);
+    final (winIn, winOut) = _window();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -357,8 +427,9 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
           anim: _anim,
           prop: prop,
           fallback: _t.base(prop),
-          inMs: _t.inMs,
-          outMs: _t.outMs,
+          inMs: winIn,
+          outMs: winOut,
+          originMs: _t.inMs,
           sourceMs: now,
           selected: _sel,
           format: (v) => _fmt(prop, v),
@@ -388,8 +459,8 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
         ),
         KeyStrip(
           anim: _anim,
-          inMs: _t.inMs,
-          outMs: _t.outMs,
+          inMs: winIn,
+          outMs: winOut,
           prop: prop.id,
           sourceMs: now,
           selected: _sel,
@@ -459,6 +530,20 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
               icon: const Icon(Icons.content_paste_rounded, size: 20),
             ),
             IconButton(
+              key: const ValueKey('key-zoom-out'),
+              tooltip: 'Show more time',
+              onPressed: _zoom > 1 ? () => setState(() => _zoom ~/= 2) : null,
+              icon: const Icon(Icons.zoom_out_rounded, size: 20),
+            ),
+            IconButton(
+              key: const ValueKey('key-zoom-in'),
+              tooltip: 'Zoom in on the playhead',
+              onPressed: _zoom < _maxZoom && _t.outMs - _t.inMs > 400
+                  ? () => setState(() => _zoom *= 2)
+                  : null,
+              icon: const Icon(Icons.zoom_in_rounded, size: 20),
+            ),
+            IconButton(
               tooltip: 'Delete all keys of ${prop.label}',
               onPressed: keys.isEmpty
                   ? null
@@ -470,6 +555,7 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
             ),
           ],
         ),
+        _AnimCopyRow(target: _t),
         if (selKey != null) ...[
           Text(
             'Keyframe at ${_time(selKey.ms - _t.inMs)} · ${_fmt(prop, selKey.value)} · easing to the next key',
@@ -490,6 +576,21 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
                 ),
             ],
           ),
+          if (keys.length > 2 && keys.any((k) => k.interp != selKey.interp))
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const ValueKey('key-ease-all'),
+                onPressed: () => _set(
+                  _anim.withTrack(prop.id, [
+                    for (final k in keys)
+                      k.copyWith(interp: selKey.interp, bz: selKey.bz),
+                  ]),
+                ),
+                icon: const Icon(Icons.done_all_rounded, size: 18),
+                label: Text('Use ${selKey.interp.label} on every key'),
+              ),
+            ),
           if (selKey.interp == Interp.bezier)
             const Text(
               'Drag the two round handles on the graph to shape the curve.',
@@ -588,6 +689,7 @@ class KeyStrip extends StatelessWidget {
         int? best;
         var d = 22.0;
         for (var i = 0; i < keys.length; i++) {
+          if (keys[i].ms < inMs || keys[i].ms > outMs) continue;
           final dd = (xOf(keys[i].ms) - x).abs();
           if (dd < d) {
             d = dd;
@@ -658,6 +760,8 @@ class _StripPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // A zoomed strip shows part of the item; keys outside it are not drawn past its edges.
+    canvas.clipRect(Offset.zero & size);
     final mid = size.height / 2;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
@@ -828,4 +932,61 @@ class BezierEditor extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Copy animation" / "Paste animation": every keyed property of one item onto another.
+class _AnimCopyRow extends StatelessWidget {
+  const _AnimCopyRow({required this.target});
+  final KeyTarget target;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<AnimCopy?>(
+    valueListenable: animClipboard,
+    builder: (context, copied, _) {
+      final t = target;
+      final n = copied?.countFor(t.props, t.kind) ?? 0;
+      return Wrap(
+        spacing: sp8,
+        children: [
+          TextButton.icon(
+            key: const ValueKey('anim-copy'),
+            onPressed: t.anim.isEmpty
+                ? null
+                : () {
+                    final c = AnimCopy.of(
+                      t.anim,
+                      t.props,
+                      t.inMs,
+                      t.outMs,
+                      t.kind,
+                    );
+                    animClipboard.value = c;
+                    showMessage(
+                      context,
+                      c == null
+                          ? 'No keyframes inside this ${t.kind} to copy.'
+                          : 'Animation copied. Select another item and tap Paste animation.',
+                    );
+                  },
+            icon: const Icon(Icons.copy_all_rounded, size: 18),
+            label: const Text('Copy animation'),
+          ),
+          TextButton.icon(
+            key: const ValueKey('anim-paste'),
+            onPressed: n == 0
+                ? null
+                : () => t.onChanged(
+                    copied!.pasteOn(t.anim, t.props, t.inMs, t.outMs, t.kind),
+                  ),
+            icon: const Icon(Icons.content_paste_go_rounded, size: 18),
+            label: Text(
+              copied == null || n == 0
+                  ? 'Paste animation'
+                  : 'Paste animation ($n)',
+            ),
+          ),
+        ],
+      );
+    },
+  );
 }

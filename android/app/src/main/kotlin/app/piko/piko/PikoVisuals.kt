@@ -36,8 +36,12 @@ import androidx.media3.effect.TextOverlay
 
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 object PikoVisuals {
-    fun color(values: Map<String, Any?>?): List<Effect> {
+    fun color(values: Map<String, Any?>?, anim: PropTracks = PropTracks.NONE, clock: ClipClock? = null): List<Effect> {
         val color = ClipColor.fromMap(values)
+        if (clock != null && ClipColor.PROPS.any(anim::has)) {
+            // Animated: one pass with the same maths as the fixed effects below, fed each frame.
+            return listOf(ParamFx(ShaderLib.COLOR_ADJUST) { t -> color.at(anim, clock.sourceMs(t)).params() })
+        }
         val effects = mutableListOf<Effect>()
         if (color.exposure != 0f || color.warmth != 0f) {
             effects.add(RgbAdjustment.Builder().setRedScale(color.redScale)
@@ -363,7 +367,7 @@ class PikoTitleOverlay(private val specs: List<TitleSpec>, width: Int, height: I
             x = spec.keys.at("x", ms, x).coerceIn(-1f, 1f)
             y = spec.keys.at("y", ms, y).coerceIn(-1f, 1f)
             rotation = spec.keys.at("rotation", ms, rotation)
-            scale *= spec.keys.at("scale", ms, 1f)
+            scale *= spec.keys.at("scale", ms, 1f).coerceAtLeast(.01f)
             alpha *= spec.keys.at("opacity", ms, 1f)
         }
         return StaticOverlaySettings.Builder()

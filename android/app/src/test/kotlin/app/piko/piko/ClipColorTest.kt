@@ -37,4 +37,33 @@ class ClipColorTest {
             assertThrows(IllegalArgumentException::class.java) { ClipColor.fromMap(value) }
         }
     }
+
+    @Test fun animatedAdjustFollowsKeysAndMatchesTheFixedMaths() {
+        val anim = PropTracks.fromMap(mapOf(
+            "color.exposure" to listOf(mapOf("ms" to 0, "v" to 0.0), mapOf("ms" to 1000, "v" to 1.0)),
+            "color.saturation" to listOf(mapOf("ms" to 0, "v" to -1.0))))
+        val rest = ClipColor(contrast = .4f, warmth = .5f)
+        val mid = rest.at(anim, 500.0)
+        assertEquals(.5f, mid.exposure, 1e-6f)
+        assertEquals(.4f, mid.contrast, 0f) // not keyed: the resting value
+        assertEquals(-1f, mid.saturation, 0f)
+        val p = mid.params()
+        assertEquals(mid.redScale, p[0], 0f)
+        assertEquals(mid.blueScale, p[2], 0f)
+        // Media3 Contrast: (1 + c) / (1.0001 - c) for the halved control value.
+        assertEquals((1f + .2f) / (1.0001f - .2f), p[3], 1e-6f)
+        assertEquals(-1f, p[4], 0f)
+    }
+
+    @Test fun overshootingEasingsAreClampedInsteadOfFailing() {
+        val anim = PropTracks.fromMap(mapOf("color.contrast" to listOf(
+            mapOf("ms" to 0, "v" to 0.0, "i" to "overshoot"), mapOf("ms" to 1000, "v" to 1.0))))
+        for (ms in 0..1000 step 50) assertTrue(ClipColor().at(anim, ms.toDouble()).contrast in -1f..1f)
+    }
+
+    @Test fun colourKeysOutsideTheirRangeAreRefused() {
+        assertThrows(IllegalArgumentException::class.java) {
+            PropTracks.fromMap(mapOf("color.warmth" to listOf(mapOf("ms" to 0, "v" to 1.5))))
+        }
+    }
 }

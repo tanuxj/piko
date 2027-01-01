@@ -122,8 +122,21 @@ const maskAnimProps = <AnimProp>[
   AnimProp('mask.feather', 'Mask feather', 0, 1, .1, ''),
 ];
 
+/// Adjust (colour) settings, animatable on any video clip. Same ranges as the static sliders.
+const colorAnimProps = <AnimProp>[
+  AnimProp('color.exposure', 'Brightness', -2, 2, 0, ''),
+  AnimProp('color.contrast', 'Contrast', -1, 1, 0, ''),
+  AnimProp('color.saturation', 'Saturation', -1, 1, 0, ''),
+  AnimProp('color.warmth', 'Warmth', -1, 1, 0, ''),
+];
+
 AnimProp? animPropFor(String id) {
-  for (final p in [...animProps, ...audioAnimProps, ...maskAnimProps]) {
+  for (final p in [
+    ...animProps,
+    ...audioAnimProps,
+    ...maskAnimProps,
+    ...colorAnimProps,
+  ]) {
     if (p.id == id) return p;
   }
   final m = RegExp(r'^fx([0-7])\.([ab])$').firstMatch(id);
@@ -350,8 +363,10 @@ class ClipAnim {
   }
 
   /// Checks an item's animation (text, sticker, overlay layer): only position, scale, rotation and opacity.
-  void validateItem() {
-    if (tracks.keys.any((k) => !itemAnimPropIds.contains(k))) {
+  void validateItem({Iterable<String> extra = const []}) {
+    if (tracks.keys.any(
+      (k) => !itemAnimPropIds.contains(k) && !extra.contains(k),
+    )) {
       throw const FormatException('Unknown animated property.');
     }
     validate();

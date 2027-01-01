@@ -639,7 +639,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
             @Suppress("UNCHECKED_CAST")
             val grade = ClipGrade.fromMap(clip["grade"] as? Map<String, Any?>) { ownedFile(it).path }
             val anim = PropTracks.fromMap(clip["anim"])
-            val videoEffects = (PikoVisuals.color(color) + PikoFx.look(fx) + PikoFx.grade(grade) + Compositing.qualifier(ClipQualifier.fromMap(clip["qual"])) + PikoVisuals.transform(transform, width, height,
+            val videoEffects = (PikoVisuals.color(color, anim, clock) + PikoFx.look(fx) + PikoFx.grade(grade) + Compositing.qualifier(ClipQualifier.fromMap(clip["qual"])) + PikoVisuals.transform(transform, width, height,
                 clipStartMs, sourceIn, duration, speed, clipStartUs, anim) +
                 PikoFx.finish(fx, width, height, 1000L + index, EffectInstance.listFromJson(clip["stack"]), anim, clock)).toMutableList()
             videoEffects.addAll(Compositing.effects(ClipMask.fromMap(clip["mask"]), ChromaKey.fromMap(clip["key"]), anim, clock))
@@ -704,7 +704,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
                     sequence.addItem(EditedMediaItem.Builder(still).setDurationUs(layer.visibleUs).setFrameRate(30)
                         .setRemoveAudio(true)
                         .setEffects(Effects(emptyList(),
-                            Compositing.effects(layer.mask, layer.key, PropTracks.NONE, ClipClock(0, 0, ClipSpeed.NORMAL), premultiply = false) +
+                            Compositing.effects(layer.mask, layer.key, layer.keys, layer.clock, premultiply = false) +
                                 listOf<Effect>(Presentation.createForHeight(height)))).build())
                     cursor = layer.endUs
                     continue
@@ -719,7 +719,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
                     .setEffects(Effects(listOf(ClipDurationAudioProcessor(layer.visibleUs)) +
                         volumeEffects(layer.volume).audioProcessors,
                         if (audioOnly) emptyList() else
-                        Compositing.effects(layer.mask, layer.key, PropTracks.NONE, ClipClock(0, 0, ClipSpeed.NORMAL), premultiply = false) +
+                        Compositing.effects(layer.mask, layer.key, layer.keys, layer.clock, premultiply = false) +
                             listOf<Effect>(Presentation.createForHeight(height)))).build())
                 cursor = layer.endUs
             }

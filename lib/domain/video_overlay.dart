@@ -112,7 +112,7 @@ class VideoOverlay {
     animation.validate();
     mask?.validate();
     key?.validate();
-    keys.validateItem();
+    keys.validateItem(extra: maskAnimProps.map((p) => p.id));
     final h = height(projectAspect, sourceAspect);
     if (assetId.isEmpty ||
         id.isEmpty ||

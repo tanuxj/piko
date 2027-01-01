@@ -6,6 +6,9 @@ import 'package:piko/application/editor_controller.dart';
 import 'package:piko/data/project_repository.dart';
 import 'package:piko/domain/item_keys.dart';
 import 'package:piko/domain/project.dart';
+import 'package:piko/ui/key_graph.dart';
+import 'package:piko/ui/keyframe_panel.dart';
+import 'package:piko/ui/panels.dart';
 import 'package:piko/ui/sticker_panel.dart';
 
 import 'editing_panels_test.dart' show controller;
@@ -198,6 +201,27 @@ void main() {
       expect(shown.opacity, 1);
     });
 
+    test('a masked layer can key its mask shape', () {
+      final layer = editor.addOverlay(_layerAsset, 0);
+      editor.updateOverlay(layer.copyWith(mask: const ClipMask()));
+      final masked = editor.project.overlays.single;
+      final target = overlayKeyTarget(editor, masked, 500, 16 / 9, 16 / 9);
+      expect(target.props.map((p) => p.id), contains('mask.w'));
+      final keyed = masked.copyWith(
+        keys: const ClipAnim({'mask.w': [Keyframe(0, .3), Keyframe(1000, .9)]}),
+      );
+      expect(editor.updateOverlay(keyed), isTrue);
+      expect(
+        PikoProject.fromJson(editor.project.toJson()).overlays.single.keys,
+        keyed.keys,
+      );
+      // Without a mask the shape is not offered.
+      expect(
+        overlayKeyTarget(editor, layer, 500, 16 / 9, 16 / 9).props.map((p) => p.id),
+        isNot(contains('mask.w')),
+      );
+    });
+
     test('a drag on an animated layer keys its centre', () {
       final layer = editor.addOverlay(_layerAsset, 0);
       final keyed = layer.copyWith(keys: _x([(0, -.5), (2000, .5)]));
@@ -265,4 +289,246 @@ void main() {
     await tester.pumpAndSettle();
     expect(editor.project.stickers.single.keys.keys('x').length, 2);
   });
+
+  group('adjust (colour) keyframes', () {
+    test('ranges match the native list', () {
+      final native = File(
+        'android/app/src/main/kotlin/app/piko/piko/KeyTracks.kt',
+      ).readAsStringSync();
+      for (final p in colorAnimProps) {
+        String n(double v) => v.toStringAsFixed(0);
+        expect(
+          native,
+          contains('"${p.id}" to (${n(p.min)}f..${n(p.max)}f)'),
+          reason: p.id,
+        );
+      }
+    });
+
+    test('the Keyframes tool lists them with the clip\'s values at rest', () {
+      editor.updateColor('clip', const ClipColor(contrast: .3));
+      final props = animatablePropsFor(editor.project.clips.single);
+      final contrast = props.firstWhere((p) => p.id == 'color.contrast');
+      expect(contrast.label, 'Contrast');
+      expect(contrast.neutral, .3);
+      final target = clipKeyTarget(editor, editor.project.clips.single, 2000);
+      expect(target.value(contrast), .3);
+      // Without a key, a value change moves the resting setting.
+      expect(target.writeRest!(contrast, .6), isTrue);
+      expect(editor.project.clips.single.color.contrast, .6);
+    });
+
+    testWidgets('Adjust keys a setting at the playhead and then edits that key', (
+      tester,
+    ) async {
+      final editor =
+          await tester.runAsync(() => controller(tester)) as EditorController;
+      final id = editor.project.clips.first.id;
+      editor.updateColor(id, const ClipColor(exposure: .5));
+      Widget panel(int at) => MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: AdjustPanel(
+              editor: editor,
+              clip: editor.project.clips.first,
+              sourceMs: at,
+            ),
+          ),
+        ),
+      );
+      final start = editor.project.clips.first.sourceInMs;
+      await tester.pumpWidget(panel(start + 100));
+      await tester.tap(find.byKey(const ValueKey('adjust-key')));
+      await tester.pumpWidget(panel(start + 100));
+      var keys = editor.project.clips.first.anim.keys('color.exposure');
+      expect(keys.map((k) => (k.ms, k.value)), [(start + 100, .5)]);
+      expect(find.byIcon(Icons.diamond_rounded), findsOneWidget);
+      await tester.pumpWidget(panel(start + 900));
+      expect(find.textContaining('Animated'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('adjust-key')));
+      await tester.pumpWidget(panel(start + 900));
+      keys = editor.project.clips.first.anim.keys('color.exposure');
+      expect(keys.length, 2);
+      // Tapping the filled diamond removes the key under the playhead.
+      await tester.tap(find.byKey(const ValueKey('adjust-key')));
+      await tester.pumpWidget(panel(start + 900));
+      expect(editor.project.clips.first.anim.keys('color.exposure').length, 1);
+    });
+  });
+
+  group('keyframe editor zoom and ease-all', () {
+    Future<(List<int>, ValueNotifier<ClipAnim>)> open(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(420, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final anim = ValueNotifier(
+        const ClipAnim({
+          'x': [Keyframe(0, -.5), Keyframe(5000, 0), Keyframe(10000, .5)],
+        }),
+      );
+      final seeks = <int>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ValueListenableBuilder<ClipAnim>(
+                valueListenable: anim,
+                builder: (_, a, _) => KeyframeEditor(
+                  target: KeyTarget(
+                    anim: a,
+                    props: itemAnimProps(const {}),
+                    inMs: 0,
+                    outMs: 10000,
+                    nowMs: 5000,
+                    base: (p) => p.neutral,
+                    onChanged: (n) => anim.value = n,
+                  ),
+                  autoKey: ValueNotifier(false),
+                  onSeek: seeks.add,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return (seeks, anim);
+    }
+
+    testWidgets('zooming in shows a window around the playhead', (tester) async {
+      final (seeks, _) = await open(tester);
+      final graph = tester.getRect(find.byType(KeyGraph));
+      // Empty graph near the right edge: the whole item first, then a quarter of it.
+      final spot = Offset(graph.right - 14, graph.top + 30);
+      await tester.tapAt(spot);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(seeks.last, greaterThan(9500));
+      await tester.tap(find.byKey(const ValueKey('key-zoom-in')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('key-zoom-in')));
+      await tester.pump();
+      await tester.tapAt(spot);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(seeks.last, inInclusiveRange(6000, 6250));
+      await tester.tap(find.byKey(const ValueKey('key-zoom-out')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('key-zoom-out')));
+      await tester.pump();
+      await tester.tapAt(spot);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(seeks.last, greaterThan(9500));
+    });
+
+    testWidgets('one easing can be applied to every key', (tester) async {
+      final (_, anim) = await open(tester);
+      // The playhead sits on the middle key, so it is selected.
+      await tester.tap(find.text('Hold'));
+      await tester.pump();
+      expect(anim.value.keys('x')[1].interp, Interp.hold);
+      await tester.tap(find.byKey(const ValueKey('key-ease-all')));
+      await tester.pump();
+      expect(anim.value.keys('x').map((k) => k.interp).toSet(), {Interp.hold});
+    });
+  });
+
+  group('copy and paste animation', () {
+    final props = itemAnimProps(const {});
+    const moving = ClipAnim({
+      'x': [Keyframe(2000, -.5), Keyframe(3000, .5)],
+      'opacity': [Keyframe(2000, 0), Keyframe(2500, 1)],
+    });
+
+    test('keys keep their time from the item start on the new item', () {
+      final c = AnimCopy.of(moving, props, 2000, 6000, 'sticker')!;
+      expect(c.tracks['x']!.map((k) => k.ms), [0, 1000]);
+      final pasted = c.pasteOn(const ClipAnim(), props, 500, 9000, 'sticker');
+      expect(pasted.keys('x').map((k) => k.ms), [500, 1500]);
+      expect(pasted.keys('opacity').map((k) => k.value), [0, 1]);
+    });
+
+    test('a motion longer than the item is squeezed to fit', () {
+      final c = AnimCopy.of(moving, props, 2000, 6000, 'sticker')!;
+      final pasted = c.pasteOn(const ClipAnim(), props, 0, 500, 'sticker');
+      expect(pasted.keys('x').map((k) => k.ms), [0, 500]);
+      expect(pasted.keys('opacity').map((k) => k.ms), [0, 250]);
+    });
+
+    test('positions only paste on the same kind; effect settings only on the same effect', () {
+      final c = AnimCopy.of(moving, props, 2000, 6000, 'sticker')!;
+      expect(c.countFor(props, 'sticker'), 2);
+      expect(c.countFor(props, 'text'), 1);
+      final onText = c.pasteOn(const ClipAnim(), props, 0, 5000, 'text');
+      expect(onText.animated('x'), isFalse);
+      expect(onText.animated('opacity'), isTrue);
+
+      const glow = AnimProp('fx0.a', 'Glow · Amount', 0, 1, 0, '');
+      const blur = AnimProp('fx0.a', 'Blur · Amount', 0, 1, 0, '');
+      final fx = AnimCopy.of(
+        const ClipAnim({'fx0.a': [Keyframe(0, .2), Keyframe(900, .8)]}),
+        [glow],
+        0,
+        1000,
+        'clip',
+      )!;
+      expect(fx.countFor([glow], 'clip'), 1);
+      expect(fx.countFor([blur], 'clip'), 0);
+    });
+
+    test('keys outside the item are not copied', () {
+      expect(AnimCopy.of(moving, props, 4000, 6000, 'sticker'), isNull);
+    });
+
+    testWidgets('Copy animation on one item, Paste animation on another', (tester) async {
+      tester.view.physicalSize = const Size(420, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      animClipboard.value = null;
+      addTearDown(() => animClipboard.value = null);
+      final first = ValueNotifier(moving);
+      final second = ValueNotifier(const ClipAnim());
+      Widget editorFor(ValueNotifier<ClipAnim> a, int inMs, String key) =>
+          ValueListenableBuilder<ClipAnim>(
+            key: ValueKey(key),
+            valueListenable: a,
+            builder: (_, v, _) => KeyframeEditor(
+              target: KeyTarget(
+                anim: v,
+                props: props,
+                inMs: inMs,
+                outMs: inMs + 4000,
+                nowMs: inMs,
+                base: (p) => p.neutral,
+                onChanged: (n) => a.value = n,
+                kind: 'sticker',
+              ),
+              autoKey: ValueNotifier(false),
+              onSeek: (_) {},
+            ),
+          );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Column(
+                children: [
+                  editorFor(first, 2000, 'a'),
+                  editorFor(second, 10000, 'b'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      final paste = find.byKey(const ValueKey('anim-paste'));
+      expect(tester.widget<TextButton>(paste.last).onPressed, isNull);
+      await tester.tap(find.byKey(const ValueKey('anim-copy')).first);
+      await tester.pump();
+      expect(find.text('Paste animation (2)'), findsNWidgets(2));
+      await tester.ensureVisible(paste.last);
+      await tester.tap(paste.last);
+      await tester.pump();
+      expect(second.value.keys('x').map((k) => k.ms), [10000, 11000]);
+      expect(second.value.keys('opacity').map((k) => k.ms), [10000, 10500]);
+    });
+  });
 }
+

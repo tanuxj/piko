@@ -16,16 +16,19 @@ data class VideoOverlaySpec(val path: String, val sourceInMs: Long, val sourceOu
     val keys: PropTracks = PropTracks.NONE) {
     val startUs get() = startMs * 1000
     val endUs get() = startUs + visibleUs
+
+    /** Composition time to this layer's source ms (layers play at normal speed), for mask keys. */
+    val clock: ClipClock get() = ClipClock(startUs, sourceInMs, ClipSpeed.NORMAL)
     fun pose(timeUs: Long, positioning: Boolean = false): OverlayPose {
         if (keys.isEmpty) return animation.sample(timeUs, startUs, visibleUs,
             x.toDouble(),y.toDouble(),width.toDouble(),height.toDouble(),opacity.toDouble(),positioning)
         val ms = sourceInMs + (timeUs - startUs) / 1000.0
-        val scale = keys.at("scale", ms, 1f).toDouble()
+        val scale = keys.at("scale", ms, 1f).coerceAtLeast(.01f).toDouble()
         val w = width * scale; val h = height * scale
         val cx = keys.at("x", ms, 2f * (x + width / 2) - 1f).toDouble()
         val cy = keys.at("y", ms, 2f * (y + height / 2) - 1f).toDouble()
         return animation.sample(timeUs, startUs, visibleUs, (cx + 1) / 2 - w / 2, (cy + 1) / 2 - h / 2, w, h,
-            keys.at("opacity", ms, opacity).toDouble(), positioning)
+            keys.at("opacity", ms, opacity).coerceIn(0f, 1f).toDouble(), positioning)
             .copy(rotation = keys.at("rotation", ms, 0f).toDouble())
     }
     fun alpha(timeUs: Long): Float = pose(timeUs).alpha.toFloat()
@@ -60,7 +63,7 @@ data class VideoOverlaySpec(val path: String, val sourceInMs: Long, val sourceOu
                 (value["id"] as? String)?.takeIf { it.isNotEmpty() } ?: "overlay",
                 (value["track"] as? Number)?.toInt()?.also { require(it in 0 until OverlayPlan.MAX_TRACKS) { "Invalid overlay track." } } ?: 0,
                 image = when (value["kind"] as? String ?: "video") { "image" -> true; "video" -> false; else -> throw IllegalArgumentException("Invalid overlay source.") },
-                keys = PropTracks.forItem(value["keys"]))
+                keys = PropTracks.forItem(value["keys"], PropTracks.MASK_PROPS))
         }
     }
 }

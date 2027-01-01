@@ -243,3 +243,81 @@ ClipAnim keyAllAt(ClipAnim keys, int ms, Map<String, double> current) {
   }
   return k;
 }
+
+/// An animation copied from a clip, text, sticker or layer, to paste on another ("Copy animation").
+/// Key times are kept from the item's start, so the motion plays at the same moments on the new item.
+class AnimCopy {
+  const AnimCopy(this.kind, this.tracks, this.labels);
+
+  /// 'clip', 'text', 'sticker' or 'layer'.
+  final String kind;
+
+  /// Keys per property, with times counted from the item's start.
+  final Map<String, List<Keyframe>> tracks;
+
+  /// The label each copied property had, to match effect settings by name.
+  final Map<String, String> labels;
+
+  /// Copies the keys of [props] that lie in the item ([inMs]..[outMs]); null when there are none.
+  static AnimCopy? of(
+    ClipAnim anim,
+    List<AnimProp> props,
+    int inMs,
+    int outMs,
+    String kind,
+  ) {
+    final tracks = <String, List<Keyframe>>{};
+    final labels = <String, String>{};
+    for (final p in props) {
+      final k = [
+        for (final e in anim.keys(p.id))
+          if (e.ms >= inMs && e.ms <= outMs) e.copyWith(ms: e.ms - inMs),
+      ];
+      if (k.isEmpty) continue;
+      tracks[p.id] = k;
+      labels[p.id] = p.label;
+    }
+    return tracks.isEmpty ? null : AnimCopy(kind, tracks, labels);
+  }
+
+  /// Whether the track of [p] may be pasted on an item of [kind]. Positions only go to the same kind
+  /// (a clip's x is an offset, a sticker's x is its centre); effect settings only to the same effect.
+  bool fits(AnimProp p, String kind) {
+    if (!tracks.containsKey(p.id)) return false;
+    if ((p.id == 'x' || p.id == 'y') && kind != this.kind) return false;
+    if (p.id.startsWith('fx') && labels[p.id] != p.label) return false;
+    return true;
+  }
+
+  /// How many of the copied tracks [pasteOn] would write on an item with [props].
+  int countFor(List<AnimProp> props, String kind) =>
+      props.where((p) => fits(p, kind)).length;
+
+  /// [anim] with the copied tracks written over the matching ones, starting at [inMs]. A motion
+  /// longer than the item is squeezed to fit; values are clamped to each property's range.
+  ClipAnim pasteOn(
+    ClipAnim anim,
+    List<AnimProp> props,
+    int inMs,
+    int outMs,
+    String kind,
+  ) {
+    final length = outMs - inMs;
+    final span = tracks.values.expand((k) => k).fold(0, (a, k) => math.max(a, k.ms));
+    final f = span > length && span > 0 ? length / span : 1.0;
+    var out = anim;
+    for (final p in props) {
+      if (!fits(p, kind)) continue;
+      final keys = <Keyframe>[];
+      for (final k in tracks[p.id]!) {
+        final ms = inMs + (k.ms * f).round();
+        if (keys.isNotEmpty && keys.last.ms >= ms) continue;
+        keys.add(
+          k.copyWith(ms: ms, value: k.value.clamp(p.min, p.max).toDouble()),
+        );
+      }
+      out = out.withTrack(p.id, keys);
+    }
+    return out;
+  }
+}

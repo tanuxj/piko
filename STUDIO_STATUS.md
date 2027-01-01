@@ -143,7 +143,7 @@ evaluator -> audio DSP chain -> text/fonts -> masks and blend modes.
 
 **Not verified / not built**
 - Not compared in an exported file; preview and export use the same effect chain, so they should match.
-- Overlay mask and key are fixed for the whole clip (the overlay has no keyframes).
+- Overlay chroma key is fixed for the whole layer. (The overlay mask can be keyframed since 2027-01-01: see "Overlay mask keyframes".)
 - **Blend modes are blocked**: Media3's compositor only offers alpha, scale, anchor and rotation per layer, with no per-layer blend equation or access to the layer below. Multiply/screen/overlay need a custom compositor and are not offered in the UI.
 - Not built: polygon / Bezier mask paths, mask tracking, motion tracking, eyedropper for the key colour (use the colour slider), garbage mattes, edge erode/shrink.
 
@@ -424,4 +424,31 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
 **Not verified / not built**
 - Overlay-layer keys were not driven on the emulator (the test project has no layer); unit tests only. No exported file was compared (preview and export use the same overlay code).
 - Not on the real phone.
-- Still not built here: keyframes for the grade/colour, for crop, for the overlay mask, for text size/colour/letters; multi-select and zoom in the graph; keyframes on adjustment layers.
+- Still not built here: keyframes for the Grade panel (wheels/curves/LUT), for crop, for text size/colour/letters; multi-select in the graph; keyframes on adjustment layers. (Adjust colour keyframes: see the next section.)
+
+## Built: Adjust (colour) keyframes (2027-01-01)
+
+- Brightness, contrast, saturation and warmth can be keyed on any video clip (`color.exposure/contrast/saturation/warmth`, same ranges as the sliders). They appear in Keyframes with the clip's values at rest, and **Adjust has a ◆ beside the slider**: tap it to key that setting at the playhead; once keyed, the slider edits the key under the playhead (the chip shows a diamond and a hint says so). Reset in Adjust also clears these keys.
+- Native: while any colour setting is keyed, the clip's fixed Media3 RgbAdjustment/Contrast/HslAdjustment are replaced by one `ParamFx` pass (`ShaderLib.COLOR_ADJUST`) fed per frame, using the same maths (channel gains then clamp, Media3's contrast factor (1+c)/(1.0001-c), saturation added in HSL). Unkeyed clips keep the old path unchanged. Springy easings are clamped to the valid range instead of failing (same for keyed scale/opacity of items).
+- Tests: Kotlin 3 (keyed values and uniforms, overshoot clamping, range refusal; total 315), Dart 3 (ranges equal to native, Keyframes props/rest write, Adjust ◆ add/edit/remove). Full Flutter suite re-run (see commit).
+- Emulator, real UI: ◆ at 0.3 s, slider to -75 at 2.9 s; preview read about -3 at 0.9 s (normal picture), -48 at 1.7 s (darker), -75 at 2.9 s (dark). The new shader compiled on the emulator GPU (no GL errors in logcat).
+- Not checked: that a keyed value looks pixel-identical to the same static value (same formulas, not compared numerically); not on the phone; the Grade panel is not keyable.
+
+## Built: Keyframe graph zoom + "use this easing on every key" (2027-01-01)
+
+- The keyframe editor (clips, text, stickers, layers) has **zoom in / zoom out** buttons: 2x, 4x or 8x shows a window of the item's time centred on the playhead, so close keys can be told apart and dragged on a phone. Scrubbing moves the window; keys outside it are hidden and cannot be grabbed; labels keep counting from the item's start (`KeyGraph.originMs`). The diamond strip zooms with it.
+- With a key selected, **"Use <easing> on every key"** applies that easing (and its custom handles) to all keys of the property.
+- Tests: 2 widget tests in `item_keys_test.dart` (a tap near the right edge seeks to ~10 s unzoomed and ~6.2 s at 4x, back again after zooming out; ease-all). Not driven on the emulator.
+- Still not built: box/multi-select of keys, moving several keys at once, several properties on one graph.
+
+## Built: Overlay mask keyframes (2027-01-01)
+
+- A layer with a mask lists Mask X/Y, width, height, rotation and feather in its Keyframes tab, next to position/scale/rotation/opacity. So a spotlight can follow something, or a wipe can reveal the layer.
+- Keys are in the layer's source ms. Native: `VideoOverlaySpec` accepts `mask.*` keys (`PropTracks.MASK_PROPS`) and `clock` maps composition time to the layer's source. The bridge passes both to `Compositing.effects`, the same mask pass clips already use.
+- Tests: Kotlin `maskKeysAreAcceptedAndTimedInTheLayersSource`; Dart `a masked layer can key its mask shape`. Not checked on the emulator (no layer in the test project).
+
+## Built: Copy animation / Paste animation (2027-01-01)
+
+- Every keyframe editor (clip Keyframes tool, text, sticker and layer Keyframes tabs) has **Copy animation** and **Paste animation (n)**. Copy takes every keyed property of the item. Paste writes those tracks over the matching ones on another item, at the same times from its start. A motion longer than the new item is squeezed to fit. Values are clamped to each property's range. The copy stays while the app is open (`animClipboard`).
+- Positions (x/y) only paste onto the same kind of item, because a clip's x is an offset and a sticker's x is its centre. Effect settings only paste onto an effect with the same name at the same slot. Scale, rotation, opacity, mask and colour paste wherever the property exists.
+- Domain: `AnimCopy` in `item_keys.dart`. Tests: 4 unit tests and 1 widget test in `item_keys_test.dart`.

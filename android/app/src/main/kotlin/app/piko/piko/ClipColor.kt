@@ -24,7 +24,19 @@ data class ClipColor(
     val blueScale: Float get() = exposureScale * (1f - 0.2f * warmth)
     val mediaContrast: Float get() = contrast * 0.5f
 
+    /** Media3's Contrast factor for [mediaContrast]; the animated pass uses the same formula. */
+    val contrastFactor: Float get() = (1f + mediaContrast) / (1.0001f - mediaContrast)
+
+    /** Uniforms for [ShaderLib.COLOR_ADJUST]: channel gains, contrast factor, saturation shift. */
+    fun params(): FloatArray = floatArrayOf(redScale, greenScale, blueScale, contrastFactor, saturation, 0f, 0f, 0f)
+
+    /** This adjustment with keyed values at source time [ms] in place of the resting ones (clamped: springy easings overshoot). */
+    fun at(anim: PropTracks, ms: Double): ClipColor = ClipColor(
+        anim.at("color.exposure", ms, exposure).coerceIn(-2f, 2f), anim.at("color.contrast", ms, contrast).coerceIn(-1f, 1f),
+        anim.at("color.saturation", ms, saturation).coerceIn(-1f, 1f), anim.at("color.warmth", ms, warmth).coerceIn(-1f, 1f))
+
     companion object {
+        val PROPS = listOf("color.exposure", "color.contrast", "color.saturation", "color.warmth")
         fun fromMap(values: Map<String, Any?>?): ClipColor {
             if (values == null) return ClipColor()
             fun value(key: String) = requireNotNull(values[key] as? Number) {

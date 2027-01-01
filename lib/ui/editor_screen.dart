@@ -4170,8 +4170,28 @@ class _EditorScreenState extends State<EditorScreen>
         );
       case Tool.adjust:
         title = 'Adjust';
-        child = AdjustPanel(editor: editor, clip: clip!);
-        reset = () => editor.updateColor(clip.id, const ClipColor());
+        child = ValueListenableBuilder<int>(
+          valueListenable: _positionNotifier,
+          builder: (_, _, _) {
+            final c = _editor.project.clips
+                .where((c) => c.id == clip!.id)
+                .firstOrNull;
+            if (c == null) return const SizedBox.shrink();
+            return AdjustPanel(
+              editor: editor,
+              clip: c,
+              sourceMs: _sourceMsAtPlayhead(c),
+            );
+          },
+        );
+        reset = () {
+          editor.updateColor(clip!.id, const ClipColor());
+          var anim = clip.anim;
+          for (final p in colorAnimProps) {
+            anim = anim.withTrack(p.id, const []);
+          }
+          editor.updateAnim(clip.id, anim);
+        };
       case Tool.grade:
         title = 'Color grade';
         child = GradePanel(

@@ -61,6 +61,7 @@ class KeyGraph extends StatefulWidget {
     required this.onMove,
     required this.onAdd,
     required this.onBezier,
+    this.originMs,
   });
   final ClipAnim anim;
   final AnimProp prop;
@@ -75,6 +76,10 @@ class KeyGraph extends StatefulWidget {
   final void Function(int index, int ms, double value) onMove;
   final void Function(int ms, double value) onAdd;
   final void Function(int index, List<double> handles) onBezier;
+
+  /// Time shown as 0 in the labels. Defaults to [inMs]; a zoomed view passes the item's start so
+  /// labels keep counting from it.
+  final int? originMs;
 
   static const height = 176.0;
   @override
@@ -173,6 +178,8 @@ class _KeyGraphState extends State<KeyGraph> {
     var best = -1;
     var d = _reach;
     for (var i = 0; i < keys.length; i++) {
+      // A zoomed view hides keys outside it; they cannot be grabbed.
+      if (keys[i].ms < widget.inMs || keys[i].ms > widget.outMs) continue;
       final dd = (Offset(_x(s, keys[i].ms), _y(s, keys[i].value)) - p).distance;
       if (dd < d) {
         d = dd;
@@ -315,6 +322,7 @@ class _KeyGraphState extends State<KeyGraph> {
               selected: widget.selected,
               view: _view,
               format: widget.format,
+              originMs: widget.originMs ?? widget.inMs,
             ),
           ),
         ),
@@ -334,7 +342,9 @@ class _GraphPainter extends CustomPainter {
     required this.selected,
     required this.view,
     required this.format,
+    required this.originMs,
   });
+  final int originMs;
   final ClipAnim anim;
   final AnimProp prop;
   final double fallback;
@@ -479,6 +489,7 @@ class _GraphPainter extends CustomPainter {
 
     // Points sit above the clip so they stay visible at the edges.
     for (final (i, k) in keys.indexed) {
+      if (k.ms < inMs || k.ms > outMs) continue;
       final c = Offset(xOf(k.ms), yOf(k.value));
       final isSel = i == sel;
       canvas.drawCircle(
@@ -495,7 +506,7 @@ class _GraphPainter extends CustomPainter {
           ..color = pikoBackground,
       );
       if (isSel) {
-        final label = '${format(k.value)}  ${_secs(k.ms - inMs)}';
+        final label = '${format(k.value)}  ${_secs(k.ms - originMs)}';
         final tp = TextPainter(
           text: TextSpan(
             text: label,
@@ -529,10 +540,10 @@ class _GraphPainter extends CustomPainter {
         align: TextAlign.right,
       );
     }
-    _text(canvas, _secs(0), Offset(plot.left, s.height - 8));
+    _text(canvas, _secs(inMs - originMs), Offset(plot.left, s.height - 8));
     _text(
       canvas,
-      _secs(range),
+      _secs(outMs - originMs),
       Offset(plot.right, s.height - 8),
       align: TextAlign.right,
     );
@@ -547,5 +558,7 @@ class _GraphPainter extends CustomPainter {
       o.sourceMs != sourceMs ||
       o.selected != selected ||
       o.view != view ||
-      o.fallback != fallback;
+      o.fallback != fallback ||
+      o.inMs != inMs ||
+      o.outMs != outMs;
 }

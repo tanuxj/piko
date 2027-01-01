@@ -588,9 +588,18 @@ class _CropPanelState extends State<CropPanel> {
 // --------------------------------------------------------------- Adjust ----
 
 class AdjustPanel extends StatefulWidget {
-  const AdjustPanel({super.key, required this.editor, required this.clip});
+  const AdjustPanel({
+    super.key,
+    required this.editor,
+    required this.clip,
+    this.sourceMs,
+  });
   final EditorController editor;
   final TimelineClip clip;
+
+  /// The playhead in the clip's source time. When given, each setting has a ◆ to key it there, and a
+  /// keyed setting's slider edits the key under the playhead.
+  final int? sourceMs;
   @override
   State<AdjustPanel> createState() => _AdjustPanelState();
 }
@@ -600,6 +609,12 @@ class _AdjustPanelState extends State<AdjustPanel> {
   ClipColor? _hidden; // set while comparing with the original
 
   static const _names = ['Brightness', 'Contrast', 'Saturation', 'Warmth'];
+  static const _props = [
+    'color.exposure',
+    'color.contrast',
+    'color.saturation',
+    'color.warmth',
+  ];
   double _value(ClipColor c, int i) =>
       [c.exposure, c.contrast, c.saturation, c.warmth][i];
   ClipColor _with(ClipColor c, int i, double v) => switch (i) {
@@ -617,7 +632,13 @@ class _AdjustPanelState extends State<AdjustPanel> {
   @override
   Widget build(BuildContext context) {
     final color = _hidden ?? widget.clip.color;
-    final v = _value(color, _index);
+    final anim = widget.clip.anim;
+    final prop = _props[_index];
+    final at = widget.sourceMs;
+    final keyed = at != null && anim.animated(prop) && _hidden == null;
+    final onKey = at == null ? null : anim.indexAt(prop, at);
+    final rest = _value(color, _index);
+    final v = keyed ? anim.valueAt(prop, at.toDouble(), rest) : rest;
     final max = _index == 0 ? 2.0 : 1.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -627,25 +648,64 @@ class _AdjustPanelState extends State<AdjustPanel> {
             for (var i = 0; i < _names.length; i++)
               PickChip(
                 label: _names[i],
+                icon: anim.animated(_props[i]) ? Icons.diamond_outlined : null,
                 selected: i == _index,
                 onTap: () => setState(() => _index = i),
               ),
           ],
         ),
         const SizedBox(height: sp8),
-        LabeledSlider(
-          label: _names[_index],
-          value: v,
-          min: -max,
-          max: max,
-          display: '${(v / max * 100).round()}',
-          onChanged: _hidden != null
-              ? (_) {}
-              : (x) => widget.editor.updateColor(
-                  widget.clip.id,
-                  _with(widget.clip.color, _index, x),
+        Row(
+          children: [
+            Expanded(
+              child: LabeledSlider(
+                label: _names[_index],
+                value: v.clamp(-max, max).toDouble(),
+                min: -max,
+                max: max,
+                display: '${(v / max * 100).round()}',
+                onChanged: _hidden != null
+                    ? (_) {}
+                    : keyed
+                    ? (x) => widget.editor.updateAnim(
+                        widget.clip.id,
+                        anim.withKey(prop, at, x),
+                      )
+                    : (x) => widget.editor.updateColor(
+                        widget.clip.id,
+                        _with(widget.clip.color, _index, x),
+                      ),
+              ),
+            ),
+            if (at != null)
+              IconButton(
+                key: const ValueKey('adjust-key'),
+                tooltip: onKey == null
+                    ? 'Keyframe ${_names[_index]} here'
+                    : 'Remove this keyframe',
+                onPressed: _hidden != null
+                    ? null
+                    : () => widget.editor.updateAnim(
+                        widget.clip.id,
+                        onKey == null
+                            ? anim.withKey(prop, at, v)
+                            : anim.withTrack(
+                                prop,
+                                [...anim.keys(prop)]..removeAt(onKey),
+                              ),
+                      ),
+                icon: Icon(
+                  onKey == null ? Icons.diamond_outlined : Icons.diamond_rounded,
+                  color: pikoLime,
                 ),
+              ),
+          ],
         ),
+        if (keyed)
+          const Text(
+            'Animated: the slider sets the value at the playhead. Fine-tune the curve in Keyframes.',
+            style: TextStyle(color: pikoFaint, fontSize: 12),
+          ),
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
@@ -2696,7 +2756,7 @@ class _OverlayPanelState extends State<OverlayPanel> {
           MaskEditor(
             mask: o.mask,
             onChanged: (m) => set(o.copyWith(mask: m, clearMask: m == null)),
-            hint: 'The overlay mask is fixed for the whole clip.',
+            hint: 'Animate the shape in the Keyframes tab.',
           ),
         if (_tab == 6 && widget.keyframes != null) widget.keyframes!,
       ],

@@ -66,7 +66,9 @@ object AnimProps {
         "volume" to (0f..2f), "pan" to (-1f..1f),
         // Mask shape animation.
         "mask.x" to (0f..1f), "mask.y" to (0f..1f), "mask.w" to (.02f..2f), "mask.h" to (.02f..2f),
-        "mask.rot" to (-180f..180f), "mask.feather" to (0f..1f))
+        "mask.rot" to (-180f..180f), "mask.feather" to (0f..1f),
+        // Adjust (colour) animation: the same ranges as the static controls.
+        "color.exposure" to (-2f..2f), "color.contrast" to (-1f..1f), "color.saturation" to (-1f..1f), "color.warmth" to (-1f..1f))
     fun isAllowed(prop: String) = prop in RANGES || Regex("""fx[0-7]\.[ab]""").matches(prop)
     fun range(prop: String): ClosedFloatingPointRange<Float> = RANGES[prop] ?: (0f..1f)
 }
@@ -101,9 +103,12 @@ class PropTracks(val tracks: Map<String, List<Key>>) {
         /** What a text, sticker or overlay layer may animate. */
         val ITEM_PROPS = setOf("x", "y", "scale", "rotation", "opacity")
 
-        /** Keyframes of a text, sticker or overlay layer: only [ITEM_PROPS]. */
-        fun forItem(raw: Any?): PropTracks = fromMap(raw).also { t ->
-            require(t.tracks.keys.all { it in ITEM_PROPS }) { "Unknown animated property." }
+        /** Mask shape properties, which an overlay layer may also animate. */
+        val MASK_PROPS = setOf("mask.x", "mask.y", "mask.w", "mask.h", "mask.rot", "mask.feather")
+
+        /** Keyframes of a text, sticker or overlay layer: only [ITEM_PROPS] (and [extra]). */
+        fun forItem(raw: Any?, extra: Set<String> = emptySet()): PropTracks = fromMap(raw).also { t ->
+            require(t.tracks.keys.all { it in ITEM_PROPS || it in extra }) { "Unknown animated property." }
         }
         @Suppress("UNCHECKED_CAST")
         fun fromMap(raw: Any?): PropTracks {

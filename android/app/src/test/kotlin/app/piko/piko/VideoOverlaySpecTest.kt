@@ -72,9 +72,17 @@ class VideoOverlaySpecTest {
         assertEquals(.6,p.x,1e-6); assertEquals(.1,p.y,1e-6); assertEquals(0.0,p.rotation,0.0)
     }
     @Test fun layerKeysMayOnlyAnimateItemProperties() {
-        val bad=mapOf("mask.x" to listOf(mapOf("ms" to 0,"v" to .5)))
+        val bad=mapOf("fx0.a" to listOf(mapOf("ms" to 0,"v" to .5)))
         assertThrows(IllegalArgumentException::class.java) { VideoOverlaySpec.read(fixture()+("keys" to bad),1920,1080,8000000) }
         val outOfRange=mapOf("opacity" to listOf(mapOf("ms" to 0,"v" to 2.0)))
         assertThrows(IllegalArgumentException::class.java) { VideoOverlaySpec.read(fixture()+("keys" to outOfRange),1920,1080,8000000) }
+    }
+    @Test fun maskKeysAreAcceptedAndTimedInTheLayersSource() {
+        val keys=mapOf("mask.x" to listOf(mapOf("ms" to 500,"v" to .2),mapOf("ms" to 1500,"v" to .8)))
+        val s=VideoOverlaySpec.read(fixture()+("keys" to keys),1920,1080,8000000)!!
+        assertTrue(s.keys.has("mask.x"))
+        // The layer starts at 2000 ms on the timeline with source 500 ms; half a second in is source 1000.
+        assertEquals(1000.0,s.clock.sourceMs(2_500_000),1e-9)
+        assertEquals(.5f,s.keys.at("mask.x",s.clock.sourceMs(2_500_000),0f),1e-6f)
     }
 }
