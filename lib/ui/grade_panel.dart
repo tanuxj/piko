@@ -66,8 +66,13 @@ class GradePanel extends StatefulWidget {
     required this.clip,
     this.readScopes,
     this.graphSize = 168,
+    this.sourceMs,
   });
   final double graphSize;
+
+  /// The playhead in the clip's source time. When given and the clip has a grade, an Amount
+  /// slider with a ◆ keys how much of the grade shows there.
+  final int? sourceMs;
   final EditorController editor;
 
   /// Reads the preview's scopes. Null hides the Scopes tab (nothing to read from).
@@ -120,12 +125,75 @@ class _GradePanelState extends State<GradePanel> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final g = _g;
+  /// Amount slider + ◆ for the keyed grade amount.
+  Widget _amount(int at) {
+    final anim = widget.clip.anim;
+    const prop = 'grade.mix';
+    final keyed = anim.animated(prop);
+    final onKey = anim.indexAt(prop, at);
+    final v = keyed
+        ? anim.valueAt(prop, at.toDouble(), 1).clamp(0.0, 1.0)
+        : 1.0;
+    void key(double x) =>
+        widget.editor.updateAnim(widget.clip.id, anim.withKey(prop, at, x));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Row(
+          children: [
+            Expanded(
+              child: LabeledSlider(
+                key: const ValueKey('grade-amount'),
+                label: 'Amount',
+                value: v.toDouble(),
+                min: 0,
+                max: 1,
+                display: '${(v * 100).round()}%',
+                onChanged: key,
+              ),
+            ),
+            IconButton(
+              key: const ValueKey('grade-amount-key'),
+              tooltip: onKey == null
+                  ? 'Keyframe the grade amount here'
+                  : 'Remove this keyframe',
+              onPressed: () => widget.editor.updateAnim(
+                widget.clip.id,
+                onKey == null
+                    ? anim.withKey(prop, at, v.toDouble())
+                    : anim.withTrack(
+                        prop,
+                        [...anim.keys(prop)]..removeAt(onKey),
+                      ),
+              ),
+              icon: Icon(
+                onKey == null ? Icons.diamond_outlined : Icons.diamond_rounded,
+                color: pikoLime,
+              ),
+            ),
+          ],
+        ),
+        Text(
+          keyed
+              ? 'Animated: the slider sets the amount at the playhead. Fine-tune the curve in Keyframes.'
+              : 'Tap ◆ at two moments with different amounts to fade the grade in or out.',
+          style: const TextStyle(color: pikoFaint, fontSize: 12),
+        ),
+        const SizedBox(height: sp8),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = _g;
+    final at = widget.sourceMs;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (at != null &&
+            (!g.isDefault || widget.clip.anim.animated('grade.mix')))
+          _amount(at),
         PikoCategoryTabs(
           labels: [
             'Wheels',

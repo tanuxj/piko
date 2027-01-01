@@ -36,6 +36,10 @@ List<AnimProp> animatablePropsFor(TimelineClip clip) {
   for (final p in colorAnimProps) {
     out.add(AnimProp(p.id, p.label, p.min, p.max, colorRest[p.id]!, p.unit));
   }
+  // Only a clip with a grade has something to fade; keys left from a removed grade still show.
+  if (!clip.grade.isDefault || clip.anim.animated(gradeAmountProp.id)) {
+    out.add(gradeAmountProp);
+  }
   for (final (i, e) in clip.stack.indexed) {
     final def = effectDef(e.id);
     if (def == null) continue;
@@ -379,6 +383,9 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
 
   /// Time zoom of the graph and strip: 1 shows the whole item, 2/4/8 a window that follows the playhead.
   int _zoom = 1;
+
+  /// Whether the other animated properties are drawn behind the one being edited.
+  bool _showOthers = true;
   static const _maxZoom = 8;
 
   /// The visible stretch of the item's time for the current zoom, centred on the playhead.
@@ -394,6 +401,64 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
   KeyTarget get _t => widget.target;
   ClipAnim get _anim => _t.anim;
   void _set(ClipAnim a) => _t.onChanged(a);
+
+  /// The other animated properties: a switch to show them on the graph, and a colour key whose
+  /// names open that property.
+  Widget _ghostLegend(List<KeyGhost> ghosts) => Padding(
+    padding: const EdgeInsets.only(top: sp4),
+    child: Wrap(
+      spacing: sp8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        TextButton.icon(
+          key: const ValueKey('key-ghosts'),
+          onPressed: () => setState(() => _showOthers = !_showOthers),
+          icon: Icon(
+            _showOthers
+                ? Icons.stacked_line_chart_rounded
+                : Icons.show_chart_rounded,
+            size: 18,
+          ),
+          label: Text(_showOthers ? 'Hide other curves' : 'Show other curves'),
+        ),
+        if (_showOthers)
+          for (final g in ghosts)
+            InkWell(
+              key: ValueKey('key-ghost-${g.prop.id}'),
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => setState(() {
+                _prop = g.prop.id;
+                _sel = null;
+                if (_marked != null) _marked = {};
+              }),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: sp4,
+                  vertical: sp8,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: g.color,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      g.prop.label,
+                      style: const TextStyle(fontSize: 12, color: pikoMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -412,6 +477,14 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
     final (winIn, winOut) = _window();
     _marked?.removeWhere((i) => i >= keys.length);
     final multi = _marked != null;
+    final others = [
+      for (final p in props)
+        if (p.id != prop.id && _anim.animated(p.id)) p,
+    ];
+    final ghosts = [
+      for (final (i, p) in others.indexed)
+        KeyGhost(p, _t.base(p), keyGhostColors[i % keyGhostColors.length]),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -443,6 +516,7 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
           sourceMs: now,
           selected: multi ? null : _sel,
           marked: _marked ?? const {},
+          ghosts: _showOthers ? ghosts : const [],
           format: (v) => _fmt(prop, v),
           onSeek: widget.onSeek,
           onSelect: (i) => multi ? _pick(i) : setState(() => _sel = i),
@@ -464,6 +538,7 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
             _anim.withTrack(prop.id, [...keys]..[i] = keys[i].copyWith(bz: bz)),
           ),
         ),
+        if (ghosts.isNotEmpty) _ghostLegend(ghosts),
         LabeledSlider(
           label: prop.label.length > 12 ? 'Value' : prop.label,
           value: value.clamp(prop.min, prop.max).toDouble(),
@@ -558,9 +633,7 @@ class _KeyframeEditorState extends State<KeyframeEditor> {
               isSelected: multi,
               onPressed: keys.length < 2
                   ? null
-                  : () => setState(
-                      () => _marked = multi ? null : {?_sel},
-                    ),
+                  : () => setState(() => _marked = multi ? null : {?_sel}),
               icon: const Icon(Icons.checklist_rounded, size: 20),
               selectedIcon: const Icon(
                 Icons.checklist_rounded,

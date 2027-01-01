@@ -4833,13 +4833,34 @@ class _EditorScreenState extends State<EditorScreen>
         };
       case Tool.grade:
         title = 'Color grade';
-        child = GradePanel(
-          editor: editor,
-          clip: clip!,
-          graphSize: size.width >= 720 ? 200 : (maxH - 124).clamp(112.0, 168.0),
-          readScopes: _media.supported ? _media.scopes : null,
+        child = ValueListenableBuilder<int>(
+          valueListenable: _positionNotifier,
+          builder: (_, _, _) {
+            final c = _editor.project.clips
+                .where((c) => c.id == clip!.id)
+                .firstOrNull;
+            if (c == null) return const SizedBox.shrink();
+            return GradePanel(
+              editor: editor,
+              clip: c,
+              graphSize: size.width >= 720
+                  ? 200
+                  : (maxH - 124).clamp(112.0, 168.0),
+              readScopes: _media.supported ? _media.scopes : null,
+              sourceMs: _sourceMsAtPlayhead(c),
+            );
+          },
         );
-        reset = () => editor.updateGrade(clip.id, const ClipGrade());
+        reset = () {
+          editor.updateGrade(clip!.id, const ClipGrade());
+          final fresh =
+              _editor.project.clips.where((c) => c.id == clip.id).firstOrNull ??
+              clip;
+          editor.updateAnim(
+            clip.id,
+            fresh.anim.withTrack(gradeAmountProp.id, const []),
+          );
+        };
       case Tool.filters:
       case Tool.effects:
         title = tool == Tool.filters ? 'Filters' : 'Effects';

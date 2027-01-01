@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -46,6 +46,61 @@ import 'theme.dart';
 /// A value-over-time graph of one animated property, like a curve editor. Drag a point to change
 /// its time and value together, drag the Bézier handles of the selected key to shape the ease,
 /// tap to select a point or to move the playhead, press and hold to add a point on the curve.
+/// Another animated property, drawn faintly behind the one being edited so timings can be
+/// lined up. Each is scaled to its own values, so properties in different units share one graph.
+class KeyGhost {
+  const KeyGhost(this.prop, this.fallback, this.color);
+  final AnimProp prop;
+  final double fallback;
+  final Color color;
+
+  @override
+  bool operator ==(Object other) =>
+      other is KeyGhost &&
+      other.prop.id == prop.id &&
+      other.fallback == fallback &&
+      other.color == color;
+
+  @override
+  int get hashCode => Object.hash(prop.id, fallback, color);
+}
+
+/// Colours for [KeyGhost] curves, picked in order.
+const keyGhostColors = [
+  Color(0xFF4FC3F7),
+  Color(0xFFF06292),
+  Color(0xFFFFB74D),
+  Color(0xFFBA68C8),
+  Color(0xFF4DB6AC),
+  Color(0xFFE57373),
+];
+
+/// The lowest and highest value [prop] reaches between [inMs] and [outMs], padded so a flat or
+/// nearly flat curve sits in the middle rather than on an edge.
+({double lo, double hi}) ghostRange(
+  ClipAnim anim,
+  AnimProp prop,
+  double fallback,
+  int inMs,
+  int outMs, {
+  int steps = 140,
+}) {
+  var lo = double.infinity, hi = double.negativeInfinity;
+  final range = max(1, outMs - inMs);
+  for (var i = 0; i <= steps; i++) {
+    final v = anim.valueAt(prop.id, inMs + range * i / steps, fallback);
+    lo = min(lo, v);
+    hi = max(hi, v);
+  }
+  final span = hi - lo;
+  final minSpan = (prop.max - prop.min) * .02;
+  if (span < minSpan) {
+    final mid = (lo + hi) / 2;
+    return (lo: mid - minSpan * 5, hi: mid + minSpan * 5);
+  }
+  return (lo: lo - span * .12, hi: hi + span * .12);
+}
+
 class KeyGraph extends StatefulWidget {
   const KeyGraph({
     super.key,
@@ -64,9 +119,13 @@ class KeyGraph extends StatefulWidget {
     required this.onBezier,
     this.originMs,
     this.marked = const {},
+    this.ghosts = const [],
   });
   final ClipAnim anim;
   final AnimProp prop;
+
+  /// Other animated properties drawn faintly behind [prop].
+  final List<KeyGhost> ghosts;
 
   /// Keys picked for a group edit (drawn like the selected key).
   final Set<int> marked;
@@ -329,6 +388,7 @@ class _KeyGraphState extends State<KeyGraph> {
               view: _view,
               format: widget.format,
               originMs: widget.originMs ?? widget.inMs,
+              ghosts: widget.ghosts,
             ),
           ),
         ),
@@ -350,8 +410,10 @@ class _GraphPainter extends CustomPainter {
     required this.format,
     required this.originMs,
     this.marked = const {},
+    this.ghosts = const [],
   });
   final Set<int> marked;
+  final List<KeyGhost> ghosts;
   final int originMs;
   final ClipAnim anim;
   final AnimProp prop;
@@ -431,10 +493,41 @@ class _GraphPainter extends CustomPainter {
       }
     }
 
+    const steps = 140;
+    // Other properties first, thin and faint, each on its own scale.
+    for (final g in ghosts) {
+      final gk = anim.keys(g.prop.id);
+      if (gk.isEmpty) continue;
+      final r = ghostRange(anim, g.prop, g.fallback, inMs, outMs);
+      double gy(double v) =>
+          plot.bottom - (v - r.lo) / (r.hi - r.lo) * plot.height;
+      final ghost = Path();
+      for (var i = 0; i <= steps; i++) {
+        final ms = inMs + range * i / steps;
+        final p = Offset(xOf(ms), gy(anim.valueAt(g.prop.id, ms, g.fallback)));
+        i == 0 ? ghost.moveTo(p.dx, p.dy) : ghost.lineTo(p.dx, p.dy);
+      }
+      canvas.drawPath(
+        ghost,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..strokeJoin = StrokeJoin.round
+          ..color = g.color.withValues(alpha: .6),
+      );
+      for (final k in gk) {
+        if (k.ms < inMs || k.ms > outMs) continue;
+        canvas.drawCircle(
+          Offset(xOf(k.ms), gy(k.value)),
+          3,
+          Paint()..color = g.color.withValues(alpha: .8),
+        );
+      }
+    }
+
     final keys = anim.keys(prop.id);
     // The curve itself, or a flat line while nothing is animated yet.
     final path = Path();
-    const steps = 140;
     for (var i = 0; i <= steps; i++) {
       final ms = inMs + range * i / steps;
       final p = Offset(xOf(ms), yOf(anim.valueAt(prop.id, ms, fallback)));
@@ -569,5 +662,6 @@ class _GraphPainter extends CustomPainter {
       o.view != view ||
       o.fallback != fallback ||
       o.inMs != inMs ||
-      o.outMs != outMs;
+      o.outMs != outMs ||
+      !listEquals(o.ghosts, ghosts);
 }

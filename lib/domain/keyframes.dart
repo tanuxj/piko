@@ -130,6 +130,10 @@ const colorAnimProps = <AnimProp>[
   AnimProp('color.warmth', 'Warmth', -1, 1, 0, ''),
 ];
 
+/// How much of a clip's grade (wheels, curves, HSL, light and LUT) shows, 0..1. Keyed, it fades a
+/// grade in or out; 1 (the rest value) is the full grade.
+const gradeAmountProp = AnimProp('grade.mix', 'Grade amount', 0, 1, 1, '');
+
 /// What an adjustment layer can animate: the colour settings plus its vignette.
 const adjustAnimProps = <AnimProp>[
   ...colorAnimProps,
@@ -142,6 +146,7 @@ AnimProp? animPropFor(String id) {
     ...audioAnimProps,
     ...maskAnimProps,
     ...adjustAnimProps,
+    gradeAmountProp,
   ]) {
     if (p.id == id) return p;
   }
@@ -228,6 +233,7 @@ bool _listEq(List<double>? a, List<double>? b) {
 class ClipAnim {
   const ClipAnim([this.tracks = const {}]);
   final Map<String, List<Keyframe>> tracks;
+
   /// Room for a tracked path (see motion_track.dart) as well as hand-set keys.
   static const maxKeysPerTrack = 256;
 

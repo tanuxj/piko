@@ -424,7 +424,7 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
 **Not verified / not built**
 - Overlay-layer keys were not driven on the emulator (the test project has no layer); unit tests only. No exported file was compared (preview and export use the same overlay code).
 - Not on the real phone.
-- Still not built here: keyframes for the Grade panel (wheels/curves/LUT), for crop, for text size/colour/letters; multi-select in the graph; keyframes on adjustment layers. (Adjust colour keyframes: see the next section.)
+- Still not built here: keyframes for each Grade control (wheels/curves/LUT one by one; the grade as a whole fades with "Grade amount", built 2027-01-02), for crop, for text size/colour/letters. Multi-select in the graph and adjustment-layer keys were built later; see below. (Adjust colour keyframes: see the next section.)
 
 ## Built: Adjust (colour) keyframes (2027-01-01)
 
@@ -432,14 +432,14 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
 - Native: while any colour setting is keyed, the clip's fixed Media3 RgbAdjustment/Contrast/HslAdjustment are replaced by one `ParamFx` pass (`ShaderLib.COLOR_ADJUST`) fed per frame, using the same maths (channel gains then clamp, Media3's contrast factor (1+c)/(1.0001-c), saturation added in HSL). Unkeyed clips keep the old path unchanged. Springy easings are clamped to the valid range instead of failing (same for keyed scale/opacity of items).
 - Tests: Kotlin 3 (keyed values and uniforms, overshoot clamping, range refusal; total 315), Dart 3 (ranges equal to native, Keyframes props/rest write, Adjust ◆ add/edit/remove). Full Flutter suite re-run (see commit).
 - Emulator, real UI: ◆ at 0.3 s, slider to -75 at 2.9 s; preview read about -3 at 0.9 s (normal picture), -48 at 1.7 s (darker), -75 at 2.9 s (dark). The new shader compiled on the emulator GPU (no GL errors in logcat).
-- Not checked: that a keyed value looks pixel-identical to the same static value (same formulas, not compared numerically); not on the phone; the Grade panel is not keyable.
+- Not checked: that a keyed value looks pixel-identical to the same static value (same formulas, not compared numerically); not on the phone; the Grade panel itself is keyable only as a whole ("Grade amount", 2027-01-02).
 
 ## Built: Keyframe graph zoom + "use this easing on every key" (2027-01-01)
 
 - The keyframe editor (clips, text, stickers, layers) has **zoom in / zoom out** buttons: 2x, 4x or 8x shows a window of the item's time centred on the playhead, so close keys can be told apart and dragged on a phone. Scrubbing moves the window; keys outside it are hidden and cannot be grabbed; labels keep counting from the item's start (`KeyGraph.originMs`). The diamond strip zooms with it.
 - With a key selected, **"Use <easing> on every key"** applies that easing (and its custom handles) to all keys of the property.
 - Tests: 2 widget tests in `item_keys_test.dart` (a tap near the right edge seeks to ~10 s unzoomed and ~6.2 s at 4x, back again after zooming out; ease-all). Not driven on the emulator.
-- Multi-select: see "Picking several keys" below. Still not built: several properties on one graph.
+- Multi-select: see "Picking several keys" below. Several properties on one graph: built 2027-01-02 ("Other curves on the keyframe graph").
 
 ## Built: Overlay mask keyframes (2027-01-01)
 
@@ -618,3 +618,22 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
   - The sheet, the "Stem 1 of 3 · Clip sound" / "Stem 3 of 3 · Voice · 87 %" progress and the finish dialog were seen on screen.
 - Not checked: that the stems add up sample for sample to a one-mix export (the positions match the timeline, but no null test was run); a project with layer sound (no test project has one); Cancel in the middle of a stems run; the skipped-stem path on device; the real phone.
 - Known quirk (all M4A exports, not only stems): Media3's MP4 writer leaves a ~396 KB `free` box, so a 6 s M4A is ~496 KB although its audio is ~96 KB.
+
+## Built: Grade amount keyframes (2027-01-02)
+
+- **Color grade → Amount** (0–100 %, with a ◆): keys how much of the clip's whole grade shows (wheels, curves, HSL, light and LUT together), so a grade can fade in, fade out or pulse. It appears when the clip has a grade. Tap ◆ to key the amount at the playhead; once keyed, the slider sets the key under the playhead (or adds one there). It is also listed in Keyframes as **Grade amount**, with the same easings and graph. Reset in Color grade clears it too.
+  - Saved as the clip's `anim["grade.mix"]` (0..1, rest 1). Keys are in source time like other clip keys.
+- Native: an unkeyed grade keeps the fixed `SingleColorLut` path. A keyed one bakes the same 33³ table, uploads it as a 1089×33 RGBA texture (`GradeMix.texture`) and blends `mix(picture, graded, amount)` per frame in `GradeMixFx` (trilinear: linear inside a blue slice, the shader mixes two slices). Overshooting easings are clamped to 0..1.
+- Tests: Kotlin `GradeMixTest` (4: texture layout, amount follows keys and stays in range, out-of-range keys refused, only a keyed grade uses the blend pass). Dart `grade_amount_test.dart` (4: range equals the native list, validation, Keyframes lists it only for a graded clip, the Amount ◆ adds/edits/removes keys).
+- Checked on the emulator, 2027-01-02 ("GradeMixCheck", the old Visual QA project: four flat colour quadrants, rotated and zoomed; grade red ×0.45, blue lifted to 0.45..1; amount keyed 0 at 0 s → 1 at 4 s):
+  - The Color grade panel showed "Amount 35 %" with the Animated hint at 1.3 s.
+  - In the exported 1080p MP4, the red quadrant measured R 0.976 / 0.913 / 0.850 / 0.709 / 0.572 / 0.450 at 0 / 0.5 / 1 / 2 / 3 / 3.9 s against an expected 0.976 / 0.909 / 0.842 / 0.707 / 0.573 / 0.452; its blue rose 0.001 → 0.428 (expected 0.439). The median error against the expected blend over the whole picture was about 1/255. No GL errors in logcat.
+- Not checked: that a keyed amount of 100 % matches the fixed path pixel for pixel (same table, different sampling code); the live preview beyond the one panel screenshot; the real phone. Each grade control (a wheel, a curve point, the LUT) still cannot be keyed on its own.
+
+## Built: Other curves on the keyframe graph (2027-01-02)
+
+- In any Keyframes editor (clips, text, stickers, layers), the other animated properties are drawn as thin coloured curves behind the one being edited, each with its key dots. Under the graph a colour key names them; tapping a name opens that property. **Hide other curves** / **Show other curves** switches them off and on.
+  - Each background curve is scaled to the values it reaches in the visible stretch (`ghostRange`), so position, scale, rotation and colour share one graph whatever their units; a flat curve sits in the middle. They follow the graph's time zoom. Only the property in front can be edited.
+- Tests: `key_ghosts_test.dart` (5: range with margin, flat curve centred, only the visible window counts, the panel passes scale/opacity behind X and switches when a name is tapped, hiding; no colour key with one animated property).
+- Checked on the emulator, 2027-01-02 (GradeMixCheck with keys on Position X, Scale and Grade amount): editing Position X showed Scale (blue, eased rise and fall) and Grade amount (pink, straight ramp) behind it with their key dots; the colour key read "Hide other curves · Scale · Grade amount"; tapping "Grade amount" brought it to the front with the other two behind.
+- Totals after these two features: Flutter 675, Kotlin 357, all passing; `dart analyze` clean.

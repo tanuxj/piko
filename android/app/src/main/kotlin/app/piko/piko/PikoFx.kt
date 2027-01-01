@@ -23,9 +23,15 @@ object PikoFx {
     fun look(fx: ClipFx): List<Effect> =
         if (fx.hasLook) listOf(SingleColorLut.createFromCube(FxLook.cube(fx.look, fx.lookAmount))) else emptyList()
 
-    /** The professional grade, baked to one LUT shared by preview and export. */
-    fun grade(grade: ClipGrade): List<Effect> =
-        if (grade.isEmpty) emptyList() else listOf(SingleColorLut.createFromCube(grade.cube()))
+    /**
+     * The professional grade, baked to one LUT shared by preview and export. With a keyed
+     * [GradeMix.PROP] the same table is blended with the ungraded picture each frame.
+     */
+    fun grade(grade: ClipGrade, anim: PropTracks = PropTracks.NONE, clock: ClipClock? = null): List<Effect> = when {
+        grade.isEmpty -> emptyList()
+        clock != null && anim.has(GradeMix.PROP) -> listOf(GradeMixFx(grade.cube()) { t -> GradeMix.amount(anim, clock.sourceMs(t)) })
+        else -> listOf(SingleColorLut.createFromCube(grade.cube()))
+    }
 
     /** Blur, vignette and grain; these go after the frame is at canvas size. */
     fun finish(fx: ClipFx, width: Int, height: Int, seed: Long, stack: List<EffectInstance> = emptyList(),
