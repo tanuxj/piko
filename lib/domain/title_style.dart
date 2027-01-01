@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'title_path.dart';
+
 /// Android system font families, so every device has them and there is no
 /// font download or licensing question. Each has a sensible fallback.
 enum TitleFont {
@@ -118,11 +120,16 @@ class TitleLook {
     this.glowArgb = 0xFFFFFFFF,
     this.boxArgb,
     this.curve = 0,
+    this.path,
   });
   final TitleFont font;
 
   /// Bends the text onto an arc: 1 arches up in a half circle, -1 bows down, 0 is straight.
   final double curve;
+
+  /// A drawn path the text runs along: x, y pairs on the frame (0..1, y down), see title_path.dart.
+  /// It wins over [curve].
+  final List<double>? path;
 
   /// An imported .ttf/.otf inside the app's own storage; replaces [font] when set. [fontName] is only for display.
   final String? fontFile, fontName;
@@ -210,7 +217,8 @@ class TitleLook {
         (boxArgb != null && (boxArgb! < 0 || boxArgb! > 0xFFFFFFFF)) ||
         !curve.isFinite ||
         curve < -1 ||
-        curve > 1) {
+        curve > 1 ||
+        (path != null && !titlePathValid(path!))) {
       throw const FormatException('Invalid title style or animation.');
     }
   }
@@ -244,6 +252,8 @@ class TitleLook {
     int? boxArgb,
     bool clearBox = false,
     double? curve,
+    List<double>? path,
+    bool clearPath = false,
   }) => TitleLook(
     font: font ?? this.font,
     weight: clearWeight ? null : weight ?? this.weight,
@@ -268,6 +278,7 @@ class TitleLook {
     glowArgb: glowArgb ?? this.glowArgb,
     boxArgb: clearBox ? null : boxArgb ?? this.boxArgb,
     curve: curve ?? this.curve,
+    path: clearPath ? null : path ?? this.path,
   );
 
   Map<String, Object?> toJson() => {
@@ -297,6 +308,7 @@ class TitleLook {
     if (glow > 0) ...{'glow': glow, 'glowArgb': glowArgb},
     if (boxArgb != null) 'boxArgb': boxArgb,
     if (curve != 0) 'curve': curve,
+    if (path != null) 'path': path,
   };
 
   /// Missing or unknown keys fall back to defaults, so older projects open.
@@ -331,6 +343,9 @@ class TitleLook {
       glowArgb: j['glowArgb'] as int? ?? 0xFFFFFFFF,
       boxArgb: j['boxArgb'] as int?,
       curve: (j['curve'] as num?)?.toDouble() ?? 0,
+      path: (j['path'] as List?)
+          ?.map((v) => v is num ? v.toDouble() : double.nan)
+          .toList(),
     );
   }
 }

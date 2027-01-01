@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:piko/domain/motion_track.dart';
 import 'package:piko/domain/project.dart';
-import 'package:piko/ui/composite_panel.dart';
 
 /// A thing that stays at the canvas centre while it grows from 1 to 1.5 times and turns 90 degrees
 /// clockwise over 1 s of source (every 30 ms from 1000 ms).

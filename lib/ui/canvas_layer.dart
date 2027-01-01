@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/project.dart';
+import '../domain/title_path.dart';
 import 'theme.dart';
 
 enum CanvasMode { none, pose, title, crop }
@@ -223,7 +224,9 @@ class _CanvasLayerState extends State<CanvasLayer> {
 }
 
 /// The title's box in pixels on a canvas of [size], estimated from its size, letters and curve (the
-/// renderer measures the real text). The guide draws it, and tracking uses it to place the text.
+/// renderer measures the real text). The guide draws it, and tracking uses it to place the text. On a
+/// drawn path it is the path's box plus half the text's height all round (TitlePath.kt), the text
+/// shrunk as the renderer does when the path is shorter than it.
 (double, double) titleGuideBox(ClipTitle title, Size size) {
   final scale = size.height / 1920;
   final lines = title.text.split('\n');
@@ -237,11 +240,17 @@ class _CanvasLayerState extends State<CanvasLayer> {
     longest = max(longest, len);
     at += l.length + 1;
   }
-  final (bw, bh) = titleBoxSize(
-    min(size.width * .94, longest * title.size * .55 * scale + 28),
-    lines.length * title.size * 1.25 * scale + 16,
-    title.look.curve,
-  );
+  final straightW = min(size.width * .94, longest * title.size * .55 * scale + 28);
+  final straightH = lines.length * title.size * 1.25 * scale + 16;
+  final path = title.look.path;
+  if (path != null) {
+    final line = titlePathCurve(path, size.width, size.height);
+    final k = min(1.0, polylineLength(line) / max(1.0, straightW));
+    final (l, t, r, b) = polylineBounds(line);
+    final pad = straightH * k / 2 + 2;
+    return (r - l + 2 * pad, b - t + 2 * pad);
+  }
+  final (bw, bh) = titleBoxSize(straightW, straightH, title.look.curve);
   return (max(bw, 56.0), max(bh, 34.0));
 }
 
@@ -269,6 +278,25 @@ class _GuidePainter extends CustomPainter {
         const Radius.circular(6),
       );
       canvas.drawRRect(r, line);
+      final path = title!.look.path;
+      if (path != null) {
+        // The path the text runs along, moved with the box (its middle is the box's middle).
+        final curve = titlePathCurve(path, size.width, size.height);
+        final (l, t, rr, b) = polylineBounds(curve);
+        final shift = c - Offset((l + rr) / 2, (t + b) / 2);
+        final drawn = Path();
+        for (var i = 0; i < curve.length; i++) {
+          final p = Offset(curve[i].$1, curve[i].$2) + shift;
+          i == 0 ? drawn.moveTo(p.dx, p.dy) : drawn.lineTo(p.dx, p.dy);
+        }
+        canvas.drawPath(
+          drawn,
+          Paint()
+            ..color = pikoLime.withValues(alpha: .7)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2,
+        );
+      }
       for (final p in [
         r.outerRect.topLeft,
         r.outerRect.topRight,

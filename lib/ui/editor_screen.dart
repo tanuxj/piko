@@ -62,6 +62,8 @@ import '../ai/edit_plan.dart';
 import '../data/brand_store.dart';
 import '../data/look_store.dart';
 import '../media/brand_cards.dart';
+import '../domain/title_path.dart';
+import 'title_path_guide.dart';
 
 /// Tools that open as an inline panel in the editing workspace.
 enum Tool {
@@ -171,6 +173,9 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// What is being made to follow the picture, with its box on the preview (null when not tracking).
   _TrackJob? _track;
+
+  /// The clip whose text is getting a drawn path, while the finger draws it on the preview.
+  String? _pathFor;
 
   /// Progress (0..1) of Remove background while it runs, and the clip or layer it is for.
   final _cutoutProgress = ValueNotifier<double?>(null);
@@ -1690,6 +1695,61 @@ class _EditorScreenState extends State<EditorScreen>
     );
     return (w / f.width, h / f.height);
   }
+
+  /// Lets the finger draw the path a clip's text runs along, on the preview.
+  Future<void> _beginPathDraw(String clipId) async {
+    if (_track != null) return;
+    _scrubber.cancel();
+    await _run(_media.pause);
+    if (mounted) setState(() => _pathFor = clipId);
+  }
+
+  void _applyTitlePath(String clipId, List<(double, double)> stroke) {
+    final path = titlePathFromStroke(stroke);
+    if (path == null) {
+      showMessage(context, 'Draw a longer line for the text to run along.');
+      return;
+    }
+    final c = _editor.project.clips.where((c) => c.id == clipId).firstOrNull;
+    final t = c?.title;
+    if (c != null && t != null) {
+      final f = _editor.project.frame;
+      _editor.updateTitle(
+        c.id,
+        titleOnPath(
+          t,
+          path,
+          Size(f.width.toDouble(), f.height.toDouble()),
+          _sourceMsAtPlayhead(c),
+        ),
+      );
+    }
+    setState(() => _pathFor = null);
+  }
+
+  Widget _pathBar() => Container(
+    key: const ValueKey('title-path-bar'),
+    padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+    decoration: BoxDecoration(
+      color: Colors.black.withValues(alpha: .72),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Row(
+      children: [
+        const Expanded(
+          child: Text(
+            'Draw the path with one finger, starting where the text should begin.',
+            style: TextStyle(fontSize: 12),
+          ),
+        ),
+        TextButton(
+          key: const ValueKey('title-path-cancel'),
+          onPressed: () => setState(() => _pathFor = null),
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
+  );
 
   /// Puts the box on the preview where the item is now, ready to be moved onto what it should follow.
   Future<void> _beginTracking(_TrackKind kind, String id) async {
@@ -3915,6 +3975,15 @@ class _EditorScreenState extends State<EditorScreen>
                         ),
                       ),
                     ),
+                  if (_pathFor case final id?) ...[
+                    TitlePathDraw(onDone: (s) => _applyTitlePath(id, s)),
+                    Positioned(
+                      left: 8,
+                      right: 8,
+                      top: 8,
+                      child: _pathBar(),
+                    ),
+                  ],
                   if (_track case final job?) ...[
                     TrackBoxGuide(
                       box: job.box,
@@ -4958,6 +5027,9 @@ class _EditorScreenState extends State<EditorScreen>
           editor: editor,
           clip: clip!,
           initialTab: _textTab,
+          onDrawPath: clip.title == null
+              ? null
+              : () => _beginPathDraw(clip.id),
           keyframes: clip.title == null
               ? null
               : ValueListenableBuilder<int>(

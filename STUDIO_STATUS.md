@@ -18,7 +18,7 @@ NEW = needs new engine work. DEVICE = needs device/codec support checks.
 | Motion | PART | start/end keyframe pose (linear). Property keyframes, bezier curves, graph editor: NEW (needs timestamp-sampled evaluator in `PikoVisuals`) |
 | Colour | PART | exposure/contrast/saturation/warmth (DONE) + **Grade (this change): wheels, RGB curves, shadows/highlights, tint, vibrance, .cube LUT import** |
 | Colour: scopes, qualifiers, secondary curves, grading nodes, colour management/HDR | NEW / DEVICE | scopes need GPU readback of preview frames |
-| Text | PART | one title per clip, 25+ fonts + import, templates, 14 animations, keyframes, per-letter styles, curved text (see sections below). Text on a free-drawn path: NEW |
+| Text | PART | one title per clip, 25+ fonts + import, templates, 14 animations, keyframes, per-letter styles, curved text, text on a drawn path (see sections below) |
 | Captions | PART | manual + beat/silence tools; real speech-to-text engine: not integrated |
 | Speed | PART | 0.5/1/1.5/2x. Ramps/reverse: NEW |
 | Masks, blend modes, chroma key, tracking | NEW | |
@@ -676,3 +676,26 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
   - A thing that turns more than 10° or changes size more than 10% between frames (about 30 ms apart) is not believed; those frames keep the last size and turn.
   - Rotation keys stop at ±360° and a mask's angle at ±180°, so a long spin is held there.
   - A turned text's anchor is clamped to the frame, so text far out on a big turn can't reach the wanted spot.
+
+## Built: Text on a drawn path (2027-01-02)
+
+- Text → **Style** → **Draw a path** (under Curve): draw a line on the preview with one finger, and the text runs along it. It sits in the middle of the path and reads from where the finger started. **Redraw path** replaces it; **Straight again** removes it. While a path is set, the Curve slider is hidden, because the path wins over the curve. The text can still be dragged, keyed, tracked and styled as before. Letter styles, outlines, glow and boxes bend with it.
+- Data: `TitleLook.path` holds x, y pairs on the frame (0..1, y down), 2 to 48 points. It is written only when set. A drawn stroke is thinned with Douglas–Peucker (tolerance loosened from 0.003 until it fits 48 points). Too short a stroke (under 6% of the frame) asks for a longer line.
+- Native: `TitlePath.kt`.
+  - A Catmull-Rom curve through the points (ends repeated, 10 pieces per stretch).
+  - The straight title bitmap is warped along it with `drawBitmapMesh`, as curved text already is, walking the curve by distance. Each column's heading is softened over a quarter of the text's height.
+  - A path shorter than the text shrinks the whole text, height too, so letters keep their shape.
+  - The bent bitmap is the path's box plus half the text's height (+2 px) on every side, so its middle is the middle of the path's box.
+  - `PikoTitleOverlay` keeps one bent copy while the text stays the same.
+- Placing: when the finger lifts, the title's anchor is solved, with its size and turn at the playhead (`titleAnchor`), so the box's middle lands on the middle of the drawn path. If the position is keyed, the new spot gets a key at the playhead. The guide box (`titleGuideBox`) uses the same box, and the guide also draws the path.
+- Tests:
+  - Kotlin `TitlePathTest` (8): the curve passes through every point; a level path leaves the text unbent and centred; a short path shrinks it both ways; a downward path turns the text a quarter clockwise; the picture is centred on the path's box with every mesh point inside and the middle row on the curve; a tiny path carries nothing; path and look validation.
+  - Flutter `title_path_test.dart` (13): JSON write/read/clear; broken paths refused; the curve matches the Kotlin maths; stroke thinning keeps the shape and the 48-point budget; dabs and off-frame points; the guide box, including shrink; placement lands on the path's middle, also for keyed, turned text; the Style tab buttons; a finger stroke read back as shares of the preview.
+- Checked on the emulator, 2027-01-02 (PathCheck project, "ON THE ROAD TO PIKO" with per-letter colours): Draw a path → an arch drawn across the preview with touch events. It was thinned to 15 points and the text was placed at (0, −0.21).
+  - The preview showed the text bent along the top of the arch, with the guide box and path line where it was drawn. The Curve slider gave way to Redraw path / Straight again.
+  - The exported 1080p MP4 matches the preview: the text follows the arch with its yellow "ON", red underlined "AD" and outline bent along.
+- Limits:
+  - The text always sits in the middle of the path: no start offset or "run along" animation yet.
+  - Very sharp corners in a path can pinch letters, since the mesh has 6 rows.
+  - Captions and sticker labels can't use a path (only clip text).
+  - A path can't be edited point by point; redraw it instead.

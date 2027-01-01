@@ -2080,10 +2080,14 @@ class TextPanel extends StatefulWidget {
     required this.clip,
     this.initialTab = TextTab.text,
     this.keyframes,
+    this.onDrawPath,
   });
   final EditorController editor;
   final TimelineClip clip;
   final TextTab initialTab;
+
+  /// Starts drawing a path for the text on the preview (null hides the button).
+  final VoidCallback? onDrawPath;
 
   /// The Keyframes tab's content (null hides the tab).
   final Widget? keyframes;
@@ -2476,22 +2480,54 @@ class _TextPanelState extends State<TextPanel> {
             onChanged: (v) =>
                 _set(title.copyWith(look: look.copyWith(glow: v))),
           ),
-          LabeledSlider(
-            key: const ValueKey('title-curve'),
-            label: 'Curve',
-            value: look.curve,
-            min: -1,
-            max: 1,
-            display: '${(look.curve * 100).round()}',
-            onChanged: (v) => _set(
-              title.copyWith(
-                // Snaps to straight near the middle.
-                look: look.copyWith(
-                  curve: v.abs() < .04 ? 0 : (v * 100).round() / 100,
+          if (look.path == null)
+            LabeledSlider(
+              key: const ValueKey('title-curve'),
+              label: 'Curve',
+              value: look.curve,
+              min: -1,
+              max: 1,
+              display: '${(look.curve * 100).round()}',
+              onChanged: (v) => _set(
+                title.copyWith(
+                  // Snaps to straight near the middle.
+                  look: look.copyWith(
+                    curve: v.abs() < .04 ? 0 : (v * 100).round() / 100,
+                  ),
                 ),
               ),
             ),
-          ),
+          if (widget.onDrawPath != null || look.path != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  if (widget.onDrawPath != null)
+                    OutlinedButton.icon(
+                      key: const ValueKey('title-path-draw'),
+                      onPressed: widget.onDrawPath,
+                      icon: const Icon(Icons.gesture_rounded, size: 18),
+                      label: Text(
+                        look.path == null ? 'Draw a path' : 'Redraw path',
+                      ),
+                    ),
+                  const SizedBox(width: 8),
+                  if (look.path != null)
+                    TextButton(
+                      key: const ValueKey('title-path-clear'),
+                      onPressed: () => _set(
+                        title.copyWith(look: look.copyWith(clearPath: true)),
+                      ),
+                      child: const Text('Straight again'),
+                    ),
+                ],
+              ),
+            ),
+          if (look.path != null)
+            const Text(
+              'The text sits in the middle of the drawn path and reads from where you started. Drag it to move it, as before.',
+              style: TextStyle(fontSize: 12, color: Colors.white60),
+            ),
           if (look.glow > 0)
             _swatchRow(
               'Glow colour',

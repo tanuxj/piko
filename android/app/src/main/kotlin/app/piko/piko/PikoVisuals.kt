@@ -233,6 +233,8 @@ private val REVEALING = setOf("typewriter", "letterByLetter", "wipe", "wordByWor
 
 class PikoTitleOverlay(private val specs: List<TitleSpec>, width: Int, height: Int, renderScale: Float = 1f) : TextOverlay() {
     init { require(renderScale.isFinite() && renderScale > 0f && renderScale <= 1f) }
+    private val frameW = width
+    private val frameH = height
     private val timing = TitleTiming(specs.map { it.window })
 
     private class Base(val wrapped: String, val sizePx: Int, val lineHeight: Int, val typeface: Typeface, val units: Int, val byWord: Boolean, val lineWidths: FloatArray,
@@ -391,16 +393,23 @@ class PikoTitleOverlay(private val specs: List<TitleSpec>, width: Int, height: I
 
     private var lastStraight: Bitmap? = null
     private var lastCurve = 0f
+    private var lastPath: List<Float>? = null
     private var lastCurved: Bitmap? = null
 
-    /** A curved title is the straight picture bent onto an arc; one bent copy is kept while the text stays the same. */
+    /**
+     * A curved title is the straight picture bent onto an arc, and one on a drawn path is run along it; one bent
+     * copy is kept while the text stays the same.
+     */
     override fun getBitmap(presentationTimeUs: Long): Bitmap {
         val straight = super.getBitmap(presentationTimeUs)
         val index = timing.activeAt(presentationTimeUs).coerceAtLeast(0)
-        val curve = specs[index].look.curve
-        if (curve == 0f) return straight
-        lastCurved?.let { if (straight === lastStraight && curve == lastCurve) return it }
-        return TitleCurve.bend(straight, curve).also { lastStraight = straight; lastCurve = curve; lastCurved = it }
+        val look = specs[index].look
+        val path = look.path
+        val curve = if (path != null) 0f else look.curve
+        if (path == null && curve == 0f) return straight
+        lastCurved?.let { if (straight === lastStraight && curve == lastCurve && path === lastPath) return it }
+        val bent = if (path != null) TitlePath.bend(straight, path, frameW, frameH) else TitleCurve.bend(straight, curve)
+        return bent.also { lastStraight = straight; lastCurve = curve; lastPath = path; lastCurved = it }
     }
 
     override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
