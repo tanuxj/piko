@@ -138,6 +138,7 @@ class NativeMedia {
             'color': clip.color.toJson(),
             'fx': clip.fx.isDefault ? null : clip.fx.toJson(),
             'grade': clip.grade.isDefault ? null : clip.grade.toJson(),
+            'steady': clip.steady?.toJson(),
             'gradeKeys': clip.gradeKeys.isEmpty
                 ? null
                 : clip.gradeKeys.map((k) => k.toJson()).toList(),
@@ -450,6 +451,35 @@ class NativeMedia {
   }
 
   Future<void> cancelTrack() => _channel.invokeMethod<void>('cancelTrack');
+
+  /// Measures how the camera shakes in [clip]'s used part (progress comes as `stabilize` events).
+  Future<ClipSteady> stabilize({
+    required PikoProject project,
+    required TimelineClip clip,
+    SteadyLevel level = SteadyLevel.smooth,
+  }) async {
+    final asset = project.assetFor(clip);
+    if (asset.kind != MediaKind.video) {
+      throw ArgumentError('Stabilize works on videos.');
+    }
+    final raw = await _ordered<Object?>(() async {
+      await cancelWaveforms();
+      return _channel.invokeMethod<Object?>('stabilize', {
+        'path': asset.path,
+        'startMs': clip.sourceInMs,
+        'endMs': clip.sourceOutMs,
+      });
+    });
+    return ClipSteady.fromNative(
+      raw,
+      fromMs: clip.sourceInMs,
+      toMs: clip.sourceOutMs,
+      level: level,
+    );
+  }
+
+  Future<void> cancelStabilize() =>
+      _channel.invokeMethod<void>('cancelStabilize');
 
   /// Plays a short sound file (inside Piko's storage) on its own, for the sound library's preview button.
   Future<void> previewSound(String path) =>

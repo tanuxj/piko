@@ -21,6 +21,8 @@ export 'video_overlay.dart';
 import 'clip_speed.dart';
 import 'grade_keys.dart';
 export 'grade_keys.dart';
+import 'clip_steady.dart';
+export 'clip_steady.dart';
 import 'speed_curve.dart';
 import 'visual_edits.dart';
 import 'transitions.dart';
@@ -299,8 +301,12 @@ class TimelineClip {
     this.qual,
     this.muted = false,
     this.compound,
+    this.steady,
   });
   final String id, assetId;
+
+  /// Stabilization (measured camera path and strength); null when off.
+  final ClipSteady? steady;
 
   /// Set when this clip is a group of clips rendered into one video.
   final CompoundSource? compound;
@@ -418,6 +424,8 @@ class TimelineClip {
     bool? muted,
     CompoundSource? compound,
     bool clearCompound = false,
+    ClipSteady? steady,
+    bool clearSteady = false,
   }) => TimelineClip(
     id: id ?? this.id,
     assetId: assetId ?? this.assetId,
@@ -441,6 +449,7 @@ class TimelineClip {
     qual: clearQual ? null : qual ?? this.qual,
     muted: muted ?? this.muted,
     compound: clearCompound ? null : compound ?? this.compound,
+    steady: clearSteady ? null : steady ?? this.steady,
   );
   Map<String, Object?> toJson() => {
     'id': id,
@@ -466,6 +475,7 @@ class TimelineClip {
     if (cutout != null) 'cutout': cutout!.toJson(),
     if (qual != null) 'qual': qual!.toJson(),
     if (compound != null) 'compound': compound!.toJson(),
+    if (steady != null) 'steady': steady!.toJson(),
   };
   factory TimelineClip.fromJson(Map<String, dynamic> json) => TimelineClip(
     id: json['id'] as String,
@@ -504,6 +514,7 @@ class TimelineClip {
     qual: ClipQualifier.fromJson(json['qual']),
     muted: json['muted'] == true,
     compound: CompoundSource.fromJson(json['compound']),
+    steady: ClipSteady.fromJson(json['steady']),
   );
 }
 
@@ -722,6 +733,7 @@ class PikoProject {
       clip.key?.validate();
       clip.cutout?.validate();
       clip.qual?.validate();
+      clip.steady?.validate();
       clip.title?.validate(asset.durationMs);
       clip.compound?.validate(assetMap);
     }

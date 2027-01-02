@@ -642,8 +642,9 @@ class EditorController extends ChangeNotifier {
       gradeKeys: mirroredGradeKeys(clip.gradeKeys, clip.sourceOutMs),
       title: title,
       removeTitle: title == null,
-      // The matte was made for the old footage.
+      // The matte and the measured shake were made for the old footage.
       clearCutout: true,
+      clearSteady: true,
     );
     _commit(
       project.copyWith(
@@ -689,6 +690,7 @@ class EditorController extends ChangeNotifier {
       removeTitle: title == null,
       clearCompound: true,
       clearCutout: true,
+      clearSteady: true,
     );
     _commit(
       project.copyWith(
@@ -1528,6 +1530,34 @@ class EditorController extends ChangeNotifier {
       jsonEncode(a.grade.toJson()) == jsonEncode(b.grade.toJson()) &&
       listEquals(a.gradeKeys, b.gradeKeys) &&
       a.anim.tracks.length == b.anim.tracks.length;
+
+  /// Why clip [clip] can't be stabilized, or null when it can.
+  String? steadyProblem(TimelineClip clip) {
+    if (project.assetFor(clip).kind != MediaKind.video) {
+      return 'Stabilize works on videos.';
+    }
+    if (clip.sourceDurationMs > ClipSteady.maxMs) {
+      return 'Stabilize works on up to ${ClipSteady.maxMs ~/ 1000} seconds of a clip. Split it first.';
+    }
+    return null;
+  }
+
+  /// Sets or removes (null) clip [id]'s stabilization, as one undo step.
+  void updateSteady(String id, ClipSteady? steady) {
+    steady?.validate();
+    final clip = project.clips.firstWhere((clip) => clip.id == id);
+    if (clip.steady == steady) return;
+    _commit(
+      project.copyWith(
+        clips: [
+          for (final c in project.clips)
+            c.id == id
+                ? c.copyWith(steady: steady, clearSteady: steady == null)
+                : c,
+        ],
+      ),
+    );
+  }
 
   /// Gives clip [id] one grade for its whole length; any keyed looks go.
   void updateGrade(String id, ClipGrade grade) {

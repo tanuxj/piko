@@ -40,6 +40,7 @@ import 'group_clips_sheet.dart';
 import 'audio_fx_panel.dart';
 import 'composite_panel.dart';
 import 'cutout_panel.dart';
+import 'steady_panel.dart';
 import 'mask_guide.dart';
 import 'track_guide.dart';
 import '../domain/motion_track.dart';
@@ -78,6 +79,7 @@ enum Tool {
   mask,
   chromaKey,
   cutout,
+  steady,
   qualifier,
   filters,
   effects,
@@ -180,6 +182,10 @@ class _EditorScreenState extends State<EditorScreen>
   /// Progress (0..1) of Remove background while it runs, and the clip or layer it is for.
   final _cutoutProgress = ValueNotifier<double?>(null);
   String? _cutoutFor;
+
+  /// Progress (0..1) of Stabilize's measuring while it runs, and the clip it is for.
+  final _steadyProgress = ValueNotifier<double?>(null);
+  String? _steadyFor;
   String? _selSoundId;
   String? _selOverlayId;
   String? _positionedId;
@@ -560,8 +566,10 @@ class _EditorScreenState extends State<EditorScreen>
     _waveforms.dispose();
     _stickerSel.dispose();
     if (_cutoutProgress.value != null) unawaited(_media.cancelMatte());
+    if (_steadyProgress.value != null) unawaited(_media.cancelStabilize());
     if (_track?.progress != null) unawaited(_media.cancelTrack());
     _cutoutProgress.dispose();
+    _steadyProgress.dispose();
     _scrubber.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _subscription?.cancel();
@@ -2107,6 +2115,62 @@ class _EditorScreenState extends State<EditorScreen>
     }
   }
 
+  /// Measures the shake of clip [clipId] and turns Stabilize on for it (keeping a chosen strength).
+  Future<void> _stabilize(String clipId) async {
+    if (_steadyProgress.value != null) {
+      showMessage(context, 'Already measuring a clip. Wait for it or cancel it.');
+      return;
+    }
+    final base = _editor.project;
+    final clip = base.clips.where((c) => c.id == clipId).firstOrNull;
+    if (clip == null) return;
+    final problem = _editor.steadyProblem(clip);
+    if (problem != null) {
+      showMessage(context, problem);
+      return;
+    }
+    _scrubber.cancel();
+    await _run(_media.pause);
+    if (!mounted) return;
+    _steadyFor = clipId;
+    _steadyProgress.value = 0;
+    final sub = _media.events.where((e) => e['type'] == 'stabilize').listen((
+      e,
+    ) {
+      if (mounted) _steadyProgress.value = (e['progress'] as num).toDouble();
+    });
+    try {
+      final made = await _media.stabilize(
+        project: base,
+        clip: clip,
+        level: clip.steady?.level ?? SteadyLevel.smooth,
+      );
+      if (!mounted) return;
+      final now = _editor.project.clips.where((c) => c.id == clipId).firstOrNull;
+      if (now == null) return;
+      _editor.updateSteady(clipId, made);
+      if (mounted) {
+        showMessage(
+          context,
+          'Steadied. It zooms in ${((made.zoom - 1) * 100).round()}% to hide the edges; choose how steady below.',
+        );
+      }
+    } on PlatformException catch (error) {
+      if (mounted && error.code != 'CANCELLED') {
+        showMessage(
+          context,
+          'Could not stabilize: ${error.message ?? error.code}',
+        );
+      }
+    } catch (error) {
+      if (mounted) showMessage(context, 'Could not stabilize: ${_plain(error)}');
+    } finally {
+      await sub.cancel();
+      if (mounted) _steadyProgress.value = null;
+      _steadyFor = null;
+    }
+  }
+
   String _plain(Object error) =>
       error is PlatformException ? (error.message ?? '$error') : '$error';
 
@@ -2407,6 +2471,7 @@ class _EditorScreenState extends State<EditorScreen>
       Tool.mask,
       Tool.chromaKey,
       Tool.cutout,
+      Tool.steady,
       Tool.qualifier,
       Tool.filters,
       Tool.effects,
@@ -4323,6 +4388,14 @@ class _EditorScreenState extends State<EditorScreen>
           selected: selected.cutout != null,
           onTap: canEdit ? () => _openTool(Tool.cutout) : null,
         ),
+      if (project.assetFor(selected).kind == MediaKind.video)
+        DockButton(
+          key: const ValueKey('dock-steady'),
+          icon: Icons.video_stable_rounded,
+          label: 'Stabilize',
+          selected: selected.steady != null,
+          onTap: canEdit ? () => _openTool(Tool.steady) : null,
+        ),
       DockButton(
         icon: Icons.graphic_eq_rounded,
         label: 'Clip audio',
@@ -4803,7 +4876,7 @@ class _EditorScreenState extends State<EditorScreen>
                 action: t.onTap,
                 group: switch (t.label) {
                   'Grade' || 'Adjust' || 'Filters' || 'Pick colour' => 'Color',
-                  'Motion' || 'Keyframes' => 'Motion',
+                  'Motion' || 'Keyframes' || 'Stabilize' => 'Motion',
                   'Mask' ||
                   'Green screen' ||
                   'Remove BG' ||
@@ -4897,6 +4970,21 @@ class _EditorScreenState extends State<EditorScreen>
           ),
         );
         reset = () => editor.updateCutout(clip!.id, null);
+      case Tool.steady:
+        title = 'Stabilize';
+        child = ValueListenableBuilder<double?>(
+          valueListenable: _steadyProgress,
+          builder: (_, p, _) => SteadyPanel(
+            steady: clip!.steady,
+            progress: _steadyFor == clip.id ? p : null,
+            stale:
+                clip.steady?.stale(clip.sourceInMs, clip.sourceOutMs) ?? false,
+            onStart: () => _stabilize(clip.id),
+            onCancel: _media.cancelStabilize,
+            onChanged: (s) => editor.updateSteady(clip.id, s),
+          ),
+        );
+        reset = () => editor.updateSteady(clip!.id, null);
       case Tool.clipAudio:
         title = 'Clip audio';
         child = ClipAudioPanel(

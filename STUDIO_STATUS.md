@@ -14,7 +14,7 @@ NEW = needs new engine work. DEVICE = needs device/codec support checks.
 | Layers: overlay tracks V2..V5 (24 layers), PiP, photos, stickers, adjustment layers | DONE | see "multi-track timeline", "Photos and image overlays", "Stickers", "adjustment layers" |
 | Audio: music/voice clips, fades, ducking, waveforms, EQ/dynamics/space/pitch, master bus, volume and pan keys, extract audio, voice changer, sound effects, noise and hum removal, stems | DONE | MP3 output: blocked (no encoder) |
 | Transitions | DONE | the first kinds plus nine GPU shader kinds (wipe, blinds, iris, clock wipe, blur, RGB split, ripple, swirl, light leak) |
-| Effects | PART | effect stack of 58 GPU shader effects with keys, filter looks, saved looks, Remove background (AI). Stabilization and motion trails: not built |
+| Effects | PART | effect stack of 58 GPU shader effects with keys, filter looks, saved looks, Remove background (AI), Stabilize. Motion trails: not built |
 | Keyframes | DONE | every clip, text, sticker, layer, mask, colour, grade amount, audio and effect property; easings, Bezier, graph editor with other curves, several keys at once, copy/paste animation; motion tracking (position, size, turn) |
 | Colour | PART | exposure/contrast/saturation/warmth (keyable) + Grade: wheels, RGB curves, HSL curves, shadows/highlights, tint, vibrance, .cube LUT import, keyed Grade amount, keyed whole looks; scopes; colour qualifier. Colour nodes and HDR/colour management: not built |
 | Text | PART | one title per clip, 33 bundled fonts + import, templates, 14 animations, keyframes, per-letter styles, curved text, text on a drawn path, tracking |
@@ -729,3 +729,40 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
   - Editing between keys starts from the nearest key's look, not the blended one on screen, so the picture can jump when the key is added.
   - The strip shows source time, so a speed curve stretches it unevenly against the timeline.
   - Not on the real phone.
+
+## Built: Stabilize (2027-01-02)
+
+- **Clip tools → Stabilize** (also in the clip dock; All tools → Motion), video clips only.
+  - Tap **Stabilize**: Piko measures how the camera moves through the clip's used part. This runs on the phone, with progress and Cancel, and takes about as long as the clip plays.
+  - Then choose **Light** (takes out jitter, keeps your moves), **Smooth** (hand-held walking and panning) or **Steady** (almost a tripod). The note says how much each zooms in to hide the moving edges.
+  - **Turn off** and Reset remove it. If the clip is later trimmed to footage that wasn't measured, an **Update** banner offers to measure again.
+  - Up to 120 s of a clip; longer clips are asked to be split first.
+- Measuring (`GlobalMotion` in `Stabilizer.kt`):
+  - Frames are read at the tracking size (640 on the long side), one every 25 ms or more.
+  - A 6×4 grid of 32 px patches is found again in the next frame: a half-size search over ±24 px, then the full picture within ±2 px and a parabola through the peak.
+  - One shift-and-turn is fitted to the patches, with outliers left out: first patches far from the median shift, then any the fit misses by more than three times the typical miss. Flat patches and weak matches are skipped; a frame with fewer than 4 good patches counts as still.
+  - The moves add up to a camera path: where the first frame's centre went (in widths, y down) and how far the picture turned.
+- Steadying (`Stabilizer.plan`, at render time, so changing the level needs no new measuring):
+  - The path is smoothed with a Gaussian-weighted straight-line fit (spread 0.25 / 0.7 / 2 s), mirrored through its end points. A steady pan or turn passes through unchanged, right to the last frame.
+  - Each frame is turned and moved from where the camera was to the smoothed path. The turn is about the point where the first frame's centre went, not the frame's centre, so a panned clip turns correctly.
+  - The picture is zoomed just enough to keep the edges hidden, at most 30%. Frames that would need more have their correction eased off, spread over ±0.5 s so it doesn't lurch.
+  - The correction is one matrix at the start of the clip's effect chain (after a Remove background matte, before crop/fit/pan and the grade), so preview and export match.
+- Data: `TimelineClip.steady` = `{level, aspect, from, to, path: [[ms, x, y, turn], …], zooms: {light, smooth, steady}}`, in source time.
+  - Split and duplicate keep it. Reverse and Replace media drop it, since it was measured on the old footage.
+- Tests:
+  - Kotlin `StabilizerTest` (14): a shift and turn between synthetic frames measured to 0.15 px / 0.05°; a moving corner of the scene doesn't pull the fit; a flat picture gives nothing; moves add up with the turn carrying the offset round; smoothing keeps a pan and drops wobble; a steady pan (uneven frame times) is kept to the ends with no zoom; zoom maths (shift, turn of a wide frame, impossible); each fix lands the camera on its smoothed path; a wild shake is held to the zoom limit and still steadied; stronger levels zoom more; interpolation; the matrix on the picture; reading saved data; 40 shaky synthetic frames measured frame by frame and steadied (jitter down more than 5×).
+  - Flutter `steady_test.dart` (9): native result → model → JSON; broken data refused; level names and limits equal to the .kt file; stale; undo steps; split keeps, reverse/replace drop; photos and long clips refused; the renderer gets it; the panel (start, progress and cancel, levels with zoom note, turn off, update).
+- Checked on the emulator, 2027-01-02 (StabilizeCheck project: a made-up busy scene, 1280×720 30 fps, 4 s, panning 160 px/s with a known jitter of up to 21 px across, 15 px up/down and 1.7° roll, in the scratchpad `stabqa/make.py`):
+  - Measuring took about 35 s for the 4 s clip and saved 120 poses. The measured path matched the made shake (the pan ended 0.506 widths left; the roll came out equal and opposite, as it should for picture content).
+  - Shake measured in the exported 1080p files with OpenCV (features + RANSAC, independent of Piko), as the path minus its 15-frame moving average:
+    - Source: 0.0089 widths across, 0.0073 up/down, 0.77° roll.
+    - Smooth: 0.00013 across, 0.00012 up/down, 0.0145° roll, so 50 to 70 times less.
+    - The pan came through at 0.00464 widths per frame. That is the source's 0.00425 times the 1.09 zoom, so it is kept exactly.
+    - No black edges: the darkest border strip averaged 87 of 255.
+  - The levels zoomed 8% / 9% / 10% on this clip.
+  - A first build smoothed the ends with one-sided weights. That dragged the pan at both ends (the export panned at 0.00365 widths a frame where 0.0051 was due, about 29% slow) and asked for 21% zoom; fixed with the mirrored straight-line fit before commit.
+- Limits:
+  - Only shift and turn are steadied, not zoom wobble or rolling-shutter wobble, and there is no per-area warp.
+  - A large moving thing covering most of the frame can be taken for camera motion.
+  - Motion tracking reads the unsteadied picture, so tracking after stabilizing can be off by the correction.
+  - Measuring is as slow as playing the clip on this emulator. Not tried on real hand-held footage or on the phone.

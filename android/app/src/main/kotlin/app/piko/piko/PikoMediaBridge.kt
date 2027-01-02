@@ -73,6 +73,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
     private val proxyCancel = java.util.concurrent.atomic.AtomicBoolean(false)
     private val matteCancel = java.util.concurrent.atomic.AtomicBoolean(false)
     private val trackCancel = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val steadyCancel = java.util.concurrent.atomic.AtomicBoolean(false)
     private val waveforms=WaveformService(activity.cacheDir)
     private var sink: EventChannel.EventSink? = null
     private var player: CompositionPlayer? = null
@@ -332,6 +333,31 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
                     }
                 }
                 "cancelTrack" -> { trackCancel.set(true); result.success(null) }
+                "cancelStabilize" -> { steadyCancel.set(true); result.success(null) }
+                "stabilize" -> {
+                    check(exportResult == null) { "Finish export before steadying a clip." }
+                    val source = ownedFile(requireNotNull(call.argument<String>("path")))
+                    val startMs = requireNotNull(call.argument<Number>("startMs")).toLong()
+                    val endMs = requireNotNull(call.argument<Number>("endMs")).toLong()
+                    steadyCancel.set(false)
+                    worker.execute {
+                        try {
+                            val found = Stabilizer.analyse(activity, source, startMs, endMs, steadyCancel) { p ->
+                                handler.post { emit(mapOf("type" to "stabilize", "progress" to p.toDouble())) }
+                            }
+                            val out = mapOf(
+                                "aspect" to found.aspect,
+                                "path" to found.path.map { listOf(it.ms, it.x, it.y, it.a) },
+                                "zooms" to found.zooms.entries.associate { it.key.id to it.value },
+                            )
+                            handler.post { if (!disposed) result.success(out) }
+                        } catch (error: MatteMaker.CancelledException) {
+                            handler.post { if (!disposed) result.error("CANCELLED", "Cancelled.", null) }
+                        } catch (error: Throwable) {
+                            handler.post { if (!disposed) result.error("STABILIZE_ERROR", error.message ?: "Steadying failed.", null) }
+                        }
+                    }
+                }
                 "trackMotion" -> {
                     check(exportResult == null) { "Finish export before tracking." }
                     val source = ownedFile(requireNotNull(call.argument<String>("path")))
@@ -709,7 +735,8 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
             val grade = ClipGrade.fromMap(clip["grade"] as? Map<String, Any?>) { ownedFile(it).path }
             val gradeKeys = GradeKeys.read(clip["gradeKeys"]) { ownedFile(it).path }
             val anim = PropTracks.fromMap(clip["anim"])
-            val videoEffects = (PikoVisuals.color(color, anim, clock) + PikoFx.look(fx) + PikoFx.grade(grade, anim, clock, gradeKeys) + Compositing.qualifier(ClipQualifier.fromMap(clip["qual"])) + PikoVisuals.transform(transform, width, height,
+            val steady = Stabilizer.read(clip["steady"])?.let { listOf(Stabilizer.effect(it, clock)) } ?: emptyList()
+            val videoEffects = (steady + PikoVisuals.color(color, anim, clock) + PikoFx.look(fx) + PikoFx.grade(grade, anim, clock, gradeKeys) + Compositing.qualifier(ClipQualifier.fromMap(clip["qual"])) + PikoVisuals.transform(transform, width, height,
                 clipStartMs, sourceIn, duration, speed, clipStartUs, anim) +
                 PikoFx.finish(fx, width, height, 1000L + index, EffectInstance.listFromJson(clip["stack"]), anim, clock)).toMutableList()
             // The matte was made from the source picture, so it goes before crop, rotation, fit and pan.
@@ -1179,6 +1206,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
         disposed = true
         matteCancel.set(true)
         trackCancel.set(true)
+        steadyCancel.set(true)
         stopSoundPreview()
         waveforms.close()
         handler.removeCallbacks(ticker)
