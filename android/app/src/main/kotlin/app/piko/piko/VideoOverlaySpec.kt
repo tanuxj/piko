@@ -15,7 +15,9 @@ data class VideoOverlaySpec(val path: String, val sourceInMs: Long, val sourceOu
     /** Keyframes in source ms: x/y are the layer's centre (-1..1), scale times its size, rotation, opacity. */
     val keys: PropTracks = PropTracks.NONE,
     /** Background removal settings as sent ("matte" is resolved by the bridge); null when off. */
-    val cutout: Map<*, *>? = null) {
+    val cutout: Map<*, *>? = null,
+    /** Motion blur, 0..1 (see [LayerBlur]); 0 leaves the placing to the compositor. */
+    val blur: Float = 0f) {
     val startUs get() = startMs * 1000
     val endUs get() = startUs + visibleUs
 
@@ -34,6 +36,16 @@ data class VideoOverlaySpec(val path: String, val sourceInMs: Long, val sourceOu
             .copy(rotation = keys.at("rotation", ms, 0f).toDouble())
     }
     fun alpha(timeUs: Long): Float = pose(timeUs).alpha.toFloat()
+
+    /** True when the layer places itself, blurred, on a canvas-sized frame (see [LayerBlur]). */
+    val blurred get() = MotionBlur.shutterUs(blur.toDouble()) > 0
+
+    /**
+     * The layer's placement at [timeUs] as a [LayerBlur] matrix. Times outside the layer are read at its first or
+     * last frame, so a shutter at either end doesn't reach for a pose the layer never shows.
+     */
+    fun matrix(timeUs: Long, aspect: Double, positioning: Boolean = false): DoubleArray =
+        LayerBlur.pose(pose(timeUs.coerceIn(startUs, maxOf(startUs, endUs - 1)), positioning), aspect)
     companion object {
         fun read(value: Any?, canvasWidth: Int, canvasHeight: Int, durationUs: Long): VideoOverlaySpec? {
             if (value == null) return null
@@ -66,7 +78,10 @@ data class VideoOverlaySpec(val path: String, val sourceInMs: Long, val sourceOu
                 (value["track"] as? Number)?.toInt()?.also { require(it in 0 until OverlayPlan.MAX_TRACKS) { "Invalid overlay track." } } ?: 0,
                 image = when (value["kind"] as? String ?: "video") { "image" -> true; "video" -> false; else -> throw IllegalArgumentException("Invalid overlay source.") },
                 keys = PropTracks.forItem(value["keys"], PropTracks.MASK_PROPS),
-                cutout = value["cutout"] as? Map<*, *>)
+                cutout = value["cutout"] as? Map<*, *>,
+                blur = ((value["blur"] as? Number)?.toDouble() ?: 0.0).also {
+                    require(it.isFinite() && it in 0.0..1.0) { "Invalid overlay blur." }
+                }.toFloat())
         }
     }
 }

@@ -15,7 +15,7 @@ NEW = needs new engine work. DEVICE = needs device/codec support checks.
 | Audio: music/voice clips, fades, ducking, waveforms, EQ/dynamics/space/pitch, master bus, volume and pan keys, extract audio, voice changer, sound effects, noise and hum removal, stems | DONE | MP3 output: blocked (no encoder) |
 | Transitions | DONE | the first kinds plus nine GPU shader kinds (wipe, blinds, iris, clock wipe, blur, RGB split, ripple, swirl, light leak) |
 | Effects | PART | effect stack of 59 GPU shader effects with keys (Motion trail among them), filter looks, saved looks, Remove background (AI), Stabilize |
-| Keyframes | DONE | every clip, text, sticker, layer, mask, colour, grade amount, audio and effect property; easings, Bezier, graph editor with other curves, several keys at once, copy/paste animation; motion tracking (position, size, turn); motion blur for main-track moves |
+| Keyframes | DONE | every clip, text, sticker, layer, mask, colour, grade amount, audio and effect property; easings, Bezier, graph editor with other curves, several keys at once, copy/paste animation; motion tracking (position, size, turn); motion blur for main-track clips and video layers |
 | Colour | PART | exposure/contrast/saturation/warmth (keyable) + Grade: wheels, RGB curves, HSL curves, shadows/highlights, tint, vibrance, .cube LUT import, keyed Grade amount, keyed whole looks; scopes; colour qualifier. Colour nodes and HDR/colour management: not built |
 | Text | PART | text items on their own row (several at once, anywhere on the timeline) plus a title per clip, 33 bundled fonts + import, templates, 14 animations, keyframes, per-letter styles, curved text, text on a drawn path, tracking |
 | Captions | DONE | manual, auto captions (offline Vosk), looks and word effects, bilingual, text to speech |
@@ -906,4 +906,26 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
   - A pushed item at 1 s with x keys −0.6→0.6 over its first 2 s exported centred at 2.0 s, at −0.49/+0.49 of half-width at 1.0/3.0 s, moving in even steps, then held.
 - Not checked: on the phone; typing with a real keyboard (adb typing dropped letters still being composed when the keyboard closed; the field is the same one clip titles use).
 - Not built for text items: motion tracking and text on a drawn path (both still work on clip text); locking the Text row; moving items when clips before them are removed (they keep their time, like stickers).
+
+## Built: Motion blur for video layers (2027-01-02)
+
+- A layer's **Keyframes** tab now ends with the **Motion blur** slider (Off to 100%), the same control clips have. It counts as moving with keyed position, scale or turn, or a slide or zoom in or out; fades and opacity keys don't. The note under the slider says which.
+  - Saved as `blur` on the layer only when on. Split, duplicate, moving tracks and Replace media keep it. Dragging a clip from V1 to a layer track, or a layer down to V1, carries the amount both ways.
+- Native:
+  - With blur off, the compositor places a layer as before.
+  - With it on, the layer places itself: `LayerBlurFx`, the last pass of its own effect chain, draws it onto a clear canvas-sized frame, averaged over the shutter like clip blur (up to 48 reads, one per 1.5 px of travel, jitter for whip moves). The compositor then lays that frame over 1:1 at the layer's opacity (`PikoOverlayCompositor.canvasSettings`).
+  - Layers carry straight alpha, so colour is averaged weighted by alpha: a smeared edge stays white, not grey.
+  - Shutter reads before the layer starts or after it ends use its first and last frames, so a slide-in doesn't smear in from a place it never shows.
+  - Shared with clip blur: `MotionBlur.curve` (inverse placement through shutter start, middle and end) and `MotionBlur.taps`. `LayerBlur.pose` builds the layer's matrix from its pose (size, clockwise turn in pixel space, centre). Reads are counted from how far the layer's own corners travel.
+- Tests:
+  - Kotlin `LayerBlurTest` (8): the matrix spans the layer's rectangle; a turn is clockwise and keeps pixel lengths on 16:9; a still layer reads once at its place; a slide spreads over a centred shutter with the expected read count; a fast spin hits the cap and jitters; `blur` payload checks; the matrix follows the pose and stays inside the layer's window; shader alpha weighting. `MotionBlurTest` (10) still passes after the refactor.
+  - Flutter `motion_blur_test.dart`, 3 more: JSON and payload only when on, undo, range checks; what counts as a move; the layer slider and its notes. `cross_track_test.dart`, 1 more: blur goes V1 → V2 → V1.
+  - Full suites: Kotlin 428 pass. Flutter 779 pass, 1 failed: a temp-folder delete race in `caption_translation_test` teardown (Windows said the folder wasn't empty). It passed when rerun with the changed files (49 pass, after the carry-over change).
+- Checked on the emulator, 2027-01-02 (LayerBlurCheck: grey 4 s clip with a white 320 px square layer, turned 30°, keyed to slide its centre from x −0.6 to +0.6 between 0.5 and 1.5 s; scratchpad `lblurqa/make.py`, `check.py`):
+  - Exported once with blur off. Then in the layer's Keyframes tab the slider read Off with the "Smears the layer" note. Set it to 100%: `project.json` saved `"blur": 1.0`, keys unchanged. Exported again.
+  - Still frames (before 0.47 s and after 1.53 s) match the blur-off export: mean difference at most 0.10 grey levels, 99.9th percentile 4. So the self-placement, turn included, lands where the compositor put the layer.
+  - Moving frames (0.73, 1.0, 1.27 s): the left edge ramps over 62.0–62.2 px against 0.8 px without blur; a 1/15 s box shutter at 1152 px/s predicts 61.4 px. The centre stays within 0.1 px and total brightness within 0.1%.
+  - The paused preview at 1.3 s showed the smeared layer.
+- Not checked: on the phone; layers with masks, green screen or cut-outs under blur (they run earlier in the same chain, so they should blur along); export time on a real GPU. On the emulator the blurred export took noticeably longer (software GL, one extra canvas-sized pass per blurred layer).
+- Not built: motion blur for text and stickers (drawn by the text layer, not a GPU pass).
 

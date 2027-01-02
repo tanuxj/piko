@@ -781,6 +781,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
             if (audioOnly && added == 0) null else builder.build()
         }.filterNotNull().toMutableList()
         val overlayRows = OverlayPlan.rows(overlays)
+        val positioningId = if (exporting) null else call.argument<String>("positioningOverlayId")
         for ((position, row) in overlayRows.withIndex()) {
             // A row of nothing but photos has no sound, and a sequence of nothing but gaps is rejected.
             if (audioOnly && row.all { it.image }) continue
@@ -799,7 +800,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
                         .setRemoveAudio(true)
                         .setEffects(Effects(emptyList(),
                             layerCutout(layer) + Compositing.effects(layer.mask, layer.key, layer.keys, layer.clock, premultiply = false) +
-                                listOf<Effect>(Presentation.createForHeight(height)))).build())
+                                listOf<Effect>(Presentation.createForHeight(height)) + layerBlur(layer, width, height, positioningId))).build())
                     cursor = layer.endUs
                     continue
                 }
@@ -814,7 +815,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
                         volumeEffects(layer.volume).audioProcessors,
                         if (audioOnly) emptyList() else
                         layerCutout(layer) + Compositing.effects(layer.mask, layer.key, layer.keys, layer.clock, premultiply = false) +
-                            listOf<Effect>(Presentation.createForHeight(height)))).build())
+                            listOf<Effect>(Presentation.createForHeight(height)) + layerBlur(layer, width, height, positioningId))).build())
                 cursor = layer.endUs
             }
             if (cursor < timing.durationUs) sequence.addGap(timing.durationUs - cursor)
@@ -877,7 +878,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
                 (if (exporting) emptyList() else listOf(MeterProcessor("master"))), if (audioOnly) emptyList() else finalEffects))
         if (audioOnly) Unit
         else if (overlayRows.isNotEmpty()) builder.setVideoCompositorSettings(PikoOverlayCompositor(overlayRows, timing, width, height,
-            if (exporting) null else call.argument<String>("positioningOverlayId")))
+            positioningId))
         else if (timing.hasDissolves || timing.hasGaps) builder.setVideoCompositorSettings(PikoTransitionCompositor(timing, width, height))
         return builder
             .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
@@ -885,6 +886,14 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
     }
 
     /** The background removal pass of an overlay layer, if it has one. */
+    /** With motion blur on, the layer's last pass places it on a canvas-sized frame (see [LayerBlur]). */
+    private fun layerBlur(layer: VideoOverlaySpec, width: Int, height: Int, positioningId: String?): List<Effect> {
+        if (!layer.blurred) return emptyList()
+        val aspect = width.toDouble() / height
+        val positioning = layer.id == positioningId
+        return listOf(LayerBlurFx({ t -> layer.matrix(t, aspect, positioning) }, MotionBlur.shutterUs(layer.blur.toDouble()), width, height))
+    }
+
     private fun layerCutout(layer: VideoOverlaySpec): List<Effect> =
         Cutout.fromMap(layer.cutout) { ownedFile(it) }?.let { listOf(MatteFx(it, layer.clock, premultiply = false)) } ?: emptyList()
 

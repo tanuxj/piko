@@ -394,6 +394,7 @@ class EditorController extends ChangeNotifier {
       volume: 1,
       mask: clip.mask,
       key: clip.key,
+      blur: clip.transform.blur,
     ).fit(aspect, sourceAspect);
     selectedId = clips[min(index, clips.length - 1)].id;
     liftedOverlayId = layer.id;
@@ -415,6 +416,7 @@ class EditorController extends ChangeNotifier {
       sourceOutMs: layer.sourceOutMs,
       mask: layer.mask,
       key: layer.key,
+      transform: ClipTransform(blur: layer.blur),
     );
     final staged = project.copyWith(
       clips: [...project.clips, clip],
@@ -527,6 +529,7 @@ class EditorController extends ChangeNotifier {
                     animation: next.animation,
                     mask: next.mask,
                     key: next.key,
+                    blur: next.blur,
                   )
                 : o,
         ],

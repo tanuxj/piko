@@ -5552,16 +5552,23 @@ class _EditorScreenState extends State<EditorScreen>
             builder: (_, ms, _) {
               final o = _editor.project.overlayById(layer.id);
               if (o == null) return const SizedBox.shrink();
-              return KeyframeEditor(
-                target: overlayKeyTarget(
-                  editor,
-                  o,
-                  ms,
-                  project.frame.width / project.frame.height,
-                  asset.width / max(1, asset.height),
-                ),
-                autoKey: _autoKey,
-                onSeek: (src) => _seekTo(o.startMs + src - o.sourceInMs),
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  KeyframeEditor(
+                    target: overlayKeyTarget(
+                      editor,
+                      o,
+                      ms,
+                      project.frame.width / project.frame.height,
+                      asset.width / max(1, asset.height),
+                    ),
+                    autoKey: _autoKey,
+                    onSeek: (src) => _seekTo(o.startMs + src - o.sourceInMs),
+                  ),
+                  const SizedBox(height: sp8),
+                  MotionBlurRow.layer(editor: editor, layer: o),
+                ],
               );
             },
           ),

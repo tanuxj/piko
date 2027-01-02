@@ -64,6 +64,18 @@ void main() {
     expect(editor.project.startOf(editor.project.clips.first.id), 0);
   });
 
+  test('motion blur goes with a clip to a layer track and back', () {
+    editor.updateTransform(
+      'clip',
+      editor.project.clips.first.transform.copyWith(blur: .7),
+    );
+    expect(editor.liftClipToOverlay('clip', 0, 0), isNull);
+    final layer = editor.project.overlays.single;
+    expect(layer.blur, .7);
+    expect(editor.dropOverlayToMain(layer.id, 0), isNull);
+    expect(editor.project.clips.any((c) => c.transform.blur == .7), isTrue);
+  });
+
   test('lifting is one undo step', () {
     editor.liftClipToOverlay('clip', 0, 0);
     editor.undo();

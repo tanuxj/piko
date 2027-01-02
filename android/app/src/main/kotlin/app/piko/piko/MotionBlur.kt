@@ -88,16 +88,32 @@ object MotionBlur {
         }
     }
 
+    /**
+     * The inverse pose across a shutter of [shutterUs] centred on [tUs], as a quadratic in u (0..1 across the
+     * shutter): a + u·(b + u·c), through the start, middle and end.
+     */
+    fun curve(pose: (Long) -> DoubleArray, tUs: Long, shutterUs: Long): Array<DoubleArray> {
+        val half = shutterUs / 2
+        val n0 = invert(pose(tUs - half))
+        val nm = invert(pose(tUs))
+        val n1 = invert(pose(tUs + half))
+        return arrayOf(
+            n0,
+            DoubleArray(9) { -3 * n0[it] + 4 * nm[it] - n1[it] },
+            DoubleArray(9) { 2 * n0[it] - 4 * nm[it] + 2 * n1[it] },
+        )
+    }
+
+    /** How many points to average for content that travels [reach] output pixels, and whether to jitter them. */
+    fun taps(reach: Double): Pair<Int, Boolean> {
+        val taps = ceil(reach / TAP_SPACING).toInt().coerceIn(1, MAX_TAPS)
+        return taps to (reach / taps > JITTER_SPACING)
+    }
+
     /** The plan for the frame at [tUs] (composition time) under a shutter of [shutterUs]. */
     fun plan(pose: (Long) -> DoubleArray, tUs: Long, shutterUs: Long, width: Int, height: Int): Plan {
-        val half = shutterUs / 2
         val mid = pose(tUs)
-        val n0 = invert(pose(tUs - half))
-        val nm = invert(mid)
-        val n1 = invert(pose(tUs + half))
-        val a = n0
-        val b = DoubleArray(9) { -3 * n0[it] + 4 * nm[it] - n1[it] }
-        val c = DoubleArray(9) { 2 * n0[it] - 4 * nm[it] + 2 * n1[it] }
+        val (a, b, c) = curve(pose, tUs, shutterUs)
         // How far the content under the frame's corners and centre travels across the shutter, in output pixels.
         val curve = Plan(a, b, c, 1, false)
         var reach = 0.0
@@ -112,8 +128,8 @@ object MotionBlur {
             }
             reach = maxOf(reach, path)
         }
-        val taps = ceil(reach / TAP_SPACING).toInt().coerceIn(1, MAX_TAPS)
-        return Plan(a, b, c, taps, reach / taps > JITTER_SPACING)
+        val (taps, jitter) = taps(reach)
+        return Plan(a, b, c, taps, jitter)
     }
 
     /** A row-major matrix as GL wants a mat3: column by column. */

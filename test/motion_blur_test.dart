@@ -9,6 +9,7 @@ import 'package:piko/media/native_media.dart';
 import 'package:piko/ui/panels.dart' show MotionBlurRow, MotionPreset;
 
 import 'project_test.dart' show fixtureProject;
+import 'video_overlay_test.dart' show overlayAsset;
 
 void main() {
   group('the model', () {
@@ -160,6 +161,145 @@ void main() {
       );
       await tester.pump();
       expect(find.textContaining('like a camera shutter'), findsOneWidget);
+    });
+  });
+
+  group('on a video layer', () {
+    late Directory dir;
+    late EditorController editor;
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('piko_layer_blur');
+      editor = EditorController(fixtureProject(), ProjectRepository(dir));
+    });
+    tearDown(() {
+      editor.dispose();
+      dir.deleteSync(recursive: true);
+    });
+
+    VideoOverlay layer() => editor.project.overlays.single;
+
+    test(
+      'travels through JSON and the renderer only when on, and is checked',
+      () {
+        final added = editor.addOverlay(overlayAsset, 1000);
+        expect(added.blur, 0);
+        expect(added.toJson().containsKey('blur'), isFalse);
+        editor.updateOverlay(added.copyWith(blur: .6));
+        expect(layer().blur, .6);
+        expect(VideoOverlay.fromJson(layer().toJson()).blur, .6);
+        final sent =
+            (NativeMedia().projectPayload(editor.project)['overlays'] as List)
+                    .single
+                as Map;
+        expect(sent['blur'], .6);
+        editor.undo();
+        expect(layer().blur, 0);
+        for (final bad in [-.1, 1.01, double.nan]) {
+          expect(
+            () => layer()
+                .copyWith(blur: bad)
+                .validate(
+                  durationMs: overlayAsset.durationMs,
+                  projectAspect: 16 / 9,
+                  sourceAspect: overlayAsset.width / overlayAsset.height,
+                ),
+            throwsFormatException,
+            reason: '$bad',
+          );
+        }
+      },
+    );
+
+    test('keys, slides and zooms count as a move; fades do not', () {
+      final l = editor.addOverlay(overlayAsset, 1000);
+      expect(l.moves, isFalse);
+      expect(
+        l
+            .copyWith(
+              animation: const OverlayAnimation(enter: OverlayEffect.fade),
+            )
+            .moves,
+        isFalse,
+      );
+      expect(
+        l
+            .copyWith(
+              animation: const OverlayAnimation(exit: OverlayEffect.slide),
+            )
+            .moves,
+        isTrue,
+      );
+      expect(
+        l
+            .copyWith(
+              animation: const OverlayAnimation(
+                enter: OverlayEffect.zoom,
+                enterMs: 0,
+              ),
+            )
+            .moves,
+        isFalse,
+      );
+      expect(
+        l
+            .copyWith(
+              keys: const ClipAnim({
+                'rotation': [Keyframe(0, 0), Keyframe(500, 90)],
+              }),
+            )
+            .moves,
+        isTrue,
+      );
+      // Opacity keys alone don't move it.
+      expect(
+        l
+            .copyWith(
+              keys: const ClipAnim({
+                'opacity': [Keyframe(0, 0), Keyframe(500, 1)],
+              }),
+            )
+            .moves,
+        isFalse,
+      );
+    });
+
+    testWidgets('the layer slider sets its amount and explains itself', (
+      tester,
+    ) async {
+      editor.addOverlay(overlayAsset, 1000);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(16),
+              child: ListenableBuilder(
+                listenable: editor,
+                builder: (_, _) =>
+                    MotionBlurRow.layer(editor: editor, layer: layer()),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Off'), findsOneWidget);
+      expect(find.textContaining('slide or zoom'), findsOneWidget);
+      final slider = find.descendant(
+        of: find.byKey(const ValueKey('motion-blur')),
+        matching: find.byType(Slider),
+      );
+      final box = tester.getRect(slider);
+      await tester.tapAt(Offset(box.right - 2, box.center.dy));
+      await tester.pump();
+      expect(layer().blur, greaterThan(.9));
+      expect(find.textContaining('Smears the layer'), findsNothing);
+      editor.updateOverlay(
+        layer().copyWith(
+          animation: const OverlayAnimation(enter: OverlayEffect.slide),
+        ),
+      );
+      await tester.pump();
+      expect(find.textContaining('Smears the layer'), findsOneWidget);
     });
   });
 }

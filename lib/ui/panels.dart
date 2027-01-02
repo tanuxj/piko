@@ -430,13 +430,28 @@ class _MotionPanelState extends State<MotionPanel> {
 
 /// Motion blur for a clip's moving pose, shared by the Keyframes and Motion panels.
 class MotionBlurRow extends StatelessWidget {
-  const MotionBlurRow({super.key, required this.editor, required this.clip});
+  const MotionBlurRow({
+    super.key,
+    required this.editor,
+    required TimelineClip this.clip,
+  }) : layer = null;
+
+  /// The same slider for a video layer (V2 and up).
+  const MotionBlurRow.layer({
+    super.key,
+    required this.editor,
+    required VideoOverlay this.layer,
+  }) : clip = null;
   final EditorController editor;
-  final TimelineClip clip;
+  final TimelineClip? clip;
+  final VideoOverlay? layer;
 
   @override
   Widget build(BuildContext context) {
-    final blur = clip.transform.blur;
+    final clip = this.clip;
+    final layer = this.layer;
+    final blur = clip?.transform.blur ?? layer!.blur;
+    final moves = clip?.poseMoves ?? layer!.moves;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -448,15 +463,21 @@ class MotionBlurRow extends StatelessWidget {
           min: 0,
           max: 1,
           display: blur == 0 ? 'Off' : '${(blur * 100).round()}%',
-          onChanged: (v) => editor.updateTransform(
-            clip.id,
-            clip.transform.copyWith(blur: (v * 100).round() / 100),
-          ),
+          onChanged: (v) {
+            final b = (v * 100).round() / 100;
+            if (clip != null) {
+              editor.updateTransform(clip.id, clip.transform.copyWith(blur: b));
+            } else {
+              editor.updateOverlay(layer!.copyWith(blur: b));
+            }
+          },
         ),
         Text(
-          clip.poseMoves
-              ? 'Smears the picture along its move, like a camera shutter.'
-              : 'Key a move (position, scale or turn) and the picture blurs along it.',
+          moves
+              ? 'Smears the ${clip != null ? 'picture' : 'layer'} along its move, like a camera shutter.'
+              : clip != null
+              ? 'Key a move (position, scale or turn) and the picture blurs along it.'
+              : 'Key a move (position, scale or turn), or pick a slide or zoom in or out, and the layer blurs along it.',
           key: const ValueKey('motion-blur-note'),
           style: const TextStyle(fontSize: 11, color: pikoMuted),
         ),

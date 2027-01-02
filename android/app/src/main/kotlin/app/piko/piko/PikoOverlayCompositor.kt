@@ -28,6 +28,8 @@ class PikoOverlayCompositor(private val rows: List<List<VideoOverlaySpec>>, priv
         val layer = rows[inputId].firstOrNull { presentationTimeUs >= it.startUs && presentationTimeUs < it.endUs }
             ?: return StaticOverlaySettings.Builder().setAlphaScale(0f).build()
         val pose = layer.pose(presentationTimeUs, layer.id == positioningId)
+        // A blurred layer has already placed itself on a canvas-sized frame: lay that over 1:1.
+        if (layer.blurred) return canvasSettings(inputId, pose.alpha.toFloat())
         val settings = StaticOverlaySettings.Builder().setAlphaScale(pose.alpha.toFloat())
             .setBackgroundFrameAnchor(pose.backgroundX.toFloat(), pose.backgroundY.toFloat())
             .setOverlayFrameAnchor(pose.anchorX.toFloat(), pose.anchorY.toFloat())
@@ -47,6 +49,23 @@ class PikoOverlayCompositor(private val rows: List<List<VideoOverlaySpec>>, priv
             override fun getScale(): Pair<Float, Float> {
                 val size = inputSizes.getOrNull(inputId) ?: Size(width, height)
                 return Pair.create((pose.width * width / size.width).toFloat(), (pose.height * height / size.height).toFloat())
+            }
+        }
+    }
+
+    /** A frame the size of the canvas, laid over it 1:1 at [alpha] (a layer that placed itself). */
+    private fun canvasSettings(inputId: Int, alpha: Float): OverlaySettings {
+        val settings = StaticOverlaySettings.Builder().setAlphaScale(alpha).build()
+        return object : OverlaySettings {
+            override fun getAlphaScale(): Float = settings.alphaScale
+            override fun getBackgroundFrameAnchor(): Pair<Float, Float> = settings.backgroundFrameAnchor
+            override fun getOverlayFrameAnchor(): Pair<Float, Float> = settings.overlayFrameAnchor
+            override fun getRotationDegrees(): Float = settings.rotationDegrees
+            override fun getHdrLuminanceMultiplier(): Float = settings.hdrLuminanceMultiplier
+            // Read after the sizes are known (see above); the frame is canvas-sized, so this is normally 1:1.
+            override fun getScale(): Pair<Float, Float> {
+                val size = inputSizes.getOrNull(inputId) ?: Size(width, height)
+                return Pair.create(width.toFloat() / size.width, height.toFloat() / size.height)
             }
         }
     }

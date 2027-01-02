@@ -25,8 +25,27 @@ class VideoOverlay {
     this.key,
     this.cutout,
     this.keys = const ClipAnim(),
+    this.blur = 0,
   });
   final OverlayAnimation animation;
+
+  /// Motion blur, 0..1, as on clips: while the layer moves (keys, or a slide or zoom in or out) each
+  /// frame is averaged over a shutter of up to 1/15 s.
+  final double blur;
+
+  /// True when the layer's place or size changes while it shows: the only time motion blur shows.
+  bool get moves =>
+      const ['x', 'y', 'scale', 'rotation'].any(keys.animated) ||
+      (animation.enterMs > 0 &&
+          const {
+            OverlayEffect.slide,
+            OverlayEffect.zoom,
+          }.contains(animation.enter)) ||
+      (animation.exitMs > 0 &&
+          const {
+            OverlayEffect.slide,
+            OverlayEffect.zoom,
+          }.contains(animation.exit));
 
   /// Keyframes for x, y (the layer's centre, -1..1 across the canvas), scale (times its width),
   /// rotation and opacity. Timed in the layer's source ms, so trims and splits keep them in place.
@@ -71,7 +90,8 @@ class VideoOverlay {
       mask == other.mask &&
       key == other.key &&
       cutout == other.cutout &&
-      keys == other.keys;
+      keys == other.keys &&
+      blur == other.blur;
   @override
   int get hashCode => Object.hash(
     id,
@@ -90,6 +110,7 @@ class VideoOverlay {
     key,
     keys.hashCode,
     cutout,
+    blur,
   );
   int get durationMs => sourceOutMs - sourceInMs;
 
@@ -129,7 +150,9 @@ class VideoOverlay {
         sourceOutMs <= sourceInMs ||
         sourceOutMs > durationMs ||
         startMs < 0 ||
-        [x, y, width, opacity, volume].any((v) => !v.isFinite) ||
+        [x, y, width, opacity, volume, blur].any((v) => !v.isFinite) ||
+        blur < 0 ||
+        blur > 1 ||
         width <= 0 ||
         x < 0 ||
         y < 0 ||
@@ -164,6 +187,7 @@ class VideoOverlay {
     ClipCutout? cutout,
     bool clearCutout = false,
     ClipAnim? keys,
+    double? blur,
   }) => VideoOverlay(
     id: id ?? this.id,
     track: track ?? this.track,
@@ -181,6 +205,7 @@ class VideoOverlay {
     key: clearKey ? null : key ?? this.key,
     cutout: clearCutout ? null : cutout ?? this.cutout,
     keys: keys ?? this.keys,
+    blur: blur ?? this.blur,
   );
   Map<String, Object?> toJson() => {
     'id': id,
@@ -199,6 +224,7 @@ class VideoOverlay {
     if (key != null) 'key': key!.toJson(),
     if (cutout != null) 'cutout': cutout!.toJson(),
     if (!keys.isEmpty) 'keys': keys.toJson(),
+    if (blur > 0) 'blur': blur,
   };
   factory VideoOverlay.fromJson(Map<String, dynamic> j) => VideoOverlay(
     id: j['id'] as String? ?? 'overlay',
@@ -217,6 +243,7 @@ class VideoOverlay {
     key: ChromaKey.fromJson(j['key']),
     cutout: ClipCutout.fromJson(j['cutout']),
     keys: ClipAnim.fromJson(j['keys']),
+    blur: (j['blur'] as num?)?.toDouble() ?? 0,
   );
 }
 
