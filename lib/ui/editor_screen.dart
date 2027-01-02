@@ -766,6 +766,17 @@ class _EditorScreenState extends State<EditorScreen>
     }
   }
 
+  /// The dock caption for the selected sound; a linked one names its clip.
+  String _soundLabel(PikoProject project) {
+    if (_selVoice) return 'Voice clip';
+    final sound = _selectedSound;
+    if (sound == null || linkedPlacement(project, sound) == null) {
+      return 'Music clip';
+    }
+    final n = project.clips.indexWhere((c) => c.id == sound.link!.clipId) + 1;
+    return 'Sound of clip $n · moves and trims with it';
+  }
+
   // ---------------------------------------------------- picking several ----
 
   void _startPicking() {
@@ -1588,7 +1599,13 @@ class _EditorScreenState extends State<EditorScreen>
     final clip = _editor.selected;
     if (clip == null) return;
     if (clip.muted) {
-      _editor.setClipMuted(clip.id, false);
+      final gone = _editor.restoreClipSound(clip.id);
+      if (gone > 0) {
+        showMessage(
+          context,
+          'The clip plays its own sound again, and the sound taken out of it was removed. Undo brings it back.',
+        );
+      }
       return;
     }
     final problem = _editor.extractAudioProblem(clip);
@@ -1620,7 +1637,7 @@ class _EditorScreenState extends State<EditorScreen>
       if (mounted) {
         showMessage(
           context,
-          'Sound moved to its own music track. Drag it to the voice lane, trim it or add effects.',
+          'Sound moved to a music track, linked to the clip: it moves, trims and splits with it. Unlink it to edit it on its own.',
         );
       }
     } catch (error) {
@@ -3415,10 +3432,16 @@ class _EditorScreenState extends State<EditorScreen>
     if (_selSoundId == null) return;
     await _run(_media.pause);
     if (!mounted) return;
+    final wasLinked = _selectedSound?.link != null;
     if (!_editor.splitSound(_selVoice, _selSoundId!, _positionMs)) {
       showMessage(
         context,
         'Place the playhead inside this audio clip, at least 0.1 s from either edge.',
+      );
+    } else if (wasLinked) {
+      showMessage(
+        context,
+        'Split. The two halves no longer follow the video clip; to cut clip and sound together, split the clip.',
       );
     }
   }
@@ -4786,7 +4809,24 @@ class _EditorScreenState extends State<EditorScreen>
           ),
         ];
       case TimelineSelection.sound when _selectedSound != null:
+        final linked =
+            !_selVoice && linkedPlacement(project, _selectedSound!) != null;
         items = [
+          if (linked)
+            DockButton(
+              key: const ValueKey('dock-unlink'),
+              icon: Icons.link_off_rounded,
+              label: 'Unlink',
+              onTap: canEdit
+                  ? () {
+                      _editor.unlinkSound(_selSoundId!);
+                      showMessage(
+                        context,
+                        'The sound moves on its own now. Undo links it again.',
+                      );
+                    }
+                  : null,
+            ),
           DockButton(
             icon: Icons.volume_up_rounded,
             label: 'Volume',
@@ -4913,7 +4953,7 @@ class _EditorScreenState extends State<EditorScreen>
       TimelineSelection.text =>
         'Text · ${selected?.title?.text.replaceAll('\n', ' ') ?? ''}',
       TimelineSelection.overlay => 'Overlay',
-      TimelineSelection.sound => _selVoice ? 'Voice clip' : 'Music clip',
+      TimelineSelection.sound => _soundLabel(project),
       _ => '',
     };
     return Container(

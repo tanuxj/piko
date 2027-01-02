@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'adjustment.dart';
 import 'audio_layout.dart';
+import 'audio_link.dart';
+export 'audio_link.dart';
 import 'track_layout.dart';
 export 'track_layout.dart';
 import 'audio_ducking.dart';
@@ -116,7 +118,11 @@ class AudioClip {
     this.anim = const ClipAnim(),
     this.fadeCurve = 'linear',
     this.track = 0,
+    this.link,
   }) : id = id ?? assetId;
+
+  /// Set on a sound taken out of a video clip: it moves, trims and splits with that clip.
+  final AudioLink? link;
 
   final String id;
   final String assetId;
@@ -159,7 +165,10 @@ class AudioClip {
     ClipAnim? anim,
     String? fadeCurve,
     int? track,
+    AudioLink? link,
+    bool clearLink = false,
   }) => AudioClip(
+    link: clearLink ? null : link ?? this.link,
     track: track ?? this.track,
     id: id ?? this.id,
     assetId: assetId,
@@ -189,6 +198,7 @@ class AudioClip {
     if (!anim.isEmpty) 'anim': anim.toJson(),
     if (fadeCurve != 'linear') 'fadeCurve': fadeCurve,
     if (track != 0) 'track': track,
+    if (link != null) 'link': link!.toJson(),
   };
 
   factory AudioClip.fromJson(Map<String, dynamic> json) => AudioClip(
@@ -211,6 +221,7 @@ class AudioClip {
         ? json['fadeCurve'] as String
         : 'linear',
     track: json['track'] as int? ?? 0,
+    link: AudioLink.fromJson(json['link']),
   );
 }
 

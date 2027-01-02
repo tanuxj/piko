@@ -226,6 +226,18 @@ class ProjectTimeline extends StatefulWidget {
 
 class _ProjectTimelineState extends State<ProjectTimeline> {
   late double _scale = widget.viewport?.value ?? widget.initialScale;
+  PikoProject? _linksOf;
+  Set<String> _linkedClips = const {};
+
+  /// Main-track clips whose sound was taken out and still follows them.
+  Set<String> get linkedClips {
+    if (!identical(_linksOf, widget.project)) {
+      _linksOf = widget.project;
+      _linkedClips = clipsWithLinkedSound(widget.project);
+    }
+    return _linkedClips;
+  }
+
   AudioEditDraft? _draft;
   bool? _dragVoice;
   String? _dragId;
@@ -1441,6 +1453,17 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
                 color: Colors.white70,
               ),
             ),
+          if (linkedClips.contains(clip.id))
+            Positioned(
+              right: asset.kind == MediaKind.image ? 18 : 3,
+              top: 3,
+              child: Icon(
+                Icons.link_rounded,
+                key: ValueKey('clip-link-${clip.id}'),
+                size: 12,
+                color: Colors.white70,
+              ),
+            ),
           if (picking)
             Positioned(
               left: 3,
@@ -2005,6 +2028,9 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
   }
 
   Widget _soundTile(bool voice, AudioClip original) {
+    // A sound that follows its video clip is moved and trimmed through the clip, not by itself.
+    final linked = !voice && linkedPlacement(widget.project, original) != null;
+    final free = widget.enabled && !linked;
     final active = _dragVoice == voice && _dragId == original.id;
     final clip = active ? _draft?.clip ?? original : original;
     final asset = widget.project.soundAsset(clip);
@@ -2044,6 +2070,7 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final handles =
+              !linked &&
               widget.onTrimAudio != null &&
               (selected || active) &&
               (constraints.maxWidth >= 56 ||
@@ -2054,13 +2081,13 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
             onTap: widget.enabled
                 ? () => widget.onSelectSound(voice, clip.id)
                 : null,
-            onHorizontalDragStart: widget.enabled
+            onHorizontalDragStart: free
                 ? (d) {
                     _liftGlobal = d.globalPosition;
                     _begin(voice, original, AudioDrag.move);
                   }
                 : null,
-            onHorizontalDragUpdate: widget.enabled
+            onHorizontalDragUpdate: free
                 ? (e) {
                     _liftGlobal = e.globalPosition;
                     _edgeTimer ??= Timer.periodic(
@@ -2070,10 +2097,10 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
                     _update(e.delta.dx);
                   }
                 : null,
-            onHorizontalDragEnd: widget.enabled ? (_) => _finish() : null,
+            onHorizontalDragEnd: free ? (_) => _finish() : null,
             onHorizontalDragCancel: () => setState(_clearDrag),
             onVerticalDragStart:
-                widget.enabled && selected && widget.onMoveSoundTo != null
+                free && selected && widget.onMoveSoundTo != null
                 ? (_) => _liftBegin(
                     overlay: false,
                     voice: voice,
@@ -2093,7 +2120,7 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
             onVerticalDragCancel: () {
               if (_lift?.longPress == false) _liftCancel();
             },
-            onLongPressStart: widget.enabled && widget.onMoveSoundTo != null
+            onLongPressStart: free && widget.onMoveSoundTo != null
                 ? (_) => _liftBegin(
                     overlay: false,
                     voice: voice,
@@ -2130,7 +2157,8 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
                         horizontal: handles ? 12 : 3,
                       ),
                       child: Semantics(
-                        label: '${voice ? 'Voice' : 'Music'} clip ${index + 1}',
+                        label:
+                            '${voice ? 'Voice' : 'Music'} clip ${index + 1}${linked ? ', linked to its video clip' : ''}',
                         child: AudioWaveform(
                           entry: widget.waveforms[asset.id],
                           sourceInMs: clip.sourceInMs,
@@ -2163,6 +2191,17 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
                       _soundHandle(voice, original, AudioDrag.start, index),
                       _soundHandle(voice, original, AudioDrag.end, index),
                     ],
+                    if (linked)
+                      Positioned(
+                        left: 4,
+                        top: 2,
+                        child: Icon(
+                          Icons.link_rounded,
+                          key: ValueKey('sound-link-${clip.id}'),
+                          size: 12,
+                          color: Colors.white,
+                        ),
+                      ),
                   ],
                 ),
               ),

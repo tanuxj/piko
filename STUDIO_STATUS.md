@@ -10,7 +10,7 @@ NEW = needs new engine work. DEVICE = needs device/codec support checks.
 
 | Area | Status | Notes (refreshed 2027-01-02; the dated sections below have the detail) |
 |---|---|---|
-| Main track: trim/split/reorder/delete, undo/redo, autosave, slip/roll/slide, markers, group clips, reverse, replace media, freeze frame, picking several clips at once | DONE | linked audio/video, track lock: not built |
+| Main track: trim/split/reorder/delete, undo/redo, autosave, slip/roll/slide, markers, group clips, reverse, replace media, freeze frame, picking several clips at once, linked audio/video | DONE | track lock: not built |
 | Layers: overlay tracks V2..V5 (24 layers), PiP, photos, stickers, adjustment layers | DONE | see "multi-track timeline", "Photos and image overlays", "Stickers", "adjustment layers" |
 | Audio: music/voice clips, fades, ducking, waveforms, EQ/dynamics/space/pitch, master bus, volume and pan keys, extract audio, voice changer, sound effects, noise and hum removal, stems | DONE | MP3 output: blocked (no encoder) |
 | Transitions | DONE | the first kinds plus nine GPU shader kinds (wipe, blinds, iris, clock wipe, blur, RGB split, ripple, swirl, light leak) |
@@ -820,3 +820,23 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
   - Delete of the group plus clip 1 left 3 clips, and one Undo brought both back.
 - Not checked on the emulator: Mute (unit-tested), and picking on the phone. Only main-track clips can be picked; text, stickers, layers and sounds are one at a time, and picked clips can't be moved together.
 
+## Built: Linked audio/video (2027-01-02)
+
+- **Extract audio** now links the new sound to its clip (`AudioClip.link`: the clip id and the footage it was taken from; written only when set, so older projects load unchanged). Both tiles show a small chain icon.
+- A linked sound follows its clip through every edit, as part of the same undo step:
+  - **Move** (drag, reorder, gaps), **trim** either edge, ripple from clips before it: the sound takes the clip's footage range and start.
+  - **Split** or **duplicate** the clip: each new piece of the same footage gets its own linked copy of the sound. Split halves stay on one row. (A freeze frame is a still, so it gets no sound; the part after it keeps its own.)
+  - **Delete** the clip (one or several picked): its linked sound goes too.
+  - When its row is taken at the new place, the sound moves to a free music row.
+  - While the clip plays at another speed or on a speed curve, the link rests: the sound stays where it is until the clip plays at 1× again. Reverse swaps in new footage, so the link rests there too (Undo wakes it).
+- On the sound itself: no drag, no trim handles, no long-press move; the panel reads "Sound of clip N · moves and trims with it". **Unlink** (first in the sound dock) makes it a normal music clip; Undo links it again. Splitting the sound gives two free halves (a message says so); a duplicate of it is free too.
+- **Restore sound** on the clip unmutes it and removes the sound taken out of it, in one step (it only cleared the mute before, leaving the copy playing too).
+- Code: `lib/domain/audio_link.dart` (`AudioLink`, `linkedPlacement`, `clipsWithLinkedSound`, `followLinks`, run at the start of `EditorController._commit`), `EditorController.unlinkSound / restoreClipSound`, link icons and locked sound tiles in `timeline.dart`.
+- Tests: Flutter `audio_link_test.dart` (10): JSON; follows trims, ripples, moves and undo; split keeps a sound per half on one row; duplicate copies it and delete removes it; rests while retimed; Unlink; Restore sound in one step; sound split and duplicate are free; a taken row moves the sound to a free one; timeline icons and no trim handles while linked.
+- Checked on the emulator, 2027-01-02 (LinkCheck: an 8 s clip in four 2 s colour blocks, each with its own tone, 300/500/700/900 Hz, cut into two 4 s clips; scratchpad `linkqa/make.py`, `check.py`, `edges.py`):
+  - Extract audio on clip 1: link icons on both tiles. Split at 2.2 s gave two linked sounds on one row.
+  - Dragging the red half to the end, then trimming 0.6 s off the green half's start: both sounds took their clips' new footage and places in `project.json`.
+  - The export (9.6 s, with a 2.2 s gap) was checked every 50 ms. The tone heard matched the colour on screen everywhere except the three windows straddling a cut. At each cut the tone changes within one frame of the picture (−5 to +27 ms), the same as inside the clip's own, unlinked sound.
+  - Dragging the linked sound did nothing. After Unlink the icons went, the handles came back and the drag moved it.
+  - Restore sound on the red clip unmuted it and removed its sound; one Undo brought both back.
+- Not checked: on the phone; voice-lane sounds are never linked (Extract audio always lands on music).

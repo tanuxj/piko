@@ -117,6 +117,7 @@ class EditorController extends ChangeNotifier {
   }
 
   void _commit(PikoProject next) {
+    next = followLinks(project, next);
     if (_txBase != null) {
       project = next;
       _repairSelection();
@@ -562,6 +563,7 @@ class EditorController extends ChangeNotifier {
       track: slot.track,
       volume: project.originalAudioVolume.clamp(.05, 1).toDouble(),
       afx: clip.afx,
+      link: AudioLink(clip.id, clip.assetId),
     );
     _commit(
       project.copyWith(
@@ -978,12 +980,18 @@ class EditorController extends ChangeNotifier {
           if (c.id != id)
             c
           else ...[
-            c.copyWith(sourceOutMs: source, envelope: envelope),
+            // A linked sound would snap back over both halves, so the halves go their own way.
+            c.copyWith(
+              sourceOutMs: source,
+              envelope: envelope,
+              clearLink: true,
+            ),
             c.copyWith(
               id: newId(),
               sourceInMs: source,
               startMs: positionMs,
               envelope: envelope,
+              clearLink: true,
             ),
           ],
       ]),
@@ -2380,10 +2388,63 @@ class EditorController extends ChangeNotifier {
   void removeSelected() {
     if (selected == null) return;
     _commit(
-      project.copyWith(
-        clips: project.clips.where((clip) => clip.id != selectedId).toList(),
+      _withoutLinkedSounds(
+        project.copyWith(
+          clips: project.clips.where((clip) => clip.id != selectedId).toList(),
+        ),
+        {selectedId!},
       ),
     );
+  }
+
+  /// [p] without the sounds linked to the deleted clips [ids].
+  PikoProject _withoutLinkedSounds(PikoProject p, Set<String> ids) =>
+      p.audioClips.any((s) => ids.contains(s.link?.clipId))
+      ? p.copyWith(
+          audioClips: [
+            for (final s in p.audioClips)
+              if (!ids.contains(s.link?.clipId)) s,
+          ],
+        )
+      : p;
+
+  /// Lets a linked sound go its own way (one undo step).
+  void unlinkSound(String id) {
+    final sound = project.audioClips.where((s) => s.id == id).firstOrNull;
+    if (sound?.link == null) return;
+    _commit(
+      project.copyWith(
+        audioClips: [
+          for (final s in project.audioClips)
+            s.id == id ? s.copyWith(clearLink: true) : s,
+        ],
+      ),
+    );
+  }
+
+  /// Gives a muted clip its own sound back and removes the sounds taken out of it (one undo step), so
+  /// the sound is not heard twice. Returns how many sounds went.
+  int restoreClipSound(String clipId) {
+    final clip = project.clips.firstWhere((c) => c.id == clipId);
+    final linked = [
+      for (final s in project.audioClips)
+        if (s.link?.clipId == clipId && linkedPlacement(project, s) != null)
+          s.id,
+    ];
+    if (!clip.muted && linked.isEmpty) return 0;
+    _commit(
+      project.copyWith(
+        clips: [
+          for (final c in project.clips)
+            c.id == clipId ? c.copyWith(muted: false) : c,
+        ],
+        audioClips: [
+          for (final s in project.audioClips)
+            if (!linked.contains(s.id)) s,
+        ],
+      ),
+    );
+    return linked.length;
   }
 
   // ------------------------------------------------ several clips at once ----
@@ -2407,7 +2468,7 @@ class EditorController extends ChangeNotifier {
       final first = project.clips.indexWhere((c) => set.contains(c.id));
       selectedId = kept.isEmpty ? null : kept[min(first, kept.length - 1)].id;
     }
-    _commit(project.copyWith(clips: kept));
+    _commit(_withoutLinkedSounds(project.copyWith(clips: kept), set));
     return gone;
   }
 
@@ -2554,6 +2615,7 @@ class EditorController extends ChangeNotifier {
       id: newId(),
       startMs: slot.start,
       track: slot.track,
+      clearLink: true,
     );
     _commit(_withSounds(voice, [...project.sounds(voice), copy]));
   }
