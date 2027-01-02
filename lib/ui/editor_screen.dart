@@ -868,6 +868,17 @@ class _EditorScreenState extends State<EditorScreen>
           'Copied ${clips(copies.length)} after the last one picked. The copies are picked now.',
         );
       },
+      onMove: () async {
+        await _run(_media.pause);
+        if (!mounted) return;
+        final moved = _editor.moveClips(_pickedIds, _positionMs);
+        showMessage(
+          context,
+          moved
+              ? 'Moved ${clips(ids.length)} to the cut nearest the playhead, in the same order.'
+              : 'They are already there. Put the playhead on another cut, then tap Move here.',
+        );
+      },
       onSpeed: () async {
         final photos = picked.length - videos.length;
         final speed = await showPickSpeed(context, photos: photos);

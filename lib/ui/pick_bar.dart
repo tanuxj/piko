@@ -19,6 +19,7 @@ class PickBar extends StatelessWidget {
     required this.onDone,
     required this.onDelete,
     required this.onDuplicate,
+    required this.onMove,
     required this.onMute,
     required this.onSpeed,
     required this.onMatchLook,
@@ -35,6 +36,9 @@ class PickBar extends StatelessWidget {
   final bool canGroup;
   final bool enabled;
   final VoidCallback onAll, onDone, onDelete, onDuplicate, onMute, onSpeed;
+
+  /// Moves the picked clips together to the cut nearest the playhead.
+  final VoidCallback onMove;
   final VoidCallback onMatchLook, onGroup;
 
   @override
@@ -46,6 +50,12 @@ class PickBar extends StatelessWidget {
         icon: Icons.copy_rounded,
         label: 'Duplicate',
         onTap: any ? onDuplicate : null,
+      ),
+      DockButton(
+        key: const ValueKey('pick-move'),
+        icon: Icons.low_priority_rounded,
+        label: 'Move here',
+        onTap: any && count < total ? onMove : null,
       ),
       DockButton(
         key: const ValueKey('pick-speed'),

@@ -2514,6 +2514,46 @@ class EditorController extends ChangeNotifier {
     return gone;
   }
 
+  /// Moves the clips [ids], in timeline order, as one block to the cut nearest [atMs] (the start of a
+  /// clip or the end). Inside the block there are no gaps; joins between picked neighbours stay, other
+  /// joins of the moved clips go. Returns false when the clips are already there.
+  bool moveClips(Iterable<String> ids, int atMs) {
+    final order = inTimelineOrder(ids);
+    if (order.isEmpty || order.length == project.clips.length) return false;
+    final picked = order.toSet();
+    final starts = project.timeline.startsMs;
+    final cuts = [...starts, project.durationMs];
+    var nearest = 0;
+    for (var k = 1; k < cuts.length; k++) {
+      if ((cuts[k] - atMs).abs() < (cuts[nearest] - atMs).abs()) nearest = k;
+    }
+    final before = [
+      for (var k = 0; k < nearest; k++)
+        if (!picked.contains(project.clips[k].id)) k,
+    ].length;
+    final rest = [
+      for (final c in project.clips)
+        if (!picked.contains(c.id)) c,
+    ];
+    final block = [
+      for (final c in project.clips)
+        if (picked.contains(c.id))
+          c.gapBeforeMs == 0 ? c : c.copyWith(gapBeforeMs: 0),
+    ];
+    final clips = [...rest]..insertAll(before, block);
+    final same = [
+      for (var k = 0; k < clips.length; k++) clips[k].id == project.clips[k].id,
+    ].every((v) => v);
+    if (same &&
+        block.every(
+          (c) => identical(c, project.clips.firstWhere((o) => o.id == c.id)),
+        )) {
+      return false;
+    }
+    _commit(project.copyWith(clips: clips));
+    return true;
+  }
+
   /// Puts copies of the clips in [ids], in timeline order, straight after the last of them, as one undo
   /// step. Transitions between neighbours in the set are copied too. Returns the copies' ids.
   List<String> duplicateClips(Iterable<String> ids) {

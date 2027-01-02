@@ -818,7 +818,7 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
   - Match look gave clip 3 Mono, the vignette and +0.2 exposure in `project.json`. Speed 2× made both 1.0 s (project 8 → 6 s).
   - Duplicate put copies of clips 1 and 3 after clip 3, picked. Group on those two neighbours made one 2.0 s group, after the quality fix above. Before it, the render failed with the encoder message.
   - Delete of the group plus clip 1 left 3 clips, and one Undo brought both back.
-- Not checked on the emulator: Mute (unit-tested), and picking on the phone. Only main-track clips can be picked; text, stickers, layers and sounds are one at a time, and picked clips can't be moved together.
+- Not checked on the emulator: Mute (unit-tested), and picking on the phone. Only main-track clips can be picked; text, stickers, layers and sounds are one at a time. (Moving picked clips together came later: see "Moving picked clips together".)
 
 ## Built: Linked audio/video (2027-01-02)
 
@@ -866,3 +866,15 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
 - Checked on the emulator, 2027-01-02 (TrailCheck: a white square gliding 9 px a frame over black, above a still grey bar; scratchpad `trailqa/make.py`, `check.py`). Motion trail at Length 100, Glow 50; `project.json` saved `{"id":"trail","a":1.0,"b":0.5}`. The preview showed the streak behind the square while playing.
   - The export: once the square has passed a point, that point keeps 0.94–0.95 of its value each frame (237 → 224 → 212 …, the 0.95 fade minus one level). The grey bar stayed at exactly 125 in all 120 frames, black stayed 0, and the first frame had no trail. On the last frame the trail is 0 everywhere the square passed more than about 50 frames earlier.
 - Not checked: on the phone; Glow at 0 or 100 (the measured decay is the same in both modes behind a moving bright object, by design). In the preview, a trail builds up only while playing: scrubbing to a frame shows it without the frames before.
+
+## Built: Moving picked clips together (2027-01-02)
+
+- **Move here** in the pick bar (second button) moves every picked clip, in timeline order, as one block to the cut nearest the playhead: the start of a clip, or the end of the project. One undo step; the clips stay picked.
+  - Inside the block there are no gaps: a gap before a picked clip closes. Clips left behind keep their gaps.
+  - Joins between picked neighbours stay; a join a moved clip leaves behind goes (as with any reorder).
+  - Linked sounds go with their clips; other sounds stay where they are.
+  - Off when every clip is picked. When the block is already at that cut, the message says to put the playhead on another cut.
+- Code: `EditorController.moveClips(ids, atMs)`, `PickBar.onMove` (key `pick-move`).
+- Tests: Flutter `pick_clips_test.dart` now 11: to the end with their dissolve, to the start with the gap closed inside the block, to a middle cut dropping the join left behind, and the no-change cases; the bar test covers the new button (off with nothing or everything picked).
+- Checked on the emulator, 2027-01-02 (LinkCheck: green clip after a 2.2 s gap, the blue/yellow clip, then the red clip with its linked sound at 7.377 s). Picked green and red, put the playhead near the end, tapped Move here: the order became blue/yellow, green, red, and the gap was gone (project 9.6 → 7.4 s). The red clip's linked sound moved to 5.185 s, its clip's new start, while the unlinked sound stayed at 3.771 s. One Undo restored order, gap and sound.
+- Not checked: on the phone. Clips still can't be dragged as a group with a finger; Move here is the way to move several.

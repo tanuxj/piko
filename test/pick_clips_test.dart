@@ -77,6 +77,42 @@ void main() {
       editor.project.clips.firstWhere((c) => c.id == id);
 
   group('the editor', () {
+    test(
+      'moves the picks as one block to the nearest cut, in one undo step',
+      () {
+        // Near the end: a and b go last, still joined by their dissolve.
+        expect(editor.moveClips({'b', 'a'}, 10900), isTrue);
+        expect(ids(), ['c', 'p', 'd', 'a', 'b']);
+        expect(editor.project.transitions.single.fromClipId, 'a');
+        expect(
+          clip('d').gapBeforeMs,
+          500,
+          reason: 'clips left behind keep gaps',
+        );
+        editor.undo();
+        expect(ids(), ['a', 'b', 'c', 'p', 'd']);
+
+        // Near the start: the block closes up, and d's gap goes inside it.
+        expect(editor.moveClips({'d', 'c'}, 300), isTrue);
+        expect(ids(), ['c', 'd', 'a', 'b', 'p']);
+        expect(clip('d').gapBeforeMs, 0);
+        expect(editor.project.transitions.single.toClipId, 'b');
+        editor.undo();
+
+        // To the cut before p (5.6 s): a leaves b, so their dissolve goes.
+        expect(editor.moveClips({'a'}, 5500), isTrue);
+        expect(ids(), ['b', 'c', 'a', 'p', 'd']);
+        expect(editor.project.transitions, isEmpty);
+        editor.undo();
+
+        // Already there, all clips, or nothing picked: no change.
+        expect(editor.moveClips({'b'}, 1600), isFalse);
+        expect(editor.moveClips(ids(), 0), isFalse);
+        expect(editor.moveClips(const [], 0), isFalse);
+        expect(ids(), ['a', 'b', 'c', 'p', 'd']);
+      },
+    );
+
     test('orders picks as on the timeline and ignores unknown ids', () {
       expect(editor.inTimelineOrder({'d', 'a', 'zz', 'c'}), ['a', 'c', 'd']);
     });
@@ -246,6 +282,7 @@ void main() {
                   onDone: () => calls.add('done'),
                   onDelete: () => calls.add('delete'),
                   onDuplicate: () => calls.add('duplicate'),
+                  onMove: () => calls.add('move'),
                   onMute: () => calls.add('mute'),
                   onSpeed: () => calls.add('speed'),
                   onMatchLook: () => calls.add('look'),
@@ -258,6 +295,7 @@ void main() {
       expect(find.text('Tap clips to pick them'), findsOneWidget);
       for (final k in [
         'duplicate',
+        'move',
         'speed',
         'mute',
         'look',
@@ -282,13 +320,23 @@ void main() {
       calls.clear();
       await tester.pumpWidget(bar(3, group: true, muted: true));
       expect(find.byIcon(Icons.volume_up_rounded), findsOneWidget);
-      for (final k in ['look', 'group', 'all', 'done']) {
+      for (final k in ['move', 'look', 'all', 'done']) {
         await tester.tap(find.byKey(ValueKey('pick-$k')));
       }
       await tester.drag(find.byType(ListView), const Offset(-400, 0));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('pick-group')));
       await tester.tap(find.byKey(const ValueKey('pick-delete')));
-      expect(calls, ['look', 'group', 'all', 'done', 'delete']);
+      expect(calls, ['move', 'look', 'all', 'done', 'group', 'delete']);
+
+      // With every clip picked there is nowhere to move them.
+      calls.clear();
+      await tester.pumpWidget(bar(5));
+      await tester.tap(
+        find.byKey(const ValueKey('pick-move')),
+        warnIfMissed: false,
+      );
+      expect(calls, isEmpty);
     });
 
     testWidgets('speed is asked once for all picks', (tester) async {
