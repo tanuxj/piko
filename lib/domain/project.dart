@@ -4,6 +4,8 @@ import 'adjustment.dart';
 import 'audio_layout.dart';
 import 'audio_link.dart';
 export 'audio_link.dart';
+import 'track_lock.dart';
+export 'track_lock.dart';
 import 'track_layout.dart';
 export 'track_layout.dart';
 import 'audio_ducking.dart';
@@ -559,7 +561,9 @@ class PikoProject {
     List<TimelineMarker> markers = const [],
     List<AdjustmentLayer> adjustments = const [],
     List<Sticker> stickers = const [],
+    Set<String> lockedTracks = const {},
   }) : captions = captions ?? CaptionTrack(),
+       lockedTracks = Set.unmodifiable(lockedTracks),
        adjustments = List.unmodifiable(adjustments),
        stickers = List.unmodifiable(stickers),
        markers = List.unmodifiable(Markers.sorted(markers)),
@@ -593,6 +597,9 @@ class PikoProject {
   /// Time-ranged looks that sit over every clip (and the overlay), under titles and the logo.
   final List<AdjustmentLayer> adjustments;
   final List<Sticker> stickers;
+
+  /// Timeline rows the user locked ([TrackLock] keys). Not part of the render.
+  final Set<String> lockedTracks;
   final DateTime createdAt;
   final DateTime updatedAt;
   final List<MediaAsset> assets;
@@ -868,6 +875,7 @@ class PikoProject {
     List<TimelineMarker>? markers,
     List<AdjustmentLayer>? adjustments,
     List<Sticker>? stickers,
+    Set<String>? lockedTracks,
   }) => PikoProject(
     id: id,
     name: name ?? this.name,
@@ -908,6 +916,7 @@ class PikoProject {
     markers: markers ?? this.markers,
     adjustments: adjustments ?? this.adjustments,
     stickers: stickers ?? this.stickers,
+    lockedTracks: lockedTracks ?? this.lockedTracks,
   );
 
   Map<String, Object?> toJson() => {
@@ -933,6 +942,7 @@ class PikoProject {
       'adjustments': adjustments.map((a) => a.toJson()).toList(),
     if (stickers.isNotEmpty)
       'stickers': stickers.map((s) => s.toJson()).toList(),
+    if (lockedTracks.isNotEmpty) 'lockedTracks': [...lockedTracks]..sort(),
   };
 
   factory PikoProject.fromJson(Map<String, dynamic> json) {
@@ -1024,6 +1034,10 @@ class PikoProject {
                   ),
                 )
                 .toList(),
+      lockedTracks: {
+        for (final k in json['lockedTracks'] as List? ?? const [])
+          if (k is String && TrackLock.valid(k)) k,
+      },
       stickers: json['stickers'] == null
           ? const []
           : (json['stickers'] as List)

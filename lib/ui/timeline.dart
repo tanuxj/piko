@@ -58,6 +58,17 @@ class _Row {
   /// keeps its widgets when an empty "new track" row appears beside it.
   String get key =>
       '${kind.name}-${voice ? 'v' : 'm'}-$track${ghost ? '-new' : ''}';
+
+  /// The [TrackLock] key of this row, or null for rows that can't be locked (text, stickers, a
+  /// "new track" ghost).
+  String? get lockKey => ghost
+      ? null
+      : switch (kind) {
+          _RowKind.video => TrackLock.video,
+          _RowKind.overlay => TrackLock.overlay(track),
+          _RowKind.sound => TrackLock.sound(voice, track),
+          _ => null,
+        };
 }
 
 /// A clip held down and carried to another time or track.
@@ -134,8 +145,16 @@ class ProjectTimeline extends StatefulWidget {
     this.selectedStickerId,
     this.onStickerDrag,
     this.picked,
+    this.onToggleLock,
+    this.onLockedTap,
   });
   final TimelineViewportController? viewport;
+
+  /// A tap on a row's label (V1, V2, A1…) locks or unlocks that row ([TrackLock] key).
+  final ValueChanged<String>? onToggleLock;
+
+  /// A tap on a locked row, with the row's label: nothing on it reacts.
+  final ValueChanged<String>? onLockedTap;
 
   /// Main-track clips ticked while several are being picked; null when not picking. While picking,
   /// a tap on a clip reports it through [onSelectClip] and clips can't be dragged.
@@ -397,6 +416,9 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
     }
   }
 
+  bool _locked(_Row r) =>
+      r.lockKey != null && widget.project.lockedTracks.contains(r.lockKey);
+
   static int _trackCount(Iterable<int> tracks) =>
       tracks.isEmpty ? 0 : tracks.reduce(max) + 1;
 
@@ -541,7 +563,7 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
       final eligible = l.mainVideo || l.overlay
           ? r.kind == _RowKind.video || r.kind == _RowKind.overlay
           : r.kind == _RowKind.sound;
-      if (!eligible) continue;
+      if (!eligible || _locked(r)) continue;
       // Pulling a main clip clearly upward means "put it on a layer", so V1
       // stops being a candidate and the nearest layer (or new track) wins.
       if (l.mainVideo && r.kind == _RowKind.video && l.dy + scrolled < -36) {
@@ -965,39 +987,72 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
     final trackHeight = rows.fold<double>(0, (sum, r) => sum + r.height);
     final pinching = _pointers.length >= 2;
 
-    Widget gutterCell(_Row r) => SizedBox(
-      height: r.height,
-      width: _gutter,
-      child: Tooltip(
-        message: r.ghost
-            ? 'Drop here for a new ${r.tooltip} track'
-            : '${r.tooltip} ${r.label}'.trim(),
-        child: Center(
-          child: r.ghost
-              ? const Icon(Icons.add_rounded, size: 14, color: pikoLime)
-              : r.kind == _RowKind.text
-              ? const Icon(Icons.title_rounded, size: 15, color: pikoFaint)
-              : r.kind == _RowKind.sticker
-              ? const Icon(
-                  Icons.emoji_emotions_outlined,
-                  size: 15,
-                  color: pikoFaint,
-                )
-              : Text(
-                  r.label,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    color: r.kind == _RowKind.sound
-                        ? (r.voice ? pikoVoiceTrack : pikoMusicTrack)
-                        : r.kind == _RowKind.overlay
-                        ? pikoOverlayTrack
-                        : pikoFaint,
+    Widget gutterCell(_Row r) {
+      final key = r.lockKey;
+      final locked = _locked(r);
+      final cell = SizedBox(
+        height: r.height,
+        width: _gutter,
+        child: Tooltip(
+          message: r.ghost
+              ? 'Drop here for a new ${r.tooltip} track'
+              : key == null
+              ? '${r.tooltip} ${r.label}'.trim()
+              : '${r.tooltip} ${r.label} · tap to ${locked ? 'unlock' : 'lock'}',
+          child: Center(
+            child: r.ghost
+                ? const Icon(Icons.add_rounded, size: 14, color: pikoLime)
+                : r.kind == _RowKind.text
+                ? const Icon(Icons.title_rounded, size: 15, color: pikoFaint)
+                : r.kind == _RowKind.sticker
+                ? const Icon(
+                    Icons.emoji_emotions_outlined,
+                    size: 15,
+                    color: pikoFaint,
+                  )
+                : Text(
+                    r.label,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: r.kind == _RowKind.sound
+                          ? (r.voice ? pikoVoiceTrack : pikoMusicTrack)
+                          : r.kind == _RowKind.overlay
+                          ? pikoOverlayTrack
+                          : pikoFaint,
+                    ),
+                  ),
+          ),
+        ),
+      );
+      if (key == null || widget.onToggleLock == null) return cell;
+      return Semantics(
+        button: true,
+        label: '${r.label} ${locked ? 'locked' : 'unlocked'}',
+        child: GestureDetector(
+          key: ValueKey('gutter-$key'),
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.enabled ? () => widget.onToggleLock!(key) : null,
+          child: Stack(
+            children: [
+              cell,
+              if (locked)
+                Positioned(
+                  bottom: 2,
+                  left: 0,
+                  right: 0,
+                  child: Icon(
+                    Icons.lock_rounded,
+                    key: ValueKey('lock-$key'),
+                    size: 11,
+                    color: pikoLime,
                   ),
                 ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    }
 
     return Listener(
       onPointerDown: _down,
@@ -1127,7 +1182,8 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
                                           for (final r in rows)
                                             KeyedSubtree(
                                               key: ValueKey(r.key),
-                                              child: switch (r.kind) {
+                                              child: _lockCover(r, switch (r
+                                                  .kind) {
                                                 _RowKind.overlay => _overlayRow(
                                                   project,
                                                   r,
@@ -1155,7 +1211,7 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
                                                   width,
                                                   r,
                                                 ),
-                                              },
+                                              }),
                                             ),
                                         ],
                                       ),
@@ -1203,6 +1259,25 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
           );
         },
       ),
+    );
+  }
+
+  /// [row] as it is, or under a hatched cover when it is locked: a tap on it names the row, and
+  /// nothing on it can be picked, dragged or trimmed. Scrolling still works through it.
+  Widget _lockCover(_Row r, Widget row) {
+    if (!_locked(r)) return row;
+    return Stack(
+      children: [
+        row,
+        Positioned.fill(
+          child: GestureDetector(
+            key: ValueKey('locked-${r.lockKey}'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => widget.onLockedTap?.call(r.label),
+            child: const CustomPaint(painter: _LockHatch()),
+          ),
+        ),
+      ],
     );
   }
 
@@ -2404,3 +2479,28 @@ class _RulerPainter extends CustomPainter {
 /// it at tile size so many clips do not each hold a full-size bitmap.
 ImageProvider _thumbImage(String path) =>
     ResizeImage(FileImage(File(path)), height: 160);
+
+/// Thin diagonal stripes over a dimmed row: the look of a locked track.
+class _LockHatch extends CustomPainter {
+  const _LockHatch();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = Colors.black.withValues(alpha: .35),
+    );
+    final line = Paint()
+      ..color = Colors.white.withValues(alpha: .10)
+      ..strokeWidth = 1.5;
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    for (var x = -size.height; x < size.width; x += 12) {
+      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), line);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_LockHatch oldDelegate) => false;
+}

@@ -10,7 +10,7 @@ NEW = needs new engine work. DEVICE = needs device/codec support checks.
 
 | Area | Status | Notes (refreshed 2027-01-02; the dated sections below have the detail) |
 |---|---|---|
-| Main track: trim/split/reorder/delete, undo/redo, autosave, slip/roll/slide, markers, group clips, reverse, replace media, freeze frame, picking several clips at once, linked audio/video | DONE | track lock: not built |
+| Main track: trim/split/reorder/delete, undo/redo, autosave, slip/roll/slide, markers, group clips, reverse, replace media, freeze frame, picking several clips at once, linked audio/video, track lock | DONE | lock for the text and sticker rows: not built |
 | Layers: overlay tracks V2..V5 (24 layers), PiP, photos, stickers, adjustment layers | DONE | see "multi-track timeline", "Photos and image overlays", "Stickers", "adjustment layers" |
 | Audio: music/voice clips, fades, ducking, waveforms, EQ/dynamics/space/pitch, master bus, volume and pan keys, extract audio, voice changer, sound effects, noise and hum removal, stems | DONE | MP3 output: blocked (no encoder) |
 | Transitions | DONE | the first kinds plus nine GPU shader kinds (wipe, blinds, iris, clock wipe, blur, RGB split, ripple, swirl, light leak) |
@@ -840,3 +840,17 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
   - Dragging the linked sound did nothing. After Unlink the icons went, the handles came back and the drag moved it.
   - Restore sound on the red clip unmuted it and removed its sound; one Undo brought both back.
 - Not checked: on the phone; voice-lane sounds are never linked (Extract audio always lands on music).
+
+## Built: Track lock (2027-01-02)
+
+- Tap a row's label at the left of the timeline (V1, V2…, A1…) to lock it; tap it again to unlock. A locked row shows a small lime lock under its label and a dark hatched cover.
+- On a locked row nothing can be picked, dragged, trimmed or long-pressed. A tap on it says "A1 is locked. Tap A1 at the left to unlock it." The timeline still scrolls when a swipe starts on it.
+- Locking the row of what is selected clears the selection; locking V1 while picking stops picking. **Add media** says V1 is locked instead of opening the picker.
+- Carried clips and sounds skip locked rows as drop targets. New sounds and layers (Add audio, Extract audio, Move to layer…) skip locked rows when choosing one.
+- Every edit is checked once, in `EditorController._commit`. An edit that would change anything on a locked row is refused and the screen says which row. This covers tools that change many things at once too, such as the transition panel's **Apply to all** (on a locked V1) and deleting a clip whose linked sound sits on a locked row. Titles are not part of V1, so text on a locked V1 clip stays editable.
+- A linked sound still follows its clip onto or along a locked row: it is part of the clip. Lock V1 to hold both.
+- When a row empties and the rows below close up, a lock moves with its row's content (A2 locked becomes A1 locked). A lock on a row that no longer exists is dropped. Locks are saved in `project.json` (`lockedTracks`, only when set) and each lock or unlock is an undo step.
+- Code: `lib/domain/track_lock.dart` (`TrackLock`: keys `video`, `overlay:N`, `music:N`, `voice:N`; `label`, `check`, `prune`), `PikoProject.lockedTracks`, `EditorController.toggleTrackLock / refusal / refusals`, `ProjectTimeline.onToggleLock / onLockedTap` with `_lockCover` and `_LockHatch`.
+- Tests: Flutter `track_lock_test.dart` (9): labels match the timeline's; saved and unknown keys dropped; a locked row refuses edits and names itself, the next row stays free; V1 lock keeps clips but not titles; new sounds skip locked rows; a linked sound follows onto a locked row; undo, redo and pruning; the lock follows when rows close up; the timeline shows the lock, covers the row and reports taps.
+- Checked on the emulator, 2027-01-02 (LinkCheck project): tapping A1 locked it (lock icon, hatching, message; `project.json` saved `music:0`). A tap on its sound gave the locked message and selected nothing; a drag moved nothing. Locking V1: a tap on a clip and the Media button both gave the V1 message. A swipe starting on the locked V1 row scrolled the timeline. Unlocking both removed the key and clips selected again.
+- Not checked: on the phone; the text and sticker rows can't be locked.

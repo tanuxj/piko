@@ -170,6 +170,9 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// Main-track clips ticked while picking several (in the order they were picked); null when not picking.
   Set<String>? _picked;
+
+  /// How many refused edits have been reported, so each one is said once.
+  int _refusalsShown = 0;
   Tool? _tool;
   TextTab _textTab = TextTab.text;
   int _overlayTab = 1;
@@ -318,6 +321,10 @@ class _EditorScreenState extends State<EditorScreen>
 
   void _onEdit() {
     if (!mounted) return;
+    if (_editor.refusals != _refusalsShown) {
+      _refusalsShown = _editor.refusals;
+      showMessage(context, _editor.refusal ?? 'That row is locked.');
+    }
     setState(() {});
     // Sliders and drags change the project many times a second. Reload the
     // preview at most every ~220 ms while a tool is open.
@@ -610,6 +617,13 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   Future<void> _import() async {
+    if (_editor.project.lockedTracks.contains(TrackLock.video)) {
+      showMessage(
+        context,
+        'V1 is locked. Tap V1 at the left of the timeline to unlock it, then add media.',
+      );
+      return;
+    }
     setState(() => _importing = true);
     final imported = <MediaAsset>[];
     final failures = <String>[];
@@ -783,6 +797,35 @@ class _EditorScreenState extends State<EditorScreen>
     if (_tool != null) _endTool(commit: true);
     final id = _editor.selectedId;
     setState(() => _picked = {?id});
+  }
+
+  /// Whether what is selected sits on the row [key].
+  bool _selectionOn(String key) {
+    final p = _editor.project;
+    return switch (_sel) {
+      TimelineSelection.clip ||
+      TimelineSelection.transition => key == TrackLock.video,
+      TimelineSelection.overlay =>
+        key ==
+            TrackLock.overlay(p.overlayById(_selOverlayId ?? '')?.track ?? -1),
+      TimelineSelection.sound =>
+        key == TrackLock.sound(_selVoice, _selectedSound?.track ?? -1),
+      _ => false,
+    };
+  }
+
+  void _toggleLock(String key) {
+    final label = TrackLock.label(_editor.project, key);
+    if (_picked != null && key == TrackLock.video) _stopPicking();
+    final wasOn = _selectionOn(key);
+    final locked = _editor.toggleTrackLock(key);
+    if (locked && wasOn) _deselect();
+    showMessage(
+      context,
+      locked
+          ? '$label locked: nothing on it can be picked, moved or changed. Tap $label again to unlock.'
+          : '$label unlocked.',
+    );
   }
 
   void _stopPicking() {
@@ -3581,6 +3624,11 @@ class _EditorScreenState extends State<EditorScreen>
                                 ? _sel
                                 : TimelineSelection.none,
                             picked: _picked?.toSet(),
+                            onToggleLock: _toggleLock,
+                            onLockedTap: (label) => showMessage(
+                              context,
+                              '$label is locked. Tap $label at the left to unlock it.',
+                            ),
                             selectedId: _sel == TimelineSelection.sound
                                 ? _selSoundId
                                 : _sel == TimelineSelection.overlay

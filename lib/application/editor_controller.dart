@@ -33,6 +33,11 @@ class EditorController extends ChangeNotifier {
   bool saving = false;
   bool _disposed = false;
   int _revision = 0;
+
+  /// Why the last refused edit was refused (a locked row), and how many edits have been refused, so
+  /// the screen can say so once per refusal.
+  String? refusal;
+  int refusals = 0;
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
   TimelineClip? get selected =>
@@ -117,7 +122,26 @@ class EditorController extends ChangeNotifier {
   }
 
   void _commit(PikoProject next) {
+    // A locked row refuses the edit. Linked sounds follow afterwards, even on a locked row: they are
+    // part of their clip.
+    final check = TrackLock.check(project, next);
+    final locked = check.refused;
+    if (locked != null) {
+      final label = TrackLock.label(project, locked);
+      refusal =
+          '$label is locked. Tap $label at the left of the timeline to unlock it.';
+      refusals++;
+      notifyListeners();
+      return;
+    }
+    if (!identical(check.locks, next.lockedTracks)) {
+      next = next.copyWith(lockedTracks: check.locks);
+    }
     next = followLinks(project, next);
+    final kept = TrackLock.prune(next, next.lockedTracks);
+    if (!identical(kept, next.lockedTracks)) {
+      next = next.copyWith(lockedTracks: kept);
+    }
     if (_txBase != null) {
       project = next;
       _repairSelection();
@@ -172,8 +196,12 @@ class EditorController extends ChangeNotifier {
       if (o.track == track && o.id != except) (o.startMs, o.endMs),
   ];
 
+  /// Spans per layer track. A locked track counts as full, so nothing new lands on it.
   List<List<TrackSpan>> _overlaySpansByTrack({String? except}) => [
-    for (var t = 0; t < maxOverlayTracks; t++) _overlaySpans(t, except: except),
+    for (var t = 0; t < maxOverlayTracks; t++)
+      project.lockedTracks.contains(TrackLock.overlay(t))
+          ? const [(0, 1 << 40)]
+          : _overlaySpans(t, except: except),
   ];
 
   /// Closes gaps in the track numbers so no empty row is left behind.
@@ -764,12 +792,16 @@ class EditorController extends ChangeNotifier {
     ];
   }
 
+  /// Spans per sound row. A locked row counts as full, so nothing new lands on it.
   List<List<TrackSpan>> _soundSpansByTrack(bool voice, {String? except}) => [
     for (var t = 0; t < maxSoundTracks; t++)
-      [
-        for (final c in project.sounds(voice))
-          if (c.track == t && c.id != except) (c.startMs, c.endMs),
-      ],
+      if (project.lockedTracks.contains(TrackLock.sound(voice, t)))
+        const [(0, 1 << 40)]
+      else
+        [
+          for (final c in project.sounds(voice))
+            if (c.track == t && c.id != except) (c.startMs, c.endMs),
+        ],
   ];
 
   AudioClip _addSound(bool voice, MediaAsset asset, int startMs) {
@@ -2407,6 +2439,16 @@ class EditorController extends ChangeNotifier {
           ],
         )
       : p;
+
+  /// Locks or unlocks the timeline row [key] (a [TrackLock] key), as one undo step. Returns whether
+  /// it is locked now (a row with nothing on it can't stay locked).
+  bool toggleTrackLock(String key) {
+    if (!TrackLock.valid(key)) throw ArgumentError('Unknown timeline row.');
+    final locked = {...project.lockedTracks};
+    if (!locked.remove(key)) locked.add(key);
+    _commit(project.copyWith(lockedTracks: locked));
+    return project.lockedTracks.contains(key);
+  }
 
   /// Lets a linked sound go its own way (one undo step).
   void unlinkSound(String id) {

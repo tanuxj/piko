@@ -127,10 +127,15 @@ PikoProject followLinks(PikoProject before, PikoProject next) {
     final slot = placeOnTracks(
       spansPerTrack: [
         for (var t = 0; t < maxSoundTracks; t++)
-          [
-            for (final o in sounds)
-              if (o.track == t && o.id != s.id) (o.startMs, o.endMs),
-          ],
+          // Another locked row is full; the sound may stay on its own, locked or not.
+          if (t != s.track &&
+              next.lockedTracks.contains(TrackLock.sound(false, t)))
+            const [(0, 1 << 40)]
+          else
+            [
+              for (final o in sounds)
+                if (o.track == t && o.id != s.id) (o.startMs, o.endMs),
+            ],
       ],
       limit: maxSoundTracks,
       desired: s.startMs,
