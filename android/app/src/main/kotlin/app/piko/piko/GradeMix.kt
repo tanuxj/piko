@@ -36,6 +36,27 @@ object GradeMix {
         return out
     }
 
+    /** Uploads [cube] as a table texture (see [texture]) and returns its id; the caller deletes it. */
+    fun upload(cube: Array<Array<IntArray>>): Int {
+        val size = cube.size
+        val id = IntArray(1)
+        GLES20.glGenTextures(1, id, 0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id[0])
+        // Linear within a slice; the shader blends the two nearest slices itself.
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        val bytes = texture(cube)
+        val buffer = ByteBuffer.allocateDirect(bytes.size).put(bytes)
+        buffer.flip()
+        GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1)
+        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, size * size, size, 0,
+            GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, buffer)
+        GlUtil.checkGlError()
+        return id[0]
+    }
+
     /** The amount at [ms] of the clip's source, kept in 0..1 even when an easing overshoots. */
     fun amount(anim: PropTracks, ms: Double): Float = anim.at(PROP, ms, 1f).coerceIn(0f, 1f)
 
@@ -76,24 +97,7 @@ private class GradeMixProgram(cube: Array<Array<IntArray>>, private val amount: 
     private val program = GlProgram(ShaderLib.VERTEX, GradeMix.FRAGMENT).also {
         it.setBufferAttribute("aFramePosition", GlUtil.getNormalizedCoordinateBounds(), GlUtil.HOMOGENEOUS_COORDINATE_VECTOR_SIZE)
     }
-    private val texture = IntArray(1)
-
-    init {
-        GLES20.glGenTextures(1, texture, 0)
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture[0])
-        // Linear within a slice; the shader blends the two nearest slices itself.
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
-        val bytes = GradeMix.texture(cube)
-        val buffer = ByteBuffer.allocateDirect(bytes.size).put(bytes)
-        buffer.flip()
-        GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1)
-        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, size * size, size, 0,
-            GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, buffer)
-        GlUtil.checkGlError()
-    }
+    private val texture = intArrayOf(GradeMix.upload(cube))
 
     override fun configure(inputWidth: Int, inputHeight: Int): Size = Size(inputWidth, inputHeight)
 

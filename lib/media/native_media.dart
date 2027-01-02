@@ -138,6 +138,9 @@ class NativeMedia {
             'color': clip.color.toJson(),
             'fx': clip.fx.isDefault ? null : clip.fx.toJson(),
             'grade': clip.grade.isDefault ? null : clip.grade.toJson(),
+            'gradeKeys': clip.gradeKeys.isEmpty
+                ? null
+                : clip.gradeKeys.map((k) => k.toJson()).toList(),
             'anim': clip.anim.isEmpty ? null : clip.anim.toJson(),
             'afx': clip.afx.isDefault ? null : clip.afx.toJson(),
             'muted': clip.muted ? true : null,

@@ -639,6 +639,7 @@ class EditorController extends ChangeNotifier {
       sourceInMs: 0,
       sourceOutMs: min(length, reversed.durationMs),
       anim: clip.anim.mirrored(clip.sourceOutMs),
+      gradeKeys: mirroredGradeKeys(clip.gradeKeys, clip.sourceOutMs),
       title: title,
       removeTitle: title == null,
       // The matte was made for the old footage.
@@ -683,6 +684,7 @@ class EditorController extends ChangeNotifier {
       sourceInMs: 0,
       sourceOutMs: length,
       anim: clip.anim.shifted(-clip.sourceInMs),
+      gradeKeys: shiftedGradeKeys(clip.gradeKeys, -clip.sourceInMs),
       title: title,
       removeTitle: title == null,
       clearCompound: true,
@@ -1524,17 +1526,49 @@ class EditorController extends ChangeNotifier {
       listEquals(a.stack, b.stack) &&
       mapEquals(a.color.toJson(), b.color.toJson()) &&
       jsonEncode(a.grade.toJson()) == jsonEncode(b.grade.toJson()) &&
+      listEquals(a.gradeKeys, b.gradeKeys) &&
       a.anim.tracks.length == b.anim.tracks.length;
 
+  /// Gives clip [id] one grade for its whole length; any keyed looks go.
   void updateGrade(String id, ClipGrade grade) {
     grade.validate();
     final clip = project.clips.firstWhere((clip) => clip.id == id);
-    if (mapEquals(clip.grade.toJson(), grade.toJson())) return;
+    if (mapEquals(clip.grade.toJson(), grade.toJson()) &&
+        clip.gradeKeys.isEmpty) {
+      return;
+    }
     _commit(
       project.copyWith(
         clips: project.clips
-            .map((clip) => clip.id == id ? clip.copyWith(grade: grade) : clip)
+            .map(
+              (clip) => clip.id == id
+                  ? clip.copyWith(grade: grade, gradeKeys: const [])
+                  : clip,
+            )
             .toList(),
+      ),
+    );
+  }
+
+  /// Sets clip [id]'s keyed looks ([keys] in time order), as one undo step. While there are keys the
+  /// clip's resting grade follows the first one; with none left it becomes [rest] when given.
+  void updateGradeKeys(String id, List<GradeKey> keys, {ClipGrade? rest}) {
+    validateGradeKeys(keys);
+    rest?.validate();
+    final clip = project.clips.firstWhere((clip) => clip.id == id);
+    final grade = keys.isNotEmpty ? keys.first.grade : rest ?? clip.grade;
+    if (listEquals(clip.gradeKeys, keys) &&
+        mapEquals(clip.grade.toJson(), grade.toJson())) {
+      return;
+    }
+    _commit(
+      project.copyWith(
+        clips: [
+          for (final c in project.clips)
+            c.id == id
+                ? c.copyWith(gradeKeys: List.unmodifiable(keys), grade: grade)
+                : c,
+        ],
       ),
     );
   }

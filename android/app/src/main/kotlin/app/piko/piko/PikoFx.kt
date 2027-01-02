@@ -27,7 +27,15 @@ object PikoFx {
      * The professional grade, baked to one LUT shared by preview and export. With a keyed
      * [GradeMix.PROP] the same table is blended with the ungraded picture each frame.
      */
-    fun grade(grade: ClipGrade, anim: PropTracks = PropTracks.NONE, clock: ClipClock? = null): List<Effect> = when {
+    fun grade(grade: ClipGrade, anim: PropTracks = PropTracks.NONE, clock: ClipClock? = null,
+              keys: List<Pair<Long, ClipGrade>> = emptyList()): List<Effect> = when {
+        // Keyed grades replace the resting one; with keys that are all neutral there is nothing to draw.
+        keys.isNotEmpty() && clock != null -> if (keys.all { it.second.isEmpty }) emptyList() else {
+            val times = keys.map { it.first }.toLongArray()
+            listOf(GradeKeysFx(keys.map { it.second.cube() }, { t -> GradeKeys.segment(times, clock.sourceMs(t)) }) { t ->
+                GradeMix.amount(anim, clock.sourceMs(t))
+            })
+        }
         grade.isEmpty -> emptyList()
         clock != null && anim.has(GradeMix.PROP) -> listOf(GradeMixFx(grade.cube()) { t -> GradeMix.amount(anim, clock.sourceMs(t)) })
         else -> listOf(SingleColorLut.createFromCube(grade.cube()))

@@ -67,8 +67,12 @@ class GradePanel extends StatefulWidget {
     this.readScopes,
     this.graphSize = 168,
     this.sourceMs,
+    this.onSeekSource,
   });
   final double graphSize;
+
+  /// Moves the playhead to a time of the clip's source (a look key was tapped). Null: keys can't be tapped.
+  final ValueChanged<int>? onSeekSource;
 
   /// The playhead in the clip's source time. When given and the clip has a grade, an Amount
   /// slider with a ◆ keys how much of the grade shows there.
@@ -89,8 +93,121 @@ class _GradePanelState extends State<GradePanel> {
   int _hsl = 0;
   String? _error;
 
-  ClipGrade get _g => widget.clip.grade;
-  void _set(ClipGrade g) => widget.editor.updateGrade(widget.clip.id, g);
+  /// Shown under the look keys when a key could not be added.
+  String? _keyError;
+
+  List<GradeKey> get _keys => widget.clip.gradeKeys;
+
+  /// Where edits land while the clip has look keys: the playhead, or the first key when there is none.
+  int? get _at => widget.sourceMs ?? (_keys.isEmpty ? null : _keys.first.ms);
+
+  /// The grade being edited: the clip's one grade, or with look keys the key at the playhead (else
+  /// the nearest one, which a change then copies to a new key at the playhead).
+  ClipGrade get _g {
+    final at = _at;
+    return _keys.isEmpty || at == null
+        ? widget.clip.grade
+        : gradeNearest(_keys, at);
+  }
+
+  void _set(ClipGrade g) {
+    final at = _at;
+    if (_keys.isEmpty || at == null) {
+      widget.editor.updateGrade(widget.clip.id, g);
+    } else {
+      _keyLook(at, g);
+    }
+  }
+
+  void _keyLook(int at, ClipGrade g) {
+    try {
+      widget.editor.updateGradeKeys(widget.clip.id, withGradeKey(_keys, at, g));
+      if (_keyError != null) setState(() => _keyError = null);
+    } on ArgumentError catch (e) {
+      setState(() => _keyError = '${e.message}');
+    }
+  }
+
+  bool get _graded => _keys.isEmpty
+      ? !widget.clip.grade.isDefault
+      : _keys.any((k) => !k.grade.isDefault);
+
+  /// The look keys: a strip of the clip with its keys and the playhead, ◆ to key or unkey the look
+  /// at the playhead, and a way back to one look.
+  Widget _lookKeys(int at) {
+    final keys = _keys;
+    final on = gradeKeyIndexAt(keys, at);
+    final clip = widget.clip;
+    void unkey(int i) {
+      setState(() => _keyError = null);
+      widget.editor.updateGradeKeys(
+        clip.id,
+        [...keys]..removeAt(i),
+        rest: keys[i].grade,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Text(
+              'Looks',
+              style: TextStyle(color: pikoMuted, fontSize: 13),
+            ),
+            const SizedBox(width: sp8),
+            Expanded(
+              child: LookKeyStrip(
+                key: const ValueKey('grade-key-strip'),
+                inMs: clip.sourceInMs,
+                outMs: clip.sourceOutMs,
+                keys: [for (final k in keys) k.ms],
+                at: at,
+                onTapKey: widget.onSeekSource == null
+                    ? null
+                    : (i) => widget.onSeekSource!(keys[i].ms),
+              ),
+            ),
+            if (keys.isNotEmpty)
+              IconButton(
+                key: const ValueKey('grade-keys-clear'),
+                tooltip: 'Keep just this look for the whole clip',
+                onPressed: () {
+                  setState(() => _keyError = null);
+                  widget.editor.updateGradeKeys(clip.id, const [], rest: _g);
+                },
+                icon: const Icon(Icons.layers_clear_outlined, color: pikoMuted),
+              ),
+            IconButton(
+              key: const ValueKey('grade-key'),
+              tooltip: on == null
+                  ? 'Key this look at the playhead'
+                  : 'Remove this look key',
+              onPressed: () => on == null ? _keyLook(at, _g) : unkey(on),
+              icon: Icon(
+                on == null ? Icons.diamond_outlined : Icons.diamond_rounded,
+                color: pikoLime,
+              ),
+            ),
+          ],
+        ),
+        Text(
+          _keyError ??
+              (keys.isEmpty
+                  ? 'Tap ◆ to key this look, then move the playhead and change the grade: the picture moves smoothly from one look to the next.'
+                  : on != null
+                  ? 'Changes set the look at this key.'
+                  : 'Changes add a key here, starting from the nearest look.'),
+          style: TextStyle(
+            color: _keyError != null ? pikoDanger : pikoFaint,
+            fontSize: 12,
+          ),
+        ),
+        const SizedBox(height: sp8),
+      ],
+    );
+  }
 
   Future<void> _pickLut() async {
     final picked = await FilePicker.pickFiles();
@@ -191,8 +308,8 @@ class _GradePanelState extends State<GradePanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (at != null &&
-            (!g.isDefault || widget.clip.anim.animated('grade.mix')))
+        if (at != null) _lookKeys(at),
+        if (at != null && (_graded || widget.clip.anim.animated('grade.mix')))
           _amount(at),
         PikoCategoryTabs(
           labels: [
@@ -773,4 +890,113 @@ class _CurvePainter extends CustomPainter {
   @override
   bool shouldRepaint(_CurvePainter old) =>
       old.points != points || old.color != color || old.backdrop != backdrop;
+}
+
+/// The clip as a thin bar with its look keys as diamonds and the playhead as a line. Tapping near a
+/// key calls [onTapKey] with its index.
+class LookKeyStrip extends StatelessWidget {
+  const LookKeyStrip({
+    super.key,
+    required this.inMs,
+    required this.outMs,
+    required this.keys,
+    required this.at,
+    this.onTapKey,
+  });
+  final int inMs, outMs, at;
+  final List<int> keys;
+  final ValueChanged<int>? onTapKey;
+
+  /// Where [ms] falls across a bar [width] wide (keys outside the used part sit at its ends).
+  double xOf(int ms, double width) {
+    final span = max(1, outMs - inMs);
+    return ((ms - inMs) / span).clamp(0.0, 1.0) * (width - 16) + 8;
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapUp: onTapKey == null || keys.isEmpty
+          ? null
+          : (d) {
+              var best = -1;
+              var gap = 24.0;
+              for (final (i, ms) in keys.indexed) {
+                final g = (xOf(ms, box.maxWidth) - d.localPosition.dx).abs();
+                if (g < gap) (best, gap) = (i, g);
+              }
+              if (best >= 0) onTapKey!(best);
+            },
+      child: CustomPaint(
+        size: Size(box.maxWidth, 32),
+        painter: _LookKeyPainter(this),
+      ),
+    ),
+  );
+}
+
+class _LookKeyPainter extends CustomPainter {
+  _LookKeyPainter(this.strip);
+  final LookKeyStrip strip;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final mid = size.height / 2;
+    canvas.drawRRect(
+      RRect.fromLTRBR(8, mid - 2, size.width - 8, mid + 2, const Radius.circular(2)),
+      Paint()..color = pikoBorder,
+    );
+    for (final (i, ms) in strip.keys.indexed) {
+      final x = strip.xOf(ms, size.width);
+      if (i > 0) {
+        // The blend between two keys.
+        canvas.drawRect(
+          Rect.fromLTRB(strip.xOf(strip.keys[i - 1], size.width), mid - 2, x, mid + 2),
+          Paint()..color = pikoLime.withValues(alpha: .35),
+        );
+      }
+    }
+    final playhead = strip.xOf(strip.at, size.width);
+    canvas.drawLine(
+      Offset(playhead, 4),
+      Offset(playhead, size.height - 4),
+      Paint()
+        ..color = pikoText
+        ..strokeWidth = 2,
+    );
+    for (final ms in strip.keys) {
+      final x = strip.xOf(ms, size.width);
+      final on = (ms - strip.at).abs() <= gradeKeyReach;
+      final d = Path()
+        ..moveTo(x, mid - 6)
+        ..lineTo(x + 6, mid)
+        ..lineTo(x, mid + 6)
+        ..lineTo(x - 6, mid)
+        ..close();
+      canvas.drawPath(d, Paint()..color = on ? pikoLime : pikoSurface);
+      canvas.drawPath(
+        d,
+        Paint()
+          ..color = pikoLime
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LookKeyPainter old) =>
+      old.strip.at != strip.at ||
+      old.strip.inMs != strip.inMs ||
+      old.strip.outMs != strip.outMs ||
+      !_same(old.strip.keys, strip.keys);
+
+  static bool _same(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 }

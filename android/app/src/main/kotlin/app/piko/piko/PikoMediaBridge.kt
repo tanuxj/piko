@@ -707,8 +707,9 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
             val fx = ClipFx.fromMap(clip["fx"] as? Map<String, Any?>)
             @Suppress("UNCHECKED_CAST")
             val grade = ClipGrade.fromMap(clip["grade"] as? Map<String, Any?>) { ownedFile(it).path }
+            val gradeKeys = GradeKeys.read(clip["gradeKeys"]) { ownedFile(it).path }
             val anim = PropTracks.fromMap(clip["anim"])
-            val videoEffects = (PikoVisuals.color(color, anim, clock) + PikoFx.look(fx) + PikoFx.grade(grade, anim, clock) + Compositing.qualifier(ClipQualifier.fromMap(clip["qual"])) + PikoVisuals.transform(transform, width, height,
+            val videoEffects = (PikoVisuals.color(color, anim, clock) + PikoFx.look(fx) + PikoFx.grade(grade, anim, clock, gradeKeys) + Compositing.qualifier(ClipQualifier.fromMap(clip["qual"])) + PikoVisuals.transform(transform, width, height,
                 clipStartMs, sourceIn, duration, speed, clipStartUs, anim) +
                 PikoFx.finish(fx, width, height, 1000L + index, EffectInstance.listFromJson(clip["stack"]), anim, clock)).toMutableList()
             // The matte was made from the source picture, so it goes before crop, rotation, fit and pan.

@@ -59,7 +59,8 @@ class LookPreset {
   }
 
   /// [clip] with this look: its filter, effects, colour and grade replaced; its LUT and everything else
-  /// kept. Effect keyframes belonged to the old effects, so they go.
+  /// kept. Effect keyframes belonged to the old effects, so they go, and so do keyed grades (they would
+  /// hide the new one).
   TimelineClip applyTo(TimelineClip clip) {
     final old = clip.grade;
     final fxKey = RegExp(r'^fx\d\.[ab]$');
@@ -70,6 +71,7 @@ class LookPreset {
       grade: grade
           .withLut(old.lut, old.lutName)
           .copyWith(lutIntensity: old.lutIntensity),
+      gradeKeys: const [],
       anim: ClipAnim({
         for (final e in clip.anim.tracks.entries)
           if (!fxKey.hasMatch(e.key)) e.key: e.value,

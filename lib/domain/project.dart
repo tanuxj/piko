@@ -19,6 +19,8 @@ export 'adjustment.dart';
 import 'video_overlay.dart';
 export 'video_overlay.dart';
 import 'clip_speed.dart';
+import 'grade_keys.dart';
+export 'grade_keys.dart';
 import 'speed_curve.dart';
 import 'visual_edits.dart';
 import 'transitions.dart';
@@ -287,6 +289,7 @@ class TimelineClip {
     this.speedCurve,
     this.fx = const ClipFx(),
     this.grade = const ClipGrade(),
+    this.gradeKeys = const [],
     this.stack = const [],
     this.anim = const ClipAnim(),
     this.afx = const AudioFx(),
@@ -317,6 +320,10 @@ class TimelineClip {
   final SpeedCurve? speedCurve;
   final ClipFx fx;
   final ClipGrade grade;
+
+  /// Whole grades keyed at moments of the source, in time order. While there are any they replace
+  /// [grade] in the picture, and [grade] follows the first key (so saved looks and copies read it).
+  final List<GradeKey> gradeKeys;
 
   /// Ordered GPU effects; the order is the render order.
   final List<EffectInstance> stack;
@@ -396,6 +403,7 @@ class TimelineClip {
     bool clearSpeedCurve = false,
     ClipFx? fx,
     ClipGrade? grade,
+    List<GradeKey>? gradeKeys,
     List<EffectInstance>? stack,
     ClipAnim? anim,
     AudioFx? afx,
@@ -423,6 +431,7 @@ class TimelineClip {
     speedCurve: clearSpeedCurve ? null : speedCurve ?? this.speedCurve,
     fx: fx ?? this.fx,
     grade: grade ?? this.grade,
+    gradeKeys: gradeKeys ?? this.gradeKeys,
     stack: stack ?? this.stack,
     anim: anim ?? this.anim,
     afx: afx ?? this.afx,
@@ -447,6 +456,8 @@ class TimelineClip {
     if (speedCurve != null) 'speedCurve': speedCurve!.toJson(),
     if (!fx.isDefault) 'fx': fx.toJson(),
     if (!grade.isDefault) 'grade': grade.toJson(),
+    if (gradeKeys.isNotEmpty)
+      'gradeKeys': gradeKeys.map((k) => k.toJson()).toList(),
     if (stack.isNotEmpty) 'stack': stack.map((e) => e.toJson()).toList(),
     if (!anim.isEmpty) 'anim': anim.toJson(),
     if (!afx.isDefault) 'afx': afx.toJson(),
@@ -483,6 +494,7 @@ class TimelineClip {
         : ClipTitle.fromJson(Map<String, dynamic>.from(json['title'] as Map)),
     fx: ClipFx.fromJson(json['fx']),
     grade: ClipGrade.fromJson(json['grade']),
+    gradeKeys: gradeKeysFromJson(json['gradeKeys']),
     stack: effectStackFromJson(json['stack']),
     anim: ClipAnim.fromJson(json['anim']),
     afx: AudioFx.fromJson(json['afx']),
@@ -702,6 +714,7 @@ class PikoProject {
       clip.color.validate();
       clip.fx.validate();
       clip.grade.validate();
+      validateGradeKeys(clip.gradeKeys);
       validateEffectStack(clip.stack);
       clip.anim.validate();
       clip.afx.validate();

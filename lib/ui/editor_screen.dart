@@ -4985,6 +4985,7 @@ class _EditorScreenState extends State<EditorScreen>
                   : (maxH - 124).clamp(112.0, 168.0),
               readScopes: _media.supported ? _media.scopes : null,
               sourceMs: _sourceMsAtPlayhead(c),
+              onSeekSource: (src) => _seekClipSource(c, src),
             );
           },
         );

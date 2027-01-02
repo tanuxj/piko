@@ -8,21 +8,20 @@ new clip fields are optional and omitted when neutral, so older projects open un
 Legend: DONE = editing + preview + persistence + undo + export-path wired and tested as noted. PART = works but limited.
 NEW = needs new engine work. DEVICE = needs device/codec support checks.
 
-| Area | Status | Notes |
+| Area | Status | Notes (refreshed 2027-01-02; the dated sections below have the detail) |
 |---|---|---|
-| Single main video track, trim/split/reorder/delete, undo/redo, autosave | DONE | multi-select, ripple/roll/slip/slide, linked A/V, track lock: NEW |
-| Overlay video track (one), PiP, overlay animation | DONE (1 layer) | multiple overlay tracks, adjustment layers: NEW |
-| Music/voice audio clips, fades, ducking, waveforms | DONE | pan, pitch, EQ, compressor, reverb etc.: NEW (needs a DSP chain in `AudioProcessor`s) |
-| Transitions | PART | 16 kinds in a registry (category + settings per kind: duration, direction, intensity, easing, colour). Mask wipes (linear/radial/iris/clock), blur/defocus/zoom-blur, RGB split, distortion, light leak, favorites/recents, user presets: NEW - need a custom GL shader compositor; Media3 overlays can only fade/scale/move/rotate |
-| Effects | PART | blur, vignette, grain, 9 look LUTs + **effect stack of 36 GPU shader effects** (see below). Background blur/removal, stabilization, chroma key, masks, motion trails, anamorphic lens blur: NEW |
-| Motion | PART | start/end keyframe pose (linear). Property keyframes, bezier curves, graph editor: NEW (needs timestamp-sampled evaluator in `PikoVisuals`) |
-| Colour | PART | exposure/contrast/saturation/warmth (DONE) + **Grade (this change): wheels, RGB curves, shadows/highlights, tint, vibrance, .cube LUT import** |
-| Colour: scopes, qualifiers, secondary curves, grading nodes, colour management/HDR | NEW / DEVICE | scopes need GPU readback of preview frames |
-| Text | PART | one title per clip, 25+ fonts + import, templates, 14 animations, keyframes, per-letter styles, curved text, text on a drawn path (see sections below) |
-| Captions | PART | manual + beat/silence tools; real speech-to-text engine: not integrated |
-| Speed | PART | 0.5/1/1.5/2x. Ramps/reverse: NEW |
-| Masks, blend modes, chroma key, tracking | NEW | |
-| Export | PART | 720p/1080p H.264/AAC; H.265/4K/bitrate options and device validation: NEW/DEVICE |
+| Main track: trim/split/reorder/delete, undo/redo, autosave, slip/roll/slide, markers, group clips, reverse, replace media, freeze frame | DONE | selecting several clips at once, linked audio/video, track lock: not built |
+| Layers: overlay tracks V2..V5 (24 layers), PiP, photos, stickers, adjustment layers | DONE | see "multi-track timeline", "Photos and image overlays", "Stickers", "adjustment layers" |
+| Audio: music/voice clips, fades, ducking, waveforms, EQ/dynamics/space/pitch, master bus, volume and pan keys, extract audio, voice changer, sound effects, noise and hum removal, stems | DONE | MP3 output: blocked (no encoder) |
+| Transitions | DONE | the first kinds plus nine GPU shader kinds (wipe, blinds, iris, clock wipe, blur, RGB split, ripple, swirl, light leak) |
+| Effects | PART | effect stack of 58 GPU shader effects with keys, filter looks, saved looks, Remove background (AI). Stabilization and motion trails: not built |
+| Keyframes | DONE | every clip, text, sticker, layer, mask, colour, grade amount, audio and effect property; easings, Bezier, graph editor with other curves, several keys at once, copy/paste animation; motion tracking (position, size, turn) |
+| Colour | PART | exposure/contrast/saturation/warmth (keyable) + Grade: wheels, RGB curves, HSL curves, shadows/highlights, tint, vibrance, .cube LUT import, keyed Grade amount, keyed whole looks; scopes; colour qualifier. Colour nodes and HDR/colour management: not built |
+| Text | PART | one title per clip, 33 bundled fonts + import, templates, 14 animations, keyframes, per-letter styles, curved text, text on a drawn path, tracking |
+| Captions | DONE | manual, auto captions (offline Vosk), looks and word effects, bilingual, text to speech |
+| Speed | DONE | fixed speeds, stepped ramps, smooth speed curves, reverse |
+| Masks, chroma key, tracking | DONE | shape and pen masks with keys, green screen, motion tracking. Blend modes: blocked (Media3 compositor) |
+| Export | PART | 720p..4K, H.264/H.265, bitrate, frame rate, range, audio only (M4A/WAV), stems. H.265/1440p/4K not checked on this emulator |
 
 ## Built in this change: Colour grade (phase 5 slice)
 
@@ -43,9 +42,8 @@ Colour management (Rec.709 vs HDR/log) is not implemented: grading assumes SDR c
 
 ## Remaining roadmap (honest)
 
-Phases 1 (effect registry), 3, 4, 6, 7, 8, 9 and the non-colour parts of 5 are not started; each needs engine work
-(see NEW rows). Next recommended order: transition/effect registry with parameter definitions -> property keyframe
-evaluator -> audio DSP chain -> text/fonts -> masks and blend modes.
+The roadmap written here at the start is done apart from the blocked items; the current list is "Blocked / not built" below
+and the "Limits" line of each section. (The first paragraph of the grade section above is from the first slice.)
 
 ## Built: transition registry (phase 3, first slice)
 
@@ -423,7 +421,7 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
 **Not verified / not built**
 - Overlay-layer keys were not driven on the emulator (the test project has no layer); unit tests only. No exported file was compared (preview and export use the same overlay code).
 - Not on the real phone.
-- Still not built here: keyframes for each Grade control (wheels/curves/LUT one by one; the grade as a whole fades with "Grade amount", built 2027-01-02), for crop, for text size/colour/letters. Multi-select in the graph and adjustment-layer keys were built later; see below. (Adjust colour keyframes: see the next section.)
+- Still not built here: keyframes for each Grade control one by one (the grade as a whole fades with "Grade amount", and whole grades can be keyed as "Looks", both built 2027-01-02), for crop, for text size/colour/letters. Multi-select in the graph and adjustment-layer keys were built later; see below. (Adjust colour keyframes: see the next section.)
 
 ## Built: Adjust (colour) keyframes (2027-01-01)
 
@@ -699,3 +697,35 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
   - Very sharp corners in a path can pinch letters, since the mesh has 6 rows.
   - Captions and sticker labels can't use a path (only clip text).
   - A path can't be edited point by point; redraw it instead.
+
+## Built: Keyed grades ("Looks") (2027-01-02)
+
+- **Color grade → Looks**: a strip of the clip with its keyed looks as diamonds and the playhead as a line.
+  - Tap ◆ to key the whole grade at the playhead: wheels, curves, HSL, light and LUT together.
+  - Then move the playhead and change anything: a new key is added there, starting from the nearest look. On a key, changes edit that key.
+  - Between two keys the picture goes smoothly from one look to the next (eased in and out). Before the first key and after the last, the look holds.
+  - Tap a diamond on the strip to jump there. The filled ◆ removes the key under the playhead. The layers icon ("Keep just this look") ends keying and keeps the look shown.
+  - Up to 8 looks per clip; a ninth is refused with a note.
+  - "Grade amount" still works on top: it mixes the keyed result with the ungraded picture.
+- Data: `TimelineClip.gradeKeys` = `[{ms, grade}]` in source time, rising, written only when set.
+  - While there are keys they replace `grade` in the picture, and `grade` follows the first key, so saved looks and copies read something sensible.
+  - Setting one grade (Reset, `updateGrade`) or putting a saved look on the clip ends the keys.
+  - Keys behave like other clip keys when the clip is edited: split keeps them on both halves, reverse mirrors them, and Replace shifts them with the source (a key pushed before the start moves to 0).
+  - Duplicate project relocates LUT paths inside keys too (the `lut` key is found at any depth).
+- Native: `GradeKeys.kt`.
+  - Each key's grade is baked to its own 33³ table (`GradeMix.upload`, the texture layout shared with Grade amount).
+  - `GradeKeysFx` picks the two keys around the frame, samples both tables trilinearly and mixes them by smoothstep, then mixes with the picture by the grade amount. One GPU pass, so preview and export match.
+  - Keys that are all neutral draw nothing; a clip without keys keeps the old paths unchanged.
+- Tests:
+  - Kotlin `GradeKeysTest` (5): reading with LUT paths resolved; out-of-order, repeated, negative and too many keys refused; hold/ease/segment maths; the blend never jumps while playing; keys replace the resting grade.
+  - Flutter `grade_keys_test.dart` (17): JSON; validation; add/replace/limit; nearest look; segment maths equal to Kotlin's (same cases, constants read from the .kt file); mirror and shift; controller (first key drives `grade`, undo, rest look, updateGrade ends keys, split, reverse, replace, saved look, native payload); the panel (◆ keys, a change between keys adds one, strip tap seeks, filled ◆ removes, keep just this look, ninth key refused).
+- Checked on the emulator, 2027-01-02 (GradeKeysCheck project: a still colour chart; warm look at 0.5 s = red .3+.7x, blue .6x; cold look at 3.5 s = red .5x, blue .35+.65x):
+  - The Color grade panel showed the Looks strip with both keys. Tapping the second diamond moved the playhead to 3.5 s; the key filled and the preview turned cold. At 2.1 s the preview was in between.
+  - The exported 1080p MP4 matched the expected blend at 0.2, 1.0, 1.5, 2.0, 2.5, 3.0 and 3.8 s. The mean error was 0.007 (about 2/255, the encode), against 0.13 for the 50/50 mix at the ends and for either end look at 2.0 s.
+  - Dragging Tint at 2.1 s added a third key (2182 ms), copied from the nearest look (cold) plus the tint. The preview showed it, and Done saved all three keys to project.json.
+- Limits:
+  - A single wheel, curve point or LUT can't be keyed on its own; a key holds the whole grade.
+  - Between keys the two looks' *outputs* are mixed. That is not the same as moving each slider halfway (for example, halfway between two curves is not the halfway curve).
+  - Editing between keys starts from the nearest key's look, not the blended one on screen, so the picture can jump when the key is added.
+  - The strip shows source time, so a speed curve stretches it unevenly against the timeline.
+  - Not on the real phone.
