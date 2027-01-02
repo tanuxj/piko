@@ -10,7 +10,7 @@ NEW = needs new engine work. DEVICE = needs device/codec support checks.
 
 | Area | Status | Notes (refreshed 2027-01-02; the dated sections below have the detail) |
 |---|---|---|
-| Main track: trim/split/reorder/delete, undo/redo, autosave, slip/roll/slide, markers, group clips, reverse, replace media, freeze frame | DONE | selecting several clips at once, linked audio/video, track lock: not built |
+| Main track: trim/split/reorder/delete, undo/redo, autosave, slip/roll/slide, markers, group clips, reverse, replace media, freeze frame, picking several clips at once | DONE | linked audio/video, track lock: not built |
 | Layers: overlay tracks V2..V5 (24 layers), PiP, photos, stickers, adjustment layers | DONE | see "multi-track timeline", "Photos and image overlays", "Stickers", "adjustment layers" |
 | Audio: music/voice clips, fades, ducking, waveforms, EQ/dynamics/space/pitch, master bus, volume and pan keys, extract audio, voice changer, sound effects, noise and hum removal, stems | DONE | MP3 output: blocked (no encoder) |
 | Transitions | DONE | the first kinds plus nine GPU shader kinds (wipe, blinds, iris, clock wipe, blur, RGB split, ripple, swirl, light leak) |
@@ -795,4 +795,28 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
   - Only the clip's own placement blurs: not the Stabilize correction, not transitions, and not motion inside the footage.
   - Turns and zooms were checked in unit tests only; the emulator check was a slide.
   - Each pixel reads the picture up to 48 times. This was not timed on a phone; fast 1080p previews may drop frames there.
+
+## Built: Picking several clips at once (2027-01-02)
+
+- **Select** in the clip dock (and in All tools) starts picking, with the selected clip ticked.
+  - Tap main-track clips to tick or untick them. Ticked clips get a lime border and a check; the others show an empty circle.
+  - While picking, clips can't be dragged or trimmed, and a tap on an empty part of the timeline keeps the picks. **All** picks every clip; ✕, Back or picking something else (text, a layer, a sound) stops picking.
+- The bar acts on all picked clips. Each action is one undo step:
+  - **Duplicate**: copies go straight after the last picked clip, in timeline order, with the transitions between picked neighbours. The copies are picked next.
+  - **Speed**: one speed (0.5×–2×) for the picked videos; any speed curve on them is replaced. Photos keep their length.
+  - **Mute / Unmute**: the clips' own sound. Photos have none.
+  - **Match look**: the first clip picked gives its filter, effects, colour and grade, LUT included, to the others. As with a saved look, their effect keys and keyed grades go. Needs two picks.
+  - **Group**: when the picks are neighbours with no gap, they become one group clip with no "how many" question. This uses the existing group render.
+  - **Delete**: removes them. Transitions into and out of them go too.
+- Fix found on the emulator: a group render asked for "higher" quality, which is 13 Mbps at 1920×1080. The emulator's H.264 encoder refused it ("This phone cannot encode …"), so grouping failed on 16:9 1080p projects. Renders kept inside the project now step down to the best preset the encoder takes (higher, then balanced, then smaller; `ExportSupport.fitQuality`). Exports the user sets up still report the problem as before.
+- Code: `EditorController.removeClips / duplicateClips / setClipsMuted / setClipsSpeed / matchLook / groupRun / inTimelineOrder`, `ProjectTimeline.picked`, `lib/ui/pick_bar.dart` (`PickBar`, `showPickSpeed`).
+- Tests:
+  - Flutter `pick_clips_test.dart` (10): timeline order; delete with its transition and selection repair, one undo; duplicate as a block after the last pick, with the joins between them and the gap dropped; mute videos only; speed for videos only, with curves ended and photos kept; match look (filter, colour, grade with LUT, effects; effect keys dropped, other keys kept); group needs gap-free neighbours; the timeline ticks and taps; the bar's enabled buttons and callbacks; the speed sheet.
+  - Kotlin `ExportQualityFitTest` (2): step down to the best accepted preset; never below smaller, never with an explicit bitrate, only ever down.
+- Checked on the emulator, 2027-01-02 (PickCheck project: one 8 s clip cut into four coloured 2 s clips, the first with Mono, a vignette and +0.2 exposure; scratchpad `pickqa/make.py`):
+  - Select ticked clip 1. Tapping clip 3 gave "2 of 4 picked", with Match look on and Group off (they aren't neighbours).
+  - Match look gave clip 3 Mono, the vignette and +0.2 exposure in `project.json`. Speed 2× made both 1.0 s (project 8 → 6 s).
+  - Duplicate put copies of clips 1 and 3 after clip 3, picked. Group on those two neighbours made one 2.0 s group, after the quality fix above. Before it, the render failed with the encoder message.
+  - Delete of the group plus clip 1 left 3 clips, and one Undo brought both back.
+- Not checked on the emulator: Mute (unit-tested), and picking on the phone. Only main-track clips can be picked; text, stickers, layers and sounds are one at a time, and picked clips can't be moved together.
 

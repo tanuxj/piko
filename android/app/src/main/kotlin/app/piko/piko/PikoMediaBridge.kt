@@ -945,10 +945,15 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
     private fun startExport(call: MethodCall, result: MethodChannel.Result) {
         check(exportResult == null) { "An export is already running." }
         val composition = composition(call)
-        val options = ExportOptions.fromMap(call.argument<Any?>("exportOptions"))
-        val outputWidth = options.width(requireNotNull(call.argument<Number>("width")).toInt())
-        val outputHeight = options.height(requireNotNull(call.argument<Number>("height")).toInt())
-        if (!options.audioOnly) ExportSupport.problem(options, outputWidth, outputHeight, options.maxFrameRate ?: 30)?.let { throw IllegalArgumentException(it) }
+        val asked = ExportOptions.fromMap(call.argument<Any?>("exportOptions"))
+        val outputWidth = asked.width(requireNotNull(call.argument<Number>("width")).toInt())
+        val outputHeight = asked.height(requireNotNull(call.argument<Number>("height")).toInt())
+        val fps = asked.maxFrameRate ?: 30
+        // A render kept inside the project (a group) asks for high quality, not a quality the user chose, so
+        // it steps down to what this phone's encoder takes instead of failing.
+        val options = if (call.argument<String>("keepPath") != null && !asked.audioOnly)
+            ExportSupport.fitQuality(asked) { ExportSupport.problem(it, outputWidth, outputHeight, fps) == null } else asked
+        if (!options.audioOnly) ExportSupport.problem(options, outputWidth, outputHeight, fps)?.let { throw IllegalArgumentException(it) }
         val fullDurationMs = TransitionTimeline.fromClips(requireNotNull(call.argument<List<Map<String, Any?>>>("clips"))).durationMs
         val rangeMs = options.rangeStartMs?.let { it to options.rangeEndMs!! }
         require(rangeMs == null || rangeMs.second <= fullDurationMs + 50) { "The export range runs past the end of the project." }

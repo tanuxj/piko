@@ -33,12 +33,14 @@ Widget timelineHost(
   ValueChanged<String>? onSelectSticker,
   String? selectedStickerId,
   void Function(String, String, DragPhase, double)? onStickerDrag,
+  Set<String>? picked,
 }) => MaterialApp(
   home: Scaffold(
     body: SizedBox(
       height: 260,
       child: ProjectTimeline(
         project: project,
+        picked: picked,
         positionMs: positionMs,
         position: position,
         selection: selection,

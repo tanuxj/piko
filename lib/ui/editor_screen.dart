@@ -35,6 +35,7 @@ import 'kit.dart';
 import 'studio_components.dart';
 import 'studio_workspace.dart';
 import 'panels.dart';
+import 'pick_bar.dart';
 import 'preview_copies_sheet.dart';
 import 'group_clips_sheet.dart';
 import 'audio_fx_panel.dart';
@@ -166,6 +167,9 @@ class _EditorScreenState extends State<EditorScreen>
 
   // Interaction model.
   TimelineSelection _sel = TimelineSelection.none;
+
+  /// Main-track clips ticked while picking several (in the order they were picked); null when not picking.
+  Set<String>? _picked;
   Tool? _tool;
   TextTab _textTab = TextTab.text;
   int _overlayTab = 1;
@@ -670,9 +674,11 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// Groups the selected clip and the ones after it into one clip, by
   /// rendering them into a new video kept in the project.
-  Future<void> _groupClips() async {
+  /// Groups clips into one, starting at the selected clip and asking how many; [run] (first index,
+  /// count) skips the question, for clips picked together.
+  Future<void> _groupClips({(int, int)? run}) async {
     final base = _editor.project;
-    final clip = _editor.selected;
+    final clip = run == null ? _editor.selected : base.clips[run.$1];
     if (clip == null) return;
     final first = base.clips.indexOf(clip);
     final most = Compounds.maxGroup(base, first);
@@ -680,15 +686,17 @@ class _EditorScreenState extends State<EditorScreen>
     FocusManager.instance.primaryFocus?.unfocus();
     await _run(_media.pause);
     if (!mounted) return;
-    final count = await showModalBottomSheet<int>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (_) => GroupClipsSheet(
-        most: most,
-        durationMsFor: (n) => Compounds.groupDurationMs(base, first, n),
-      ),
-    );
+    final count =
+        run?.$2 ??
+        await showModalBottomSheet<int>(
+          context: context,
+          showDragHandle: true,
+          isScrollControlled: true,
+          builder: (_) => GroupClipsSheet(
+            most: most,
+            durationMsFor: (n) => Compounds.groupDurationMs(base, first, n),
+          ),
+        );
     if (count == null || !mounted || !identical(base, _editor.project)) return;
     // Close the tools panel so the new group is seen on the timeline.
     if (_tool != null) _endTool(commit: true);
@@ -756,6 +764,107 @@ class _EditorScreenState extends State<EditorScreen>
         }
       }
     }
+  }
+
+  // ---------------------------------------------------- picking several ----
+
+  void _startPicking() {
+    if (_tool != null) _endTool(commit: true);
+    final id = _editor.selectedId;
+    setState(() => _picked = {?id});
+  }
+
+  void _stopPicking() {
+    if (_picked == null) return;
+    setState(() => _picked = null);
+  }
+
+  /// The picked clips that still exist, in the order they were picked.
+  List<String> get _pickedIds {
+    final live = {for (final c in _editor.project.clips) c.id};
+    return [...?_picked?.where(live.contains)];
+  }
+
+  Widget _pickDock(PikoProject project, bool ready) {
+    final ids = _pickedIds;
+    final picked = [
+      for (final c in project.clips)
+        if (ids.contains(c.id)) c,
+    ];
+    final videos = picked.where(
+      (c) => project.assetFor(c).kind == MediaKind.video,
+    );
+    final allMuted = videos.isNotEmpty && videos.every((c) => c.muted);
+    String clips(int n) => n == 1 ? '1 clip' : '$n clips';
+    return PickBar(
+      count: ids.length,
+      total: project.clips.length,
+      allMuted: allMuted,
+      canGroup: _editor.groupRun(ids) != null,
+      enabled: ready,
+      onAll: () => setState(
+        () => _picked = {...ids, for (final c in project.clips) c.id},
+      ),
+      onDone: _stopPicking,
+      onDuplicate: () {
+        final copies = _editor.duplicateClips(ids);
+        setState(() => _picked = copies.toSet());
+        showMessage(
+          context,
+          'Copied ${clips(copies.length)} after the last one picked. The copies are picked now.',
+        );
+      },
+      onSpeed: () async {
+        final photos = picked.length - videos.length;
+        final speed = await showPickSpeed(context, photos: photos);
+        if (speed == null || !mounted) return;
+        final n = _editor.setClipsSpeed(_pickedIds, speed);
+        showMessage(
+          context,
+          n == 0
+              ? (videos.isEmpty
+                    ? 'Photos have no speed; change their length with Trim.'
+                    : 'They already play at ${speed.label}.')
+              : '${clips(n)} now play at ${speed.label}.',
+        );
+      },
+      onMute: () {
+        if (videos.isEmpty) {
+          showMessage(context, 'Photos have no sound.');
+          return;
+        }
+        final n = _editor.setClipsMuted(ids, !allMuted);
+        showMessage(
+          context,
+          allMuted ? 'Sound back on for ${clips(n)}.' : 'Muted ${clips(n)}.',
+        );
+      },
+      onMatchLook: () {
+        final from = ids.first;
+        final n = _editor.matchLook(from, ids);
+        final number = project.clips.indexWhere((c) => c.id == from) + 1;
+        showMessage(
+          context,
+          n == 0
+              ? 'They already look like clip $number.'
+              : '${clips(n)} now ${n == 1 ? 'looks' : 'look'} like clip $number, the first one picked.',
+        );
+      },
+      onGroup: () {
+        final run = _editor.groupRun(ids);
+        if (run == null) return;
+        _stopPicking();
+        _groupClips(run: run);
+      },
+      onDelete: () {
+        final n = _editor.removeClips(ids);
+        setState(() {
+          _picked = null;
+          _sel = TimelineSelection.none;
+        });
+        showMessage(context, 'Deleted ${clips(n)}. Undo brings them back.');
+      },
+    );
   }
 
   void _breakApart() {
@@ -1917,12 +2026,7 @@ class _EditorScreenState extends State<EditorScreen>
           if (t == null) return;
           _editor.updateTitle(
             c.id,
-            FollowPlan.title(
-              c,
-              result,
-              _titleShare(t),
-              aspect: aspect,
-            ).title,
+            FollowPlan.title(c, result, _titleShare(t), aspect: aspect).title,
           );
       }
       await _editor.flush();
@@ -2118,7 +2222,10 @@ class _EditorScreenState extends State<EditorScreen>
   /// Measures the shake of clip [clipId] and turns Stabilize on for it (keeping a chosen strength).
   Future<void> _stabilize(String clipId) async {
     if (_steadyProgress.value != null) {
-      showMessage(context, 'Already measuring a clip. Wait for it or cancel it.');
+      showMessage(
+        context,
+        'Already measuring a clip. Wait for it or cancel it.',
+      );
       return;
     }
     final base = _editor.project;
@@ -2146,7 +2253,9 @@ class _EditorScreenState extends State<EditorScreen>
         level: clip.steady?.level ?? SteadyLevel.smooth,
       );
       if (!mounted) return;
-      final now = _editor.project.clips.where((c) => c.id == clipId).firstOrNull;
+      final now = _editor.project.clips
+          .where((c) => c.id == clipId)
+          .firstOrNull;
       if (now == null) return;
       _editor.updateSteady(clipId, made);
       if (mounted) {
@@ -2163,7 +2272,9 @@ class _EditorScreenState extends State<EditorScreen>
         );
       }
     } catch (error) {
-      if (mounted) showMessage(context, 'Could not stabilize: ${_plain(error)}');
+      if (mounted) {
+        showMessage(context, 'Could not stabilize: ${_plain(error)}');
+      }
     } finally {
       await sub.cancel();
       if (mounted) _steadyProgress.value = null;
@@ -2365,6 +2476,7 @@ class _EditorScreenState extends State<EditorScreen>
   }) {
     if (_tool != null) _endTool(commit: true);
     setState(() {
+      _picked = null;
       _sel = sel;
       _selSoundId = sel == TimelineSelection.sound ? id : null;
       _selOverlayId = sel == TimelineSelection.overlay ? id : null;
@@ -2379,6 +2491,8 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   void _deselect() {
+    // While picking, a tap on an empty part of the timeline leaves the picks alone.
+    if (_picked != null) return;
     if (_tool != null) _endTool(commit: true);
     if (_sel == TimelineSelection.none) return;
     setState(() => _sel = TimelineSelection.none);
@@ -2401,6 +2515,8 @@ class _EditorScreenState extends State<EditorScreen>
   Future<void> _back() async {
     if (_fullscreen) {
       setState(() => _fullscreen = false);
+    } else if (_picked != null) {
+      _stopPicking();
     } else if (_tool != null) {
       _endTool(commit: false);
     } else if (_sel != TimelineSelection.none) {
@@ -2426,6 +2542,13 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   void _selectClip(String id) {
+    final picked = _picked;
+    if (picked != null) {
+      setState(() {
+        if (!picked.remove(id)) picked.add(id);
+      });
+      return;
+    }
     final (start, end) = _visibleSpan(id);
     final inside = _positionMs >= start && _positionMs <= end;
     _select(TimelineSelection.clip, id: id);
@@ -3431,7 +3554,10 @@ class _EditorScreenState extends State<EditorScreen>
                             snapping: _snapping,
                             positionMs: _positionMs,
                             position: _positionNotifier,
-                            selection: _sel,
+                            selection: _picked == null
+                                ? _sel
+                                : TimelineSelection.none,
+                            picked: _picked?.toSet(),
                             selectedId: _sel == TimelineSelection.sound
                                 ? _selSoundId
                                 : _sel == TimelineSelection.overlay
@@ -3511,7 +3637,9 @@ class _EditorScreenState extends State<EditorScreen>
                             )
                           : null,
                       dock: !_fullscreen && !keyboard && !_lifting
-                          ? _dock(project, selected, ready, busy)
+                          ? (_picked != null
+                                ? _pickDock(project, ready)
+                                : _dock(project, selected, ready, busy))
                           : null,
                     ),
                   ),
@@ -4042,12 +4170,7 @@ class _EditorScreenState extends State<EditorScreen>
                     ),
                   if (_pathFor case final id?) ...[
                     TitlePathDraw(onDone: (s) => _applyTitlePath(id, s)),
-                    Positioned(
-                      left: 8,
-                      right: 8,
-                      top: 8,
-                      child: _pathBar(),
-                    ),
+                    Positioned(left: 8, right: 8, top: 8, child: _pathBar()),
                   ],
                   if (_track case final job?) ...[
                     TrackBoxGuide(
@@ -4321,6 +4444,12 @@ class _EditorScreenState extends State<EditorScreen>
         onTap: canEdit ? () => _openTool(Tool.trim) : null,
       ),
       DockButton(
+        key: const ValueKey('dock-select'),
+        icon: Icons.checklist_rounded,
+        label: 'Select',
+        onTap: canEdit && project.clips.length > 1 ? _startPicking : null,
+      ),
+      DockButton(
         icon: Icons.speed_rounded,
         label: selected.speedCurve != null
             ? 'Curve'
@@ -4443,7 +4572,7 @@ class _EditorScreenState extends State<EditorScreen>
         DockButton(
           icon: Icons.library_add_rounded,
           label: 'Group clips',
-          onTap: canEdit ? _groupClips : null,
+          onTap: canEdit ? () => _groupClips() : null,
         ),
       if (video)
         DockButton(
@@ -4512,6 +4641,7 @@ class _EditorScreenState extends State<EditorScreen>
               (t) => {
                 'Split',
                 'Trim',
+                'Select',
                 'Speed',
                 'Curve',
                 selected.speed.label,
@@ -5117,9 +5247,7 @@ class _EditorScreenState extends State<EditorScreen>
           editor: editor,
           clip: clip!,
           initialTab: _textTab,
-          onDrawPath: clip.title == null
-              ? null
-              : () => _beginPathDraw(clip.id),
+          onDrawPath: clip.title == null ? null : () => _beginPathDraw(clip.id),
           keyframes: clip.title == null
               ? null
               : ValueListenableBuilder<int>(

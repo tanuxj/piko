@@ -133,8 +133,13 @@ class ProjectTimeline extends StatefulWidget {
     this.onSelectSticker,
     this.selectedStickerId,
     this.onStickerDrag,
+    this.picked,
   });
   final TimelineViewportController? viewport;
+
+  /// Main-track clips ticked while several are being picked; null when not picking. While picking,
+  /// a tap on a clip reports it through [onSelectClip] and clips can't be dragged.
+  final Set<String>? picked;
 
   /// Tap a sticker tile on its row (null leaves the row read-only).
   final ValueChanged<String>? onSelectSticker;
@@ -1357,7 +1362,10 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
   Widget _video(TimelineClip clip, int index) {
     final project = widget.project;
     final asset = project.assetFor(clip);
+    final picking = widget.picked != null;
+    final picked = widget.picked?.contains(clip.id) ?? false;
     final selected =
+        !picking &&
         widget.selectedId == clip.id &&
         (widget.selection == TimelineSelection.clip ||
             widget.selection == TimelineSelection.text);
@@ -1381,8 +1389,8 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
         color: pikoElevated,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: selected ? pikoLime : pikoBorder,
-          width: selected ? 2.5 : 1,
+          color: selected || picked ? pikoLime : pikoBorder,
+          width: selected || picked ? 2.5 : 1,
         ),
         image: thumb == null
             ? null
@@ -1433,6 +1441,31 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
                 color: Colors.white70,
               ),
             ),
+          if (picking)
+            Positioned(
+              left: 3,
+              top: 3,
+              child: Container(
+                key: ValueKey('pick-${clip.id}'),
+                width: 16,
+                height: 16,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: picked ? pikoLime : Colors.black45,
+                  border: Border.all(
+                    color: picked ? pikoLime : Colors.white70,
+                    width: 1.5,
+                  ),
+                ),
+                child: picked
+                    ? const Icon(
+                        Icons.check_rounded,
+                        size: 12,
+                        color: pikoBackground,
+                      )
+                    : null,
+              ),
+            ),
         ],
       ),
     );
@@ -1442,7 +1475,7 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
             key: ValueKey('clip-${clip.id}'),
             dragStartBehavior: DragStartBehavior.down,
             onTap: widget.enabled ? () => widget.onSelectClip(clip.id) : null,
-            onLongPressStart: widget.enabled
+            onLongPressStart: widget.enabled && !picking
                 ? (_) => _liftBegin(
                     mainVideo: true,
                     overlay: false,
@@ -1506,7 +1539,10 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
               if (_lift?.longPress == false) _liftCancel();
             },
             child: Semantics(
-              label: 'Video clip ${index + 1}. Hold and drag to move',
+              label: picking
+                  ? 'Video clip ${index + 1}, ${picked ? 'picked' : 'not picked'}. Tap to ${picked ? 'leave it out' : 'pick it'}'
+                  : 'Video clip ${index + 1}. Hold and drag to move',
+              selected: picked,
               child: Opacity(opacity: moving ? .35 : 1, child: tile),
             ),
           )
@@ -1519,7 +1555,7 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
               onTap: widget.enabled ? () => widget.onSelectClip(clip.id) : null,
               child: LongPressDraggable<String>(
                 data: clip.id,
-                maxSimultaneousDrags: widget.enabled ? 1 : 0,
+                maxSimultaneousDrags: widget.enabled && !picking ? 1 : 0,
                 onDragStarted: () => HapticFeedback.mediumImpact(),
                 feedback: Material(
                   color: pikoLime,

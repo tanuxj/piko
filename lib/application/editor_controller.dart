@@ -2386,6 +2386,145 @@ class EditorController extends ChangeNotifier {
     );
   }
 
+  // ------------------------------------------------ several clips at once ----
+
+  /// [ids] that are main-track clips, in timeline order.
+  List<String> inTimelineOrder(Iterable<String> ids) {
+    final set = ids.toSet();
+    return [
+      for (final c in project.clips)
+        if (set.contains(c.id)) c.id,
+    ];
+  }
+
+  /// Deletes every clip in [ids] as one undo step. Returns how many went.
+  int removeClips(Iterable<String> ids) {
+    final set = ids.toSet();
+    final kept = project.clips.where((c) => !set.contains(c.id)).toList();
+    final gone = project.clips.length - kept.length;
+    if (gone == 0) return 0;
+    if (set.contains(selectedId)) {
+      final first = project.clips.indexWhere((c) => set.contains(c.id));
+      selectedId = kept.isEmpty ? null : kept[min(first, kept.length - 1)].id;
+    }
+    _commit(project.copyWith(clips: kept));
+    return gone;
+  }
+
+  /// Puts copies of the clips in [ids], in timeline order, straight after the last of them, as one undo
+  /// step. Transitions between neighbours in the set are copied too. Returns the copies' ids.
+  List<String> duplicateClips(Iterable<String> ids) {
+    final order = inTimelineOrder(ids);
+    if (order.isEmpty) return const [];
+    final copyOf = {for (final id in order) id: newId()};
+    final byId = {for (final c in project.clips) c.id: c};
+    final last = project.clips.indexWhere((c) => c.id == order.last);
+    final copies = [
+      for (final id in order)
+        byId[id]!.copyWith(id: copyOf[id], gapBeforeMs: 0),
+    ];
+    final clips = [...project.clips]..insertAll(last + 1, copies);
+    final transitions = [
+      ...project.transitions,
+      for (var i = 0; i + 1 < order.length; i++)
+        ...project.transitions
+            .where(
+              (t) => t.fromClipId == order[i] && t.toClipId == order[i + 1],
+            )
+            .map(
+              (t) => t.copyWith(
+                fromClipId: copyOf[order[i]],
+                toClipId: copyOf[order[i + 1]],
+              ),
+            ),
+    ];
+    _commit(project.copyWith(clips: clips, transitions: transitions));
+    return [for (final id in order) copyOf[id]!];
+  }
+
+  /// Turns the own sound of the clips in [ids] off or on (photos have none) as one undo step.
+  /// Returns how many changed.
+  int setClipsMuted(Iterable<String> ids, bool muted) {
+    final set = ids.toSet();
+    var changed = 0;
+    final clips = [
+      for (final c in project.clips)
+        if (set.contains(c.id) &&
+            c.muted != muted &&
+            project.assetFor(c).kind == MediaKind.video)
+          () {
+            changed++;
+            return c.copyWith(muted: muted);
+          }()
+        else
+          c,
+    ];
+    if (changed > 0) _commit(project.copyWith(clips: clips));
+    return changed;
+  }
+
+  /// Gives the videos in [ids] one speed (ending any speed curve) as one undo step. Photos are left as
+  /// they are. Returns how many changed.
+  int setClipsSpeed(Iterable<String> ids, ClipSpeed speed) {
+    final set = ids.toSet();
+    var changed = 0;
+    final clips = [
+      for (final c in project.clips)
+        if (set.contains(c.id) &&
+            project.assetFor(c).kind == MediaKind.video &&
+            (c.speed != speed || c.speedCurve != null))
+          () {
+            changed++;
+            return c.copyWith(speed: speed, clearSpeedCurve: true);
+          }()
+        else
+          c,
+    ];
+    if (changed > 0) _commit(project.copyWith(clips: clips));
+    return changed;
+  }
+
+  /// Gives the clips in [ids] the filter, effects, colour and grade (with its LUT) of clip [fromId], as
+  /// one undo step. As with a saved look, their effect keys and keyed grades go. Returns how many changed.
+  int matchLook(String fromId, Iterable<String> ids) {
+    final from = project.clips.firstWhere((c) => c.id == fromId);
+    final look = LookPreset.of(from, 'match', id: 'match');
+    final set = ids.toSet()..remove(fromId);
+    var changed = 0;
+    final clips = [
+      for (final c in project.clips)
+        if (set.contains(c.id))
+          () {
+            final next = look.applyTo(c).copyWith(grade: from.grade);
+            if (sameLook(c, next) &&
+                jsonEncode(c.grade.toJson()) ==
+                    jsonEncode(next.grade.toJson())) {
+              return c;
+            }
+            changed++;
+            return next;
+          }()
+        else
+          c,
+    ];
+    if (changed > 0) _commit(project.copyWith(clips: clips));
+    return changed;
+  }
+
+  /// The first index and count of [ids] when they are neighbours on the main track with no gaps
+  /// between them, so they can become one group; null otherwise.
+  (int, int)? groupRun(Iterable<String> ids) {
+    final order = inTimelineOrder(ids);
+    if (order.length < CompoundSource.minClips) return null;
+    final first = project.clips.indexWhere((c) => c.id == order.first);
+    for (var i = 0; i < order.length; i++) {
+      if (project.clips[first + i].id != order[i]) return null;
+    }
+    return Compounds.canGroup(project, first, order.length)
+        ? (first, order.length)
+        : null;
+  }
+
   /// Inserts a copy of the selected clip right after it (one undo step).
   void duplicateSelected() {
     final clip = selected;
