@@ -5017,6 +5017,7 @@ class _EditorScreenState extends State<EditorScreen>
             top: clip.transform.top,
             bottom: clip.transform.bottom,
             motion: clip.transform.motion,
+            blur: clip.transform.blur,
           ),
         );
       case Tool.crop:

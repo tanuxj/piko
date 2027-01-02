@@ -71,11 +71,16 @@ class ClipTransform {
     this.bottom = 0,
     this.flipHorizontal = false,
     this.motion,
+    this.blur = 0,
   });
   final int rotation;
   final double zoom, x, y, left, right, top, bottom;
   final bool flipHorizontal;
   final ClipMotion? motion;
+
+  /// Motion blur, 0..1: moving frames are averaged over a shutter of up to 1/15 s (1 = two frames at 30 fps).
+  /// Only a moving pose (keyed position, scale or turn, or a Motion preset) blurs.
+  final double blur;
   MotionPose poseAt(int sourceMs) =>
       motion?.at(sourceMs) ?? MotionPose(zoom: zoom, x: x, y: y);
 
@@ -90,7 +95,10 @@ class ClipTransform {
           right,
           top,
           bottom,
-        ].any((v) => !v.isFinite || v < 0 || v > .45)) {
+        ].any((v) => !v.isFinite || v < 0 || v > .45) ||
+        !blur.isFinite ||
+        blur < 0 ||
+        blur > 1) {
       throw const FormatException('Invalid clip transform.');
     }
     motion?.validate(sourceDurationMs);
@@ -108,6 +116,7 @@ class ClipTransform {
     bool? flipHorizontal,
     ClipMotion? motion,
     bool removeMotion = false,
+    double? blur,
   }) => ClipTransform(
     rotation: rotation ?? this.rotation,
     zoom: zoom ?? this.zoom,
@@ -119,6 +128,7 @@ class ClipTransform {
     bottom: bottom ?? this.bottom,
     flipHorizontal: flipHorizontal ?? this.flipHorizontal,
     motion: removeMotion ? null : motion ?? this.motion,
+    blur: blur ?? this.blur,
   );
 
   Map<String, Object?> toJson() => {
@@ -132,6 +142,7 @@ class ClipTransform {
     'bottom': bottom,
     'flipHorizontal': flipHorizontal,
     'motion': motion?.toJson(),
+    if (blur > 0) 'blur': blur,
   };
   factory ClipTransform.fromJson(Map<String, dynamic> json) => ClipTransform(
     rotation: json['rotation'] as int,
@@ -146,6 +157,7 @@ class ClipTransform {
     motion: json['motion'] == null
         ? null
         : ClipMotion.fromJson(Map<String, dynamic>.from(json['motion'] as Map)),
+    blur: (json['blur'] as num?)?.toDouble() ?? 0,
   );
 }
 

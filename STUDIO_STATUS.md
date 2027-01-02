@@ -15,7 +15,7 @@ NEW = needs new engine work. DEVICE = needs device/codec support checks.
 | Audio: music/voice clips, fades, ducking, waveforms, EQ/dynamics/space/pitch, master bus, volume and pan keys, extract audio, voice changer, sound effects, noise and hum removal, stems | DONE | MP3 output: blocked (no encoder) |
 | Transitions | DONE | the first kinds plus nine GPU shader kinds (wipe, blinds, iris, clock wipe, blur, RGB split, ripple, swirl, light leak) |
 | Effects | PART | effect stack of 58 GPU shader effects with keys, filter looks, saved looks, Remove background (AI), Stabilize. Motion trails: not built |
-| Keyframes | DONE | every clip, text, sticker, layer, mask, colour, grade amount, audio and effect property; easings, Bezier, graph editor with other curves, several keys at once, copy/paste animation; motion tracking (position, size, turn) |
+| Keyframes | DONE | every clip, text, sticker, layer, mask, colour, grade amount, audio and effect property; easings, Bezier, graph editor with other curves, several keys at once, copy/paste animation; motion tracking (position, size, turn); motion blur for main-track moves |
 | Colour | PART | exposure/contrast/saturation/warmth (keyable) + Grade: wheels, RGB curves, HSL curves, shadows/highlights, tint, vibrance, .cube LUT import, keyed Grade amount, keyed whole looks; scopes; colour qualifier. Colour nodes and HDR/colour management: not built |
 | Text | PART | one title per clip, 33 bundled fonts + import, templates, 14 animations, keyframes, per-letter styles, curved text, text on a drawn path, tracking |
 | Captions | DONE | manual, auto captions (offline Vosk), looks and word effects, bilingual, text to speech |
@@ -766,3 +766,33 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
   - A large moving thing covering most of the frame can be taken for camera motion.
   - Motion tracking reads the unsteadied picture, so tracking after stabilizing can be off by the correction.
   - Measuring is as slow as playing the clip on this emulator. Not tried on real hand-held footage or on the phone.
+
+## Built: Motion blur for keyed moves (2027-01-02)
+
+- **Keyframes** panel and **Motion** panel → **Motion blur** slider (Off to 100%), for clips on the main track.
+  - While the clip's picture moves (keyed position, scale or turn, or a Motion preset), each frame is averaged over a shutter centred on that frame, as a film camera would do it. At 100% the shutter is 1/15 s, two frames at 30 fps. Still stretches stay sharp.
+  - The note under the slider says whether the clip moves yet ("Key a move … and the picture blurs along it").
+  - The Transform panel's Reset keeps the amount. Split, duplicate, reverse and new Motion presets keep it.
+- Native (`MotionBlur.kt`):
+  - The clip's placement matrix now comes from one function, `MotionBlur.pose`, for both the plain placement and the blur.
+  - With blur on, the placement is done by `MotionBlurFx`: one GPU pass that reads the picture at up to 48 points along the shutter per pixel. It is given the inverse placement at the start, middle and end of the shutter, joined by a quadratic, so turns follow their arc and eases bend the smear.
+  - The number of points follows how far the content travels in output pixels: one per 1.5 px, so a still frame reads once. Very fast moves that hit the 48-point cap get per-pixel jitter, so the smear turns to fine grain instead of showing copies.
+  - Outside the picture counts as empty (as with the plain placement), so the frame's own edges smear too.
+- Data: `ClipTransform.blur` (0..1), written as `transform.blur` only when on. Older projects read as off.
+- Tests:
+  - Kotlin `MotionBlurTest` (10): the new pose equals the old post-scale/turn/translate chain exactly for four poses (with flip and half turns); a turn is clockwise and keeps pixel lengths on a wide canvas; inverse; a still pose needs one read at the pose; a slide is smeared over the shutter centred on the frame (11 reads for 16 px); a spin is followed along its arc (error under 0.0002); a whip caps the reads and jitters; a zoom smears the edges and not the centre; shutter and GL column order; the shader is complete.
+  - Flutter `motion_blur_test.dart` (6): JSON only when on, with old projects reading as off; out-of-range amounts refused; which clips count as moving; undo, split and the renderer payload; Motion presets keep the amount; the slider row (whole percent, both notes).
+- Checked on the emulator, 2027-01-02 (MotionBlurCheck project: a still 1280×720 clip of a white square on grey, keyed to slide from x −0.4 to +0.4 between 0.5 and 1.5 s; the scratchpad `blurqa/make.py` and `check.py`):
+  - The slider was set to 100% in the Keyframes panel. `project.json` saved `"blur": 1.0`, and the paused preview at 1.1 s showed the smeared square.
+  - The 1080p export was measured along the row through the square:
+    - During the move, the edges ramped over 40.5 to 40.9 px (10–90%). A 66.7 ms box shutter at this speed predicts a 51.2 px smear with a 41.0 px ramp.
+    - The ramp was straight: slope 3.80 grey levels a pixel (3.79 ideal), at most 1.5 levels off a line. No steps.
+    - The square's centre sat where the keys put it, within the same half pixel as with blur off, so the shutter is centred.
+    - Frames before and after the move match the export without blur (mean difference 0.001 to 0.002 grey levels).
+  - The export with blur off put the square where the keys say in all 8 measured frames, with sharp 1.6 px edges. This shows the shared pose function places clips as before.
+- Limits:
+  - Only main-track clips blur. Overlay layers (picture in picture), text and stickers are placed by the compositor or drawn as overlays, and don't blur yet.
+  - Only the clip's own placement blurs: not the Stabilize correction, not transitions, and not motion inside the footage.
+  - Turns and zooms were checked in unit tests only; the emulator check was a slide.
+  - Each pixel reads the picture up to 48 times. This was not timed on a phone; fast 1080p previews may drop frames there.
+

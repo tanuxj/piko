@@ -737,7 +737,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
             val anim = PropTracks.fromMap(clip["anim"])
             val steady = Stabilizer.read(clip["steady"])?.let { listOf(Stabilizer.effect(it, clock)) } ?: emptyList()
             val videoEffects = (steady + PikoVisuals.color(color, anim, clock) + PikoFx.look(fx) + PikoFx.grade(grade, anim, clock, gradeKeys) + Compositing.qualifier(ClipQualifier.fromMap(clip["qual"])) + PikoVisuals.transform(transform, width, height,
-                clipStartMs, sourceIn, duration, speed, clipStartUs, anim) +
+                clipStartMs, sourceIn, duration, speed, clipStartUs, anim, motionBlur = true) +
                 PikoFx.finish(fx, width, height, 1000L + index, EffectInstance.listFromJson(clip["stack"]), anim, clock)).toMutableList()
             // The matte was made from the source picture, so it goes before crop, rotation, fit and pan.
             Cutout.fromMap(clip["cutout"]) { ownedFile(it) }?.let { videoEffects.add(0, MatteFx(it, clock, premultiply = true)) }

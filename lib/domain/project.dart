@@ -357,6 +357,12 @@ class TimelineClip {
   /// True when the clip plays at anything but its natural speed (a fixed speed or a curve).
   bool get retimed => speed != ClipSpeed.normal || speedCurve != null;
 
+  /// True when the picture's place changes over the clip (a Motion preset or keyed position, scale or turn):
+  /// the only clips motion blur touches.
+  bool get poseMoves =>
+      transform.motion != null ||
+      const ['x', 'y', 'scale', 'rotation'].any(anim.animated);
+
   static final _maps = Expando<SpeedMap>('clip speed maps');
   SpeedMap _curveMap() =>
       _maps[this] ??= speedCurve!.map(sourceInMs, sourceOutMs);

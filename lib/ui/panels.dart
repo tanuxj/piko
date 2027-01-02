@@ -343,6 +343,8 @@ class _MotionPanelState extends State<MotionPanel> {
           'Drag or pinch the video to frame this view. Motion is linear.',
           style: TextStyle(fontSize: 11, color: pikoMuted),
         ),
+        const SizedBox(height: sp4),
+        MotionBlurRow(editor: widget.editor, clip: clip),
         InkWell(
           onTap: () => setState(() => _advanced = !_advanced),
           child: Padding(
@@ -425,6 +427,43 @@ class _MotionPanelState extends State<MotionPanel> {
 }
 
 // ------------------------------------------------------------ Transform ----
+
+/// Motion blur for a clip's moving pose, shared by the Keyframes and Motion panels.
+class MotionBlurRow extends StatelessWidget {
+  const MotionBlurRow({super.key, required this.editor, required this.clip});
+  final EditorController editor;
+  final TimelineClip clip;
+
+  @override
+  Widget build(BuildContext context) {
+    final blur = clip.transform.blur;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LabeledSlider(
+          key: const ValueKey('motion-blur'),
+          label: 'Motion blur',
+          labelWidth: 88,
+          value: blur,
+          min: 0,
+          max: 1,
+          display: blur == 0 ? 'Off' : '${(blur * 100).round()}%',
+          onChanged: (v) => editor.updateTransform(
+            clip.id,
+            clip.transform.copyWith(blur: (v * 100).round() / 100),
+          ),
+        ),
+        Text(
+          clip.poseMoves
+              ? 'Smears the picture along its move, like a camera shutter.'
+              : 'Key a move (position, scale or turn) and the picture blurs along it.',
+          key: const ValueKey('motion-blur-note'),
+          style: const TextStyle(fontSize: 11, color: pikoMuted),
+        ),
+      ],
+    );
+  }
+}
 
 class TransformPanel extends StatelessWidget {
   const TransformPanel({super.key, required this.editor, required this.clip});

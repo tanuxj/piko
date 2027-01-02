@@ -7,6 +7,7 @@ import '../domain/item_keys.dart';
 import '../domain/project.dart';
 import 'key_graph.dart';
 import 'kit.dart';
+import 'panels.dart' show MotionBlurRow;
 import 'theme.dart';
 
 /// Animatable properties of [clip]: transform, opacity and the settings of its effect stack.
@@ -316,6 +317,8 @@ class _KeyframePanelState extends State<KeyframePanel> {
         onSeek: widget.onSeekSource,
       ),
       const Divider(height: sp16, color: pikoBorder),
+      MotionBlurRow(editor: widget.editor, clip: widget.clip),
+      const SizedBox(height: sp8),
       ChipStrip(
         children: [
           for (final g in PresetGroup.values)

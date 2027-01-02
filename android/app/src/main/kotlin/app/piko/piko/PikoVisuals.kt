@@ -60,7 +60,9 @@ object PikoVisuals {
     fun transform(values: Map<String, Any?>?, width: Int, height: Int,
         clipStartMs: Long, sourceInMs: Long, sourceDurationMs: Long,
         speed: ClipTime = ClipSpeed.NORMAL, clipStartUs: Long = clipStartMs * 1000,
-        anim: PropTracks = PropTracks.NONE): List<Effect> {
+        anim: PropTracks = PropTracks.NONE,
+        /** Honour the clip's motion blur; off for analysis passes that need sharp frames. */
+        motionBlur: Boolean = false): List<Effect> {
         val clock = ClipClock(clipStartUs, sourceInMs, speed)
         fun value(key: String, fallback: Float = 0f) = (values?.get(key) as? Number)?.toFloat() ?: fallback
         val rotation = (values?.get("rotation") as? Number)?.toInt() ?: 0
@@ -75,6 +77,8 @@ object PikoVisuals {
         require(zoom.isFinite() && zoom in 0.5f..3f)
         require(listOf(x, y).all { it.isFinite() && it in -1f..1f })
         require(listOf(left, right, top, bottom).all { it.isFinite() && it in 0f..0.45f })
+        val blur = value("blur")
+        require(blur.isFinite() && blur in 0f..1f)
         val effects = mutableListOf<Effect>()
         if (listOf(left, right, top, bottom).any { it > 0f }) {
             effects.add(Crop(-1f + 2 * left, 1f - 2 * right, -1f + 2 * bottom, 1f - 2 * top))
@@ -85,27 +89,24 @@ object PikoVisuals {
         val motion = ClipMotion.fromMap(values?.get("motion"), sourceDurationMs)
         val animatesPose = anim.has("x") || anim.has("y") || anim.has("scale") || anim.has("rotation")
         if (zoom != 1f || x != 0f || y != 0f || flip || motion != null || animatesPose) {
-            val aspect = width.toFloat() / height
-            effects.add(object : MatrixTransformation {
-                override fun getMatrix(presentationTimeUs: Long): Matrix {
-                    val pose = motion?.atCompositionTime(presentationTimeUs, clipStartMs, sourceInMs, speed, clipStartUs)
-                        ?: MotionPose(zoom, x, y)
-                    val ms = clock.sourceMs(presentationTimeUs)
-                    // Animated scale multiplies the clip's zoom (so Fill frame still holds under a slow zoom).
-                    val z = if (anim.has("scale")) anim.at("scale", ms, 1f) * pose.zoom else pose.zoom
-                    val px = anim.at("x", ms, pose.x)
-                    val py = anim.at("y", ms, pose.y)
-                    val rot = anim.at("rotation", ms, 0f)
-                    return Matrix().apply {
-                        postScale(if (flip) -z else z, z)
-                        if (rot != 0f) {
-                            // Rotate in pixel space so the picture does not shear on a non-square canvas.
-                            postScale(aspect, 1f); postRotate(-rot); postScale(1f / aspect, 1f)
-                        }
-                        postTranslate(px, -py)
-                    }
-                }
-            })
+            val aspect = width.toDouble() / height
+            val pose = { presentationTimeUs: Long ->
+                val at = motion?.atCompositionTime(presentationTimeUs, clipStartMs, sourceInMs, speed, clipStartUs)
+                    ?: MotionPose(zoom, x, y)
+                val ms = clock.sourceMs(presentationTimeUs)
+                // Animated scale multiplies the clip's zoom (so Fill frame still holds under a slow zoom).
+                val z = if (anim.has("scale")) anim.at("scale", ms, 1f) * at.zoom else at.zoom
+                MotionBlur.pose(z.toDouble(), flip, anim.at("rotation", ms, 0f).toDouble(),
+                    anim.at("x", ms, at.x).toDouble(), anim.at("y", ms, at.y).toDouble(), aspect)
+            }
+            if (motionBlur && blur > 0f && (motion != null || animatesPose)) {
+                effects.add(MotionBlurFx(pose, MotionBlur.shutterUs(blur.toDouble())))
+            } else {
+                effects.add(MatrixTransformation { us ->
+                    val m = pose(us)
+                    Matrix().apply { setValues(FloatArray(9) { m[it].toFloat() }) }
+                })
+            }
         }
         if (anim.has("opacity")) {
             effects.add(ShaderFx("opacity", { t -> anim.at("opacity", clock.sourceMs(t), 1f) }, { .5f }))
