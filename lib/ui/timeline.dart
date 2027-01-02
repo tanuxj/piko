@@ -18,7 +18,7 @@ enum TimelineSelection { none, clip, text, overlay, sound, transition }
 
 enum DragPhase { start, update, end }
 
-enum _RowKind { overlay, sticker, text, video, sound }
+enum _RowKind { overlay, sticker, texts, text, video, sound }
 
 /// Stickers packed into lanes so two at the same moment sit one above the other.
 List<List<Sticker>> stickerLanes(List<Sticker> stickers) {
@@ -144,6 +144,9 @@ class ProjectTimeline extends StatefulWidget {
     this.onSelectSticker,
     this.selectedStickerId,
     this.onStickerDrag,
+    this.onSelectTextItem,
+    this.selectedTextItemId,
+    this.onTextItemDrag,
     this.picked,
     this.onToggleLock,
     this.onLockedTap,
@@ -168,6 +171,14 @@ class ProjectTimeline extends StatefulWidget {
   /// is in timeline milliseconds since the drag began.
   final void Function(String id, String kind, DragPhase, double deltaMs)?
   onStickerDrag;
+
+  /// Tap a text item on the texts row (null leaves the row read-only).
+  final ValueChanged<String>? onSelectTextItem;
+  final String? selectedTextItemId;
+
+  /// Drag the selected text item: as [onStickerDrag].
+  final void Function(String id, String kind, DragPhase, double deltaMs)?
+  onTextItemDrag;
   final void Function(String id, int startMs)? onMoveVideo;
 
   /// Tap the ruler flag: add (or remove) a marker at the playhead. Long press opens the list.
@@ -456,8 +467,17 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
         ),
       );
     }
+    if (p.texts.isNotEmpty) {
+      rows.add(
+        _Row(
+          _RowKind.texts,
+          textLanes(p.texts).length * _stickerLaneH,
+          tooltip: 'Text',
+        ),
+      );
+    }
     if (p.clips.any((c) => c.title != null)) {
-      rows.add(const _Row(_RowKind.text, _textH, tooltip: 'Text'));
+      rows.add(const _Row(_RowKind.text, _textH, tooltip: 'Clip text'));
     }
     rows.add(
       const _Row(_RowKind.video, _videoH, label: 'V1', tooltip: 'Video'),
@@ -1004,6 +1024,12 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
                 ? const Icon(Icons.add_rounded, size: 14, color: pikoLime)
                 : r.kind == _RowKind.text
                 ? const Icon(Icons.title_rounded, size: 15, color: pikoFaint)
+                : r.kind == _RowKind.texts
+                ? const Icon(
+                    Icons.text_fields_rounded,
+                    size: 15,
+                    color: pikoFaint,
+                  )
                 : r.kind == _RowKind.sticker
                 ? const Icon(
                     Icons.emoji_emotions_outlined,
@@ -1191,6 +1217,11 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
                                                 ),
                                                 _RowKind.sticker =>
                                                   _stickerTrack(project, width),
+                                                _RowKind.texts =>
+                                                  _textItemsTrack(
+                                                    project,
+                                                    width,
+                                                  ),
                                                 _RowKind.text => _textTrack(
                                                   project,
                                                   width,
@@ -1771,27 +1802,82 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
     );
   }
 
-  Widget _stickerTile(Sticker s, int lane) {
-    final drag = widget.enabled ? widget.onStickerDrag : null;
-    final selected = s.id == widget.selectedStickerId;
-    final canDrag = selected && drag != null;
-    void report(String kind, DragPhase phase) =>
-        drag!(s.id, kind, phase, _edgeTravel / _scale * 1000);
+  Widget _stickerTile(Sticker s, int lane) => _laneTile(
+    kind: 'sticker',
+    id: s.id,
+    startMs: s.startMs,
+    endMs: s.endMs,
+    lane: lane,
+    label: s.glyph,
+    color: pikoOverlayTrack.withValues(alpha: .55),
+    selected: s.id == widget.selectedStickerId,
+    onSelect: widget.onSelectSticker,
+    drag: widget.onStickerDrag,
+  );
+
+  Widget _textItemsTrack(PikoProject project, double width) {
+    final lanes = textLanes(project.texts);
+    return SizedBox(
+      key: const ValueKey('texts-row'),
+      height: lanes.length * _stickerLaneH,
+      width: width,
+      child: Stack(
+        children: [
+          for (var l = 0; l < lanes.length; l++)
+            for (final t in lanes[l])
+              _laneTile(
+                kind: 'text',
+                id: t.id,
+                startMs: t.startMs,
+                endMs: t.endMs,
+                lane: l,
+                label: t.title.text.replaceAll('\n', ' '),
+                color: pikoTextTrack.withValues(alpha: .85),
+                selected: t.id == widget.selectedTextItemId,
+                onSelect: widget.onSelectTextItem,
+                drag: widget.onTextItemDrag,
+                icon: Icons.text_fields_rounded,
+              ),
+        ],
+      ),
+    );
+  }
+
+  /// A tile on a laned row (stickers, text items): tap selects it; once selected it can be dragged
+  /// along the row and trimmed at either end. Keys: '[kind]-slot-[id]', '[kind]-tile-[id]'.
+  Widget _laneTile({
+    required String kind,
+    required String id,
+    required int startMs,
+    required int endMs,
+    required int lane,
+    required String label,
+    required Color color,
+    required bool selected,
+    required ValueChanged<String>? onSelect,
+    required void Function(String id, String kind, DragPhase, double deltaMs)?
+    drag,
+    IconData? icon,
+  }) {
+    final move = widget.enabled ? drag : null;
+    final canDrag = selected && move != null;
+    void report(String edge, DragPhase phase) =>
+        move!(id, edge, phase, _edgeTravel / _scale * 1000);
     return Positioned(
       // Keyed so a tile that changes lane mid-drag keeps its gesture.
-      key: ValueKey('sticker-slot-${s.id}'),
-      left: _x(s.startMs),
+      key: ValueKey('$kind-slot-$id'),
+      left: _x(startMs),
       top: lane * _stickerLaneH + 2,
       height: _stickerLaneH - 4,
-      width: max(28.0, _x(s.endMs - s.startMs)),
+      width: max(28.0, _x(endMs - startMs)),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
             child: GestureDetector(
-              key: ValueKey('sticker-tile-${s.id}'),
-              onTap: widget.enabled && widget.onSelectSticker != null
-                  ? () => widget.onSelectSticker!(s.id)
+              key: ValueKey('$kind-tile-$id'),
+              onTap: widget.enabled && onSelect != null
+                  ? () => onSelect(id)
                   : null,
               onHorizontalDragStart: canDrag
                   ? (_) {
@@ -1815,18 +1901,34 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
                 alignment: Alignment.centerLeft,
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 decoration: BoxDecoration(
-                  color: pikoOverlayTrack.withValues(alpha: .55),
+                  color: color,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: selected ? pikoLime : Colors.transparent,
                     width: 1.5,
                   ),
                 ),
-                child: Text(
-                  s.glyph,
-                  maxLines: 1,
-                  overflow: TextOverflow.clip,
-                  style: const TextStyle(fontSize: 12, color: Colors.white),
+                child: Row(
+                  children: [
+                    if (icon != null) ...[
+                      Icon(icon, size: 11, color: Colors.white70),
+                      const SizedBox(width: 3),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: icon == null
+                            ? TextOverflow.clip
+                            : TextOverflow.ellipsis,
+                        softWrap: false,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -1834,13 +1936,13 @@ class _ProjectTimelineState extends State<ProjectTimeline> {
           if (canDrag) ...[
             _edgeHandle(
               leading: true,
-              onDrag: (p, d) => drag(s.id, 'left', p, d),
-              label: 'Trim start of sticker',
+              onDrag: (p, d) => move(id, 'left', p, d),
+              label: 'Trim start of $kind',
             ),
             _edgeHandle(
               leading: false,
-              onDrag: (p, d) => drag(s.id, 'right', p, d),
-              label: 'Trim end of sticker',
+              onDrag: (p, d) => move(id, 'right', p, d),
+              label: 'Trim end of $kind',
             ),
           ],
         ],

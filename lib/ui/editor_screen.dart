@@ -95,6 +95,7 @@ enum Tool {
   record,
   tools,
   stickers,
+  textItem,
 }
 
 class EditorScreen extends StatefulWidget {
@@ -139,6 +140,9 @@ class _EditorScreenState extends State<EditorScreen>
   /// and the rest of the screen is not rebuilt for every tick.
   final _positionNotifier = ValueNotifier<int>(0);
   final _stickerSel = ValueNotifier<String?>(null);
+
+  /// The text item the Text panel is editing (items on the timeline's text row).
+  final _textItemSel = ValueNotifier<String?>(null);
   int get _positionMs => _positionNotifier.value;
   set _positionMs(int value) => _positionNotifier.value = value;
   bool _safeZones = false;
@@ -224,6 +228,9 @@ class _EditorScreenState extends State<EditorScreen>
     _editor = EditorController(widget.project, widget.repository)
       ..addListener(_onEdit);
     _stickerSel.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _textItemSel.addListener(() {
       if (mounted) setState(() {});
     });
     _checkMissing();
@@ -576,6 +583,7 @@ class _EditorScreenState extends State<EditorScreen>
     _waveforms.removeListener(_onWaveforms);
     _waveforms.dispose();
     _stickerSel.dispose();
+    _textItemSel.dispose();
     if (_cutoutProgress.value != null) unawaited(_media.cancelMatte());
     if (_steadyProgress.value != null) unawaited(_media.cancelStabilize());
     if (_track?.progress != null) unawaited(_media.cancelTrack());
@@ -2707,6 +2715,8 @@ class _EditorScreenState extends State<EditorScreen>
       case Tool.keyframes:
         final (a, b) = _visibleSpan(clip!.id);
         if (_positionMs < a || _positionMs > b) _seekTo(a);
+      case Tool.textItem:
+        _seekIntoTextItem();
       case Tool.speed:
       case Tool.trim:
         final (a, b) = _visibleSpan(clip!.id);
@@ -2899,6 +2909,74 @@ class _EditorScreenState extends State<EditorScreen>
         _seekTo(kind == 'right' ? max(s.startMs, s.endMs - 1) : s.startMs);
       }
     }
+  }
+
+  TextItem? _textItemBase;
+  void _onTextItemDrag(
+    String id,
+    String kind,
+    DragPhase phase,
+    double deltaMs,
+  ) {
+    if (phase == DragPhase.start) {
+      _textItemBase = _editor.textItem(id);
+      if (_textItemBase != null) _gestureBegin();
+      return;
+    }
+    final base = _textItemBase;
+    if (base == null) return;
+    _editor.dragTextItem(base, kind, deltaMs.round());
+    if (phase == DragPhase.end) {
+      _gestureEnd();
+      _textItemBase = null;
+      _flushReload();
+      final t = _editor.textItem(id);
+      if (t != null) {
+        // Show the frame at the edge that moved.
+        _seekTo(kind == 'right' ? max(t.startMs, t.endMs - 1) : t.startMs);
+      }
+    }
+  }
+
+  /// The text item being edited, when the Text panel for items is open.
+  TextItem? get _openTextItem =>
+      _tool == Tool.textItem ? _editor.textItem(_textItemSel.value) : null;
+
+  /// Puts the playhead inside the text item being edited (a little in, past a quick in-animation).
+  void _seekIntoTextItem() {
+    final t = _editor.textItem(_textItemSel.value);
+    if (t == null) return;
+    if (_positionMs < t.startMs || _positionMs >= t.endMs) {
+      _seekTo(min(t.startMs + 600, t.endMs - 1));
+    }
+  }
+
+  void _selectTextItem(String id) {
+    if (_editor.textItem(id) == null) return;
+    // Clear first so picking the one already open still shows it.
+    _textItemSel.value = null;
+    _textItemSel.value = id;
+    if (_tool != Tool.textItem) {
+      _openTool(Tool.textItem);
+    } else {
+      _seekIntoTextItem();
+    }
+  }
+
+  void _onTextItemMove(double dx, double dy) {
+    final t = _openTextItem;
+    if (t == null) return;
+    final local = (_positionMs - t.startMs).clamp(0, t.durationMs).toInt();
+    final shown = t.at(local);
+    _editor.updateTitle(
+      t.id,
+      t.title.movedTo(
+        (shown.x + dx / .9).clamp(-1.0, 1.0).toDouble(),
+        (shown.y + dy / .9).clamp(-1.0, 1.0).toDouble(),
+        local,
+        _autoKey.value,
+      ),
+    );
   }
 
   void _onTitleEdge(String id, bool leading, DragPhase phase, double deltaMs) {
@@ -3101,6 +3179,25 @@ class _EditorScreenState extends State<EditorScreen>
       for (final e in rest.entries)
         e.key: k.valueAt(e.key, t.toDouble(), e.value),
     };
+    if (_tool == Tool.textItem) {
+      final t = _openTextItem;
+      if (t == null || ms < t.startMs || ms > t.endMs) return null;
+      final local = ms - t.startMs;
+      final title = t.title;
+      return _QuickKey(
+        'text',
+        title.keys,
+        local,
+        now(title.keys, local, {
+          'x': title.x,
+          'y': title.y,
+          'scale': 1,
+          'rotation': 0,
+          'opacity': 1,
+        }),
+        (k) => _editor.updateTitle(t.id, title.copyWith(keys: k)),
+      );
+    }
     if (_tool == Tool.stickers) {
       final s = p.stickers.where((s) => s.id == _stickerSel.value).firstOrNull;
       if (s == null || ms < s.startMs || ms > s.endMs) return null;
@@ -3359,7 +3456,34 @@ class _EditorScreenState extends State<EditorScreen>
     }
   }
 
+  /// Main dock Text: a new text item at the playhead, on the timeline's text row, over any clips.
+  /// It is added inside the panel's edit, so Cancel takes it away again.
   void _addText() {
+    if (_editor.project.durationMs < TextItem.minDurationMs) {
+      showMessage(context, 'Add a clip first.');
+      return;
+    }
+    if (_editor.project.texts.length >= TextItem.maxItems) {
+      showMessage(
+        context,
+        'That is the most text a project can hold (${TextItem.maxItems}).',
+      );
+      return;
+    }
+    _textItemSel.value = null;
+    _openTool(Tool.textItem);
+    final item = _editor.addTextItem(_positionMs);
+    if (item == null) {
+      _endTool(commit: false);
+      showMessage(context, 'Add a clip first.');
+      return;
+    }
+    _textItemSel.value = item.id;
+    _seekIntoTextItem();
+  }
+
+  /// Clip dock Text: a title that belongs to the selected clip and moves, trims and splits with it.
+  void _addClipText() {
     final p = _editor.project;
     final clip = _clipAtPlayhead() ?? _editor.selected;
     if (clip == null) {
@@ -3675,6 +3799,11 @@ class _EditorScreenState extends State<EditorScreen>
                               _seekTo(min(s.startMs + 600, s.endMs - 1));
                             },
                             onStickerDrag: _onStickerDrag,
+                            selectedTextItemId: _tool == Tool.textItem
+                                ? _textItemSel.value
+                                : null,
+                            onSelectTextItem: _selectTextItem,
+                            onTextItemDrag: _onTextItemDrag,
                             onSelectSound: (voice, id) => _select(
                               TimelineSelection.sound,
                               id: id,
@@ -3943,12 +4072,27 @@ class _EditorScreenState extends State<EditorScreen>
         mode = CanvasMode.title;
       }
     }
+    final textItem = _openTextItem;
+    final textItemShown =
+        textItem != null &&
+        _positionMs >= textItem.startMs &&
+        _positionMs < textItem.endMs;
+    if (tool == Tool.textItem) {
+      mode = textItemShown ? CanvasMode.title : CanvasMode.none;
+    }
+    // The title the size slider works on: the open text item, or the selected clip's title.
+    final (String, ClipTitle)? sized = tool == Tool.textItem
+        ? (textItemShown ? (textItem.id, textItem.title) : null)
+        : tool == Tool.text && selected?.title != null
+        ? (selected!.id, selected.title!)
+        : null;
     final hint = switch (tool) {
       Tool.motion =>
         _motionEnd.value ? 'Framing the END view' : 'Framing the START view',
       Tool.transform => 'Drag to move · pinch to scale',
       Tool.keyframes => 'Drag or pinch to set a keyframe at the playhead',
       Tool.text => 'Drag the text to place it',
+      Tool.textItem => 'Drag the text to place it',
       Tool.stickers => null,
       _ => null,
     };
@@ -4205,7 +4349,9 @@ class _EditorScreenState extends State<EditorScreen>
                     CanvasLayer(
                       mode: mode,
                       hint: hint,
-                      title: selected?.title?.at(_sourceMsAtPlayhead(selected)),
+                      title: tool == Tool.textItem
+                          ? textItem?.at(_positionMs - textItem.startMs)
+                          : selected?.title?.at(_sourceMsAtPlayhead(selected)),
                       crop: selected?.transform,
                       onGestureStart: _gestureBegin,
                       onGestureEnd: () {
@@ -4213,10 +4359,12 @@ class _EditorScreenState extends State<EditorScreen>
                         _flushReload();
                       },
                       onPoseChange: _onPoseChange,
-                      onTitleMove: _onTitleMove,
+                      onTitleMove: tool == Tool.textItem
+                          ? _onTextItemMove
+                          : _onTitleMove,
                       onCropEdge: _onCropEdge,
                     ),
-                  if (tool == Tool.text && selected?.title != null)
+                  if (sized case (final sizedId, final sizedTitle))
                     Positioned(
                       left: 2,
                       top: 0,
@@ -4235,11 +4383,11 @@ class _EditorScreenState extends State<EditorScreen>
                               key: const ValueKey('text-size-slider'),
                               min: 24,
                               max: 108,
-                              value: selected!.title!.size.clamp(24, 108),
+                              value: sizedTitle.size.clamp(24, 108),
                               onChangeStart: (_) => _gestureBegin(),
                               onChanged: (v) => _editor.updateTitle(
-                                selected.id,
-                                selected.title!.copyWith(size: v),
+                                sizedId,
+                                sizedTitle.copyWith(size: v),
                               ),
                               onChangeEnd: (_) {
                                 _gestureEnd();
@@ -4681,8 +4829,8 @@ class _EditorScreenState extends State<EditorScreen>
       ),
       DockButton(
         icon: Icons.title_rounded,
-        label: 'Text',
-        onTap: canEdit ? _addText : null,
+        label: 'Clip text',
+        onTap: canEdit ? _addClipText : null,
       ),
       DockButton(
         icon: Icons.pause_circle_outline_rounded,
@@ -5480,6 +5628,105 @@ class _EditorScreenState extends State<EditorScreen>
         );
         reset = () =>
             editor.trim(clip.id, 0, project.assetFor(clip).durationMs);
+      case Tool.textItem:
+        title = 'Text';
+        final item = _openTextItem;
+        if (item == null) {
+          child = const SizedBox.shrink();
+          break;
+        }
+        final stand = TimelineClip(
+          id: item.id,
+          assetId: '',
+          sourceInMs: 0,
+          sourceOutMs: item.durationMs,
+          title: item.title,
+        );
+        child = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ChipStrip(
+              children: [
+                PickChip(
+                  key: const ValueKey('text-item-split'),
+                  label: 'Split',
+                  icon: Icons.content_cut_rounded,
+                  selected: false,
+                  onTap: () {
+                    final b = editor.splitTextItem(item.id, _positionMs);
+                    if (b == null) {
+                      showMessage(
+                        context,
+                        'Put the playhead inside the text, at least 0.3 s from either end, to split it.',
+                      );
+                    } else {
+                      _textItemSel.value = b.id;
+                    }
+                  },
+                ),
+                PickChip(
+                  key: const ValueKey('text-item-duplicate'),
+                  label: 'Duplicate',
+                  icon: Icons.copy_rounded,
+                  selected: false,
+                  onTap: () {
+                    final c = editor.duplicateTextItem(item.id);
+                    if (c == null) {
+                      showMessage(
+                        context,
+                        'That is the most text a project can hold (${TextItem.maxItems}).',
+                      );
+                      return;
+                    }
+                    _textItemSel.value = c.id;
+                    _seekIntoTextItem();
+                  },
+                ),
+                PickChip(
+                  key: const ValueKey('text-item-delete'),
+                  label: 'Delete',
+                  icon: Icons.delete_outline_rounded,
+                  selected: false,
+                  onTap: () {
+                    editor.removeTextItem(item.id);
+                    _textItemSel.value = null;
+                    _endTool(commit: true);
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: sp8),
+            TextPanel(
+              key: ValueKey('text-item-${item.id}-$_textTab'),
+              editor: editor,
+              clip: stand,
+              initialTab: _textTab,
+              time: TextItemTime(editor: editor, item: item),
+              keyframes: ValueListenableBuilder<int>(
+                valueListenable: _positionNotifier,
+                builder: (_, ms, _) {
+                  final t = _editor.textItem(item.id);
+                  if (t == null) return const SizedBox.shrink();
+                  return KeyframeEditor(
+                    target: titleKeyTarget(
+                      editor,
+                      TimelineClip(
+                        id: t.id,
+                        assetId: '',
+                        sourceInMs: 0,
+                        sourceOutMs: t.durationMs,
+                        title: t.title,
+                      ),
+                      ms - t.startMs,
+                    ),
+                    autoKey: _autoKey,
+                    onSeek: (local) => _seekTo(t.startMs + local),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
       case Tool.stickers:
         title = 'Stickers';
         child = StickerPanel(

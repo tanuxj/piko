@@ -715,12 +715,7 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
                 val titleOut = (title["sourceOutMs"] as Number).toLong()
                 require(titleIn >= 0 && titleOut > titleIn && titleOut <= duration)
                 TitleTiming.intersect(clipStartMs, sourceIn, sourceOut, titleIn, titleOut, speed, clipStartUs)?.let { window ->
-                    val spec = TitleSpec(window, title["text"] as String, (title["size"] as Number).toFloat(),
-                        (title["x"] as Number).toFloat(), (title["y"] as Number).toFloat(),
-                        title["color"] as String, title["bold"] as Boolean, title["background"] as Boolean,
-                        TitleLook.fromMap(title["look"]),
-                        keys = PropTracks.forItem(title["keys"]), keyMs = { t -> clock.sourceMs(t) },
-                        runs = TextRun.listFrom(title["runs"], (title["text"] as String).length))
+                    val spec = TextPlan.spec(title, window) { t -> clock.sourceMs(t) }
                     if (timing.hasDissolves || overlays.isNotEmpty()) clipTitles.add(spec) else titles.add(spec)
                 }
             }
@@ -871,6 +866,9 @@ class PikoMediaBridge(private val activity: Activity, messenger: BinaryMessenger
         if (secondLines.isNotEmpty()) finalEffects.add(OverlayEffect(listOf(PikoTitleOverlay(secondLines, width, height, canvas.scale))))
         val stickerRows = StickerPlan.read(call.argument<Any?>("stickers"), timing.durationUs)
         if (stickerRows.isNotEmpty()) finalEffects.add(OverlayEffect(stickerRows.map { PikoTitleOverlay(it, width, height, canvas.scale) }))
+        // Text items draw over stickers, in timeline lane order.
+        val textRows = TextPlan.read(call.argument<Any?>("texts"), timing.durationUs)
+        if (textRows.isNotEmpty()) finalEffects.add(OverlayEffect(textRows.map { PikoTitleOverlay(it, width, height, canvas.scale) }))
         if (!exporting) finalEffects.add(ScopeTap())
         val masterChain = AudioChain.fromMap(call.argument<Any?>("masterAudio"))
         val builder = Composition.Builder(sequences).setEffects(Effects(

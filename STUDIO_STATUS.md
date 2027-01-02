@@ -17,7 +17,7 @@ NEW = needs new engine work. DEVICE = needs device/codec support checks.
 | Effects | PART | effect stack of 59 GPU shader effects with keys (Motion trail among them), filter looks, saved looks, Remove background (AI), Stabilize |
 | Keyframes | DONE | every clip, text, sticker, layer, mask, colour, grade amount, audio and effect property; easings, Bezier, graph editor with other curves, several keys at once, copy/paste animation; motion tracking (position, size, turn); motion blur for main-track moves |
 | Colour | PART | exposure/contrast/saturation/warmth (keyable) + Grade: wheels, RGB curves, HSL curves, shadows/highlights, tint, vibrance, .cube LUT import, keyed Grade amount, keyed whole looks; scopes; colour qualifier. Colour nodes and HDR/colour management: not built |
-| Text | PART | one title per clip, 33 bundled fonts + import, templates, 14 animations, keyframes, per-letter styles, curved text, text on a drawn path, tracking |
+| Text | PART | text items on their own row (several at once, anywhere on the timeline) plus a title per clip, 33 bundled fonts + import, templates, 14 animations, keyframes, per-letter styles, curved text, text on a drawn path, tracking |
 | Captions | DONE | manual, auto captions (offline Vosk), looks and word effects, bilingual, text to speech |
 | Speed | DONE | fixed speeds, stepped ramps, smooth speed curves, reverse |
 | Masks, chroma key, tracking | DONE | shape and pen masks with keys, green screen, motion tracking. Blend modes: blocked (Media3 compositor) |
@@ -878,3 +878,32 @@ Captions sheet -> **Auto captions**. Pick a language, tick the sound to listen t
 - Tests: Flutter `pick_clips_test.dart` now 11: to the end with their dissolve, to the start with the gap closed inside the block, to a middle cut dropping the join left behind, and the no-change cases; the bar test covers the new button (off with nothing or everything picked).
 - Checked on the emulator, 2027-01-02 (LinkCheck: green clip after a 2.2 s gap, the blue/yellow clip, then the red clip with its linked sound at 7.377 s). Picked green and red, put the playhead near the end, tapped Move here: the order became blue/yellow, green, red, and the gap was gone (project 9.6 → 7.4 s). The red clip's linked sound moved to 5.185 s, its clip's new start, while the unlinked sound stayed at 3.771 s. One Undo restored order, gap and sound.
 - Not checked: on the phone. Clips still can't be dragged as a group with a finger; Move here is the way to move several.
+
+## Built: Text items on their own row (2027-01-02)
+
+- **Text** in the main dock now adds a text item at the playhead: 3 s long (less near the end), on a **Text row** above the clip-text row, over whatever clips are there. Several can be up at once; a new one at a busy moment lands lower on the picture so it doesn't hide the last.
+  - Overlapping items stack in lanes on the row. The renderer deals them into the same lanes (start time, then id), one text layer per lane.
+  - Tap a tile to open its panel: Split at the playhead, Duplicate (right after it if it fits, else on top and lower), Delete, then the usual text tabs: Edit, Templates, Font, Style, Color, Animation, Keyframes, Duration. Drag the words on the preview to place them; the size slider works too.
+  - Once selected, drag the tile to move it, or its ends to trim it. It stays inside the video; trimming the front keeps keyframes on the same moments.
+  - The ◆ quick key works on the open text item.
+  - Split gives the in-animation to the first half and the out-animation to the second, so the pair plays like the one before.
+  - Adding happens inside the panel's edit, so Cancel removes a just-added item; Done and any timeline drag is one undo step.
+  - The clip dock's button is now **Clip text**: the old per-clip title, which moves, trims and splits with its clip.
+- Model: `TextItem {id, startMs, title}` in `lib/domain/text_items.dart`. The title is timed from the item's start: source range 0..duration, keys in ms since the start. `PikoProject.texts`, saved as `texts` only when there are any, at most 50. `textLanes` sets the lane order.
+- Code:
+  - `EditorController.addTextItem/updateTextItem/dragTextItem/removeTextItem/duplicateTextItem/splitTextItem/textItem`. `updateTitle(id, …)` also edits a text item by id, so `TextPanel` and `titleKeyTarget` work on a stand-in clip.
+  - `TextPanel.time` holds the item's Duration tab (`TextItemTime`).
+  - Timeline: `_RowKind.texts` and a shared `_laneTile` (stickers use it too); keys `texts-row`, `text-tile-<id>`, `text-slot-<id>`.
+  - Kotlin `TextPlan.read` deals rows; `TextPlan.spec` builds a `TitleSpec` from any title map, and clip titles now use it too. Text layers are drawn over stickers at composition level.
+- Tests:
+  - Flutter `text_items_test.dart` (13): JSON, refusals, lanes, spanning keys, add/clamp, drag, updateTitle routing, split, duplicate, a locked row elsewhere, and the row/tile/trim widgets.
+  - Kotlin `TextPlanTest` (8): windows, lanes, id tie-break, end cut, keys timed from the start, style and letters, bad input.
+- Checked on the emulator, 2027-01-02 (TextCheck: 6 s plain grey clip).
+  - Text added ALPHA at 0–3 s; dragged it up on the preview; the preview drew it.
+  - Text again at the same time: a second lane, lower on the picture; both drawn at once. Dragging its tile moved it to 0.965 s.
+  - Export: ALPHA white in exactly frames 0–89 (0–3.000 s); the second text in frames 29–118 (0.967–3.967 s), no gaps. Frames at 0.5, 2.0, 3.5 and 5.0 s showed ALPHA only, both, the second only, and neither.
+  - Tapping the tile reopened the panel. Split at 0.965 s made 0–0.965 + 0.965–3.0 s, and one Undo put it back.
+  - A pushed item at 1 s with x keys −0.6→0.6 over its first 2 s exported centred at 2.0 s, at −0.49/+0.49 of half-width at 1.0/3.0 s, moving in even steps, then held.
+- Not checked: on the phone; typing with a real keyboard (adb typing dropped letters still being composed when the keyboard closed; the field is the same one clip titles use).
+- Not built for text items: motion tracking and text on a drawn path (both still work on clip text); locking the Text row; moving items when clips before them are removed (they keep their time, like stickers).
+

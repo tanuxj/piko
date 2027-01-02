@@ -2120,10 +2120,14 @@ class TextPanel extends StatefulWidget {
     this.initialTab = TextTab.text,
     this.keyframes,
     this.onDrawPath,
+    this.time,
   });
   final EditorController editor;
   final TimelineClip clip;
   final TextTab initialTab;
+
+  /// The Duration tab's content in place of the clip-range one (text items time themselves).
+  final Widget? time;
 
   /// Starts drawing a path for the text on the preview (null hides the button).
   final VoidCallback? onDrawPath;
@@ -2708,12 +2712,14 @@ class _TextPanelState extends State<TextPanel> {
         ],
       ),
       TextTab.keyframes => widget.keyframes ?? const SizedBox.shrink(),
-      TextTab.time => _TextTime(
-        editor: widget.editor,
-        clip: widget.clip,
-        title: title,
-        onChange: _set,
-      ),
+      TextTab.time =>
+        widget.time ??
+            _TextTime(
+              editor: widget.editor,
+              clip: widget.clip,
+              title: title,
+              onChange: _set,
+            ),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2939,6 +2945,42 @@ class _TextTime extends StatelessWidget {
         ),
         const Text(
           'You can also drag the ends of the text bar on the timeline.',
+          style: TextStyle(fontSize: 11, color: pikoMuted),
+        ),
+      ],
+    );
+  }
+}
+
+/// How long a text item stays up; moving it and trimming it from the front happen on the timeline.
+class TextItemTime extends StatelessWidget {
+  const TextItemTime({super.key, required this.editor, required this.item});
+  final EditorController editor;
+  final TextItem item;
+  @override
+  Widget build(BuildContext context) {
+    final most = max(item.durationMs, editor.project.durationMs - item.startMs);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Starts at ${_s(item.startMs)} · shown for ${_s(item.durationMs)}',
+          style: const TextStyle(fontSize: 13),
+        ),
+        if (most > TextItem.minDurationMs)
+          Slider(
+            key: const ValueKey('text-item-length'),
+            min: TextItem.minDurationMs.toDouble(),
+            max: most.toDouble(),
+            value: item.durationMs
+                .clamp(TextItem.minDurationMs, most)
+                .toDouble(),
+            onChanged: (v) => editor.updateTextItem(
+              item.spanning(item.startMs, item.startMs + v.round()),
+            ),
+          ),
+        const Text(
+          'Drag the text bar on the timeline to move it, or its ends to trim it.',
           style: TextStyle(fontSize: 11, color: pikoMuted),
         ),
       ],

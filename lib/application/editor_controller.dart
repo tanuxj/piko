@@ -1867,7 +1867,16 @@ class EditorController extends ChangeNotifier {
     );
   }
 
+  /// Sets (or with null removes) a clip's title, or the title of the text item [id] names.
   void updateTitle(String id, ClipTitle? title) {
+    if (textItem(id) case final item?) {
+      if (title == null) {
+        removeTextItem(id);
+      } else {
+        updateTextItem(item.copyWith(title: title));
+      }
+      return;
+    }
     final clip = project.clips.firstWhere((clip) => clip.id == id);
     if (mapEquals(clip.title?.toJson(), title?.toJson())) return;
     _commit(
@@ -1881,6 +1890,160 @@ class EditorController extends ChangeNotifier {
             .toList(),
       ),
     );
+  }
+
+  // --- Text items: titles on their own timeline row, over any clips. ---
+
+  /// Adds a text item at [startMs] (kept inside the video) and returns it, or null when there is no
+  /// video yet or the project holds [TextItem.maxItems] already. A new one lands a little lower than
+  /// the last so two at the same moment do not hide each other.
+  TextItem? addTextItem(
+    int startMs, {
+    String text = 'Your text',
+    int durationMs = TextItem.defaultDurationMs,
+  }) {
+    if (project.texts.length >= TextItem.maxItems) return null;
+    final end = project.durationMs;
+    if (end < TextItem.minDurationMs) return null;
+    final start = startMs
+        .clamp(0, max(0, end - TextItem.minDurationMs))
+        .toInt();
+    final stop = min(end, start + durationMs);
+    final n = project.texts
+        .where((t) => t.startMs < stop && t.endMs > start)
+        .length;
+    final item = TextItem(
+      id: newId(),
+      startMs: start,
+      title: ClipTitle(
+        text: text,
+        sourceInMs: 0,
+        sourceOutMs: stop - start,
+        y: (.7 - (n % 6) * .22).clamp(-1.0, 1.0),
+      ),
+    );
+    item.validate();
+    _commit(project.copyWith(texts: [...project.texts, item]));
+    return item;
+  }
+
+  TextItem? textItem(String? id) =>
+      project.texts.where((t) => t.id == id).firstOrNull;
+
+  /// Replaces a text item. Returns false (changing nothing) when it is unknown or invalid.
+  bool updateTextItem(TextItem next) {
+    final i = project.texts.indexWhere((t) => t.id == next.id);
+    if (i < 0) return false;
+    if (project.texts[i] == next) return true;
+    try {
+      next.validate();
+    } on FormatException {
+      return false;
+    }
+    _commit(
+      project.copyWith(
+        texts: [for (final t in project.texts) t.id == next.id ? next : t],
+      ),
+    );
+    return true;
+  }
+
+  /// Moves or trims a text item from where it was when a timeline drag began.
+  /// [kind] is 'move', 'left' or 'right'; [deltaMs] is the finger travel. The result stays inside the
+  /// video (an item already past its end may keep its place) and at least [TextItem.minDurationMs]
+  /// long. Trimming the start keeps keyframes on the same moments of the timeline.
+  bool dragTextItem(TextItem base, String kind, int deltaMs) {
+    final end = project.durationMs;
+    final len = base.durationMs;
+    final (int start, int stop) = switch (kind) {
+      'left' => (
+        (base.startMs + deltaMs)
+            .clamp(0, base.endMs - TextItem.minDurationMs)
+            .toInt(),
+        base.endMs,
+      ),
+      'right' => (
+        base.startMs,
+        (base.endMs + deltaMs)
+            .clamp(base.startMs + TextItem.minDurationMs, max(end, base.endMs))
+            .toInt(),
+      ),
+      'move' => () {
+        final s = (base.startMs + deltaMs).clamp(0, max(0, end - len)).toInt();
+        return (s, s + len);
+      }(),
+      _ => throw ArgumentError.value(kind, 'kind'),
+    };
+    if (kind == 'move') {
+      return updateTextItem(base.copyWith(startMs: start));
+    }
+    return updateTextItem(base.spanning(start, stop));
+  }
+
+  void removeTextItem(String id) {
+    if (!project.texts.any((t) => t.id == id)) return;
+    _commit(
+      project.copyWith(
+        texts: [
+          for (final t in project.texts)
+            if (t.id != id) t,
+        ],
+      ),
+    );
+  }
+
+  /// A copy of a text item right after it (on the next free moment of the same lane when it fits in
+  /// the video, else on top of it, a little lower). Returns null when the project is full.
+  TextItem? duplicateTextItem(String id) {
+    final t = textItem(id);
+    if (t == null || project.texts.length >= TextItem.maxItems) return null;
+    final after = t.endMs + t.durationMs <= project.durationMs;
+    final copy = TextItem(
+      id: newId(),
+      startMs: after ? t.endMs : t.startMs,
+      title: after
+          ? t.title
+          : t.title.copyWith(
+              y: (t.title.y - .22).clamp(-1.0, 1.0),
+              keys: t.title.keys.offset('y', -.22, -1, 1),
+            ),
+    );
+    _commit(project.copyWith(texts: [...project.texts, copy]));
+    return copy;
+  }
+
+  /// Splits a text item at timeline [atMs] into two that look the same as the one before.
+  /// Returns the second half, or null when [atMs] is not at least [TextItem.minDurationMs] inside it.
+  TextItem? splitTextItem(String id, int atMs) {
+    final t = textItem(id);
+    if (t == null ||
+        project.texts.length >= TextItem.maxItems ||
+        atMs - t.startMs < TextItem.minDurationMs ||
+        t.endMs - atMs < TextItem.minDurationMs) {
+      return null;
+    }
+    final look = t.title.look;
+    // The first half keeps the in-animation, the second the out-animation, so the pair plays as one.
+    final first = t.spanning(t.startMs, atMs);
+    final second = t.spanning(atMs, t.endMs);
+    final a = first.copyWith(
+      title: first.title.copyWith(
+        look: look.copyWith(animOut: TitleAnimation.none),
+      ),
+    );
+    final b = TextItem(
+      id: newId(),
+      startMs: second.startMs,
+      title: second.title.copyWith(
+        look: look.copyWith(animIn: TitleAnimation.none),
+      ),
+    );
+    _commit(
+      project.copyWith(
+        texts: [for (final x in project.texts) x.id == id ? a : x, b],
+      ),
+    );
+    return b;
   }
 
   // --- Stickers: emoji, symbols and word labels on the picture. ---

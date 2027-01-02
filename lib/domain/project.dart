@@ -6,6 +6,8 @@ import 'audio_link.dart';
 export 'audio_link.dart';
 import 'track_lock.dart';
 export 'track_lock.dart';
+import 'text_items.dart';
+export 'text_items.dart';
 import 'track_layout.dart';
 export 'track_layout.dart';
 import 'audio_ducking.dart';
@@ -562,7 +564,9 @@ class PikoProject {
     List<AdjustmentLayer> adjustments = const [],
     List<Sticker> stickers = const [],
     Set<String> lockedTracks = const {},
+    List<TextItem> texts = const [],
   }) : captions = captions ?? CaptionTrack(),
+       texts = List.unmodifiable(texts),
        lockedTracks = Set.unmodifiable(lockedTracks),
        adjustments = List.unmodifiable(adjustments),
        stickers = List.unmodifiable(stickers),
@@ -600,6 +604,9 @@ class PikoProject {
 
   /// Timeline rows the user locked ([TrackLock] keys). Not part of the render.
   final Set<String> lockedTracks;
+
+  /// Text placed on its own on the timeline, over any clips (titles on a clip live on the clip).
+  final List<TextItem> texts;
   final DateTime createdAt;
   final DateTime updatedAt;
   final List<MediaAsset> assets;
@@ -706,6 +713,13 @@ class PikoProject {
       throw const FormatException('Invalid project identity or name.');
     }
     masterAudio.validate();
+    if (texts.length > TextItem.maxItems ||
+        texts.map((t) => t.id).toSet().length != texts.length) {
+      throw const FormatException('Too many text items, or a duplicate one.');
+    }
+    for (final t in texts) {
+      t.validate();
+    }
     final assetMap = {for (final asset in assets) asset.id: asset};
     if (assetMap.length != assets.length ||
         clips.map((clip) => clip.id).toSet().length != clips.length) {
@@ -876,6 +890,7 @@ class PikoProject {
     List<AdjustmentLayer>? adjustments,
     List<Sticker>? stickers,
     Set<String>? lockedTracks,
+    List<TextItem>? texts,
   }) => PikoProject(
     id: id,
     name: name ?? this.name,
@@ -917,6 +932,7 @@ class PikoProject {
     adjustments: adjustments ?? this.adjustments,
     stickers: stickers ?? this.stickers,
     lockedTracks: lockedTracks ?? this.lockedTracks,
+    texts: texts ?? this.texts,
   );
 
   Map<String, Object?> toJson() => {
@@ -943,6 +959,7 @@ class PikoProject {
     if (stickers.isNotEmpty)
       'stickers': stickers.map((s) => s.toJson()).toList(),
     if (lockedTracks.isNotEmpty) 'lockedTracks': [...lockedTracks]..sort(),
+    if (texts.isNotEmpty) 'texts': [for (final t in texts) t.toJson()],
   };
 
   factory PikoProject.fromJson(Map<String, dynamic> json) {
@@ -1034,6 +1051,10 @@ class PikoProject {
                   ),
                 )
                 .toList(),
+      texts: [
+        for (final t in json['texts'] as List? ?? const [])
+          TextItem.fromJson(Map<String, dynamic>.from(t as Map)),
+      ],
       lockedTracks: {
         for (final k in json['lockedTracks'] as List? ?? const [])
           if (k is String && TrackLock.valid(k)) k,
