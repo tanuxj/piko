@@ -258,6 +258,7 @@ IconData effectIcon(EffectDef d) => switch (d.id) {
   'dreamy' => Icons.cloud_outlined,
   'jelly' => Icons.waves_rounded,
   'spinZoom' => Icons.screen_rotation_alt_rounded,
+  'trail' => Icons.auto_awesome_motion_rounded,
   'vhs' => Icons.videocam_outlined,
   'bloom' || 'glow' || 'halation' => Icons.wb_sunny_outlined,
   'pixelate' => Icons.apps_rounded,

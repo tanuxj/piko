@@ -47,7 +47,9 @@ object PikoFx {
         val effects = mutableListOf<Effect>()
         // Stack order is render order; each entry is one GPU pass.
         stack.forEachIndexed { i, e ->
-            if (e.enabled && (e.amount > 0f || anim.has("fx$i.a"))) effects.add(ShaderFx(e, i, anim, clock))
+            if (e.enabled && (e.amount > 0f || anim.has("fx$i.a"))) {
+                effects.add(if (e.id == "trail") TrailFx(e, i, anim, clock) else ShaderFx(e, i, anim, clock))
+            }
         }
         if (fx.blur > 0f) effects.add(GaussianBlur(FxLook.blurSigma(fx.blur, width)))
         val overlays = mutableListOf<androidx.media3.effect.TextureOverlay>()

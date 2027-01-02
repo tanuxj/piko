@@ -95,6 +95,8 @@ const effectDefs = <EffectDef>[
     'Tracking glitches',
   ),
   EffectDef('rgbSplit', 'RGB split', FxCategory.stylized, 'Distance', 'Angle'),
+  // Stateful on the engine side (TrailFx): moving things leave copies that fade; still parts don't change.
+  EffectDef('trail', 'Motion trail', FxCategory.stylized, 'Length', 'Glow'),
   EffectDef('posterize', 'Posterize', FxCategory.stylized, 'Strength'),
   EffectDef('duotone', 'Duotone', FxCategory.stylized, 'Strength', 'Colour'),
   EffectDef(

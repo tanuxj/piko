@@ -542,6 +542,22 @@ vec4 fx(vec2 uv, vec4 c) {
   p.x /= asp;
   return T(p + 0.5);
 }""",
+        // Stateful: drawn by TrailFx, which passes the trail so far as uPrev. uKeep is how much of it stays
+        // this frame (0 on the first frame after a seek: no trail); uReplay 1 repeats the last frame as is.
+        "trail" to """
+uniform sampler2D uPrev;
+uniform float uKeep;
+uniform float uReplay;
+vec4 fx(vec2 uv, vec4 c) {
+  vec3 p = texture2D(uPrev, uv).rgb;
+  // Each frame the trail moves at least one 8-bit level closer to the picture, so faint ghosts can't get
+  // stuck where rounding would keep them (10/255 * 0.95 rounds back to 10/255).
+  vec3 d = (p - c.rgb) * uKeep;
+  vec3 soft = c.rgb + sign(d) * max(abs(d) - 1.0 / 255.0, 0.0);
+  vec3 bright = max(c.rgb, p * uKeep - 1.0 / 255.0);
+  vec3 o = mix(soft, bright, uP2);
+  return vec4(mix(o, p, uReplay), 1.0);
+}""",
     )
 
     /** Shaders used by the engine itself (not offered as effects): animated opacity. */
